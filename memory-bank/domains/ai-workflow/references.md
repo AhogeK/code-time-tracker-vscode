@@ -58,6 +58,29 @@ pnpm run package             # 生产构建
 | 初始提交 | `3d67739 first commit`（仅 README.md） |
 | 默认分支（GitHub） | `master` |
 
+## SKILL_GRAPH 校验命令（R30）
+
+**必须零输出**：
+
+```bash
+comm -3 \
+  <(find -L ~/.agents/skills ~/.config/opencode/skills \
+      -mindepth 1 -maxdepth 1 -type d \
+      -exec test -f '{}/SKILL.md' \; -print 2>/dev/null \
+    | xargs -n1 basename | sort -u) \
+  <(grep -oE '^\| `[a-z0-9._-]+`' SKILL_GRAPH.md | tr -d '|` ' | sort -u)
+```
+
+**第一列**（无前导制表符）= 有技能未收录 → 补进索引；
+**第二列**（有前导制表符）= 已收录但无技能 → **幽灵条目，必须删除**。
+
+**两个实现细节**（写错会得到错误结果）：
+
+- 必须带 **`-L`**：`~/.config/opencode/skills/` 下大量条目是指向外部仓库的**符号链接**
+  （如 gstack 系列），不带 `-L` 的 `find -type d` 会跳过它们，误报成幽灵。
+- 必须用 **`-exec test -f '{}/SKILL.md'`** 而非只判目录：`~/.agents/skills/kami` 等目录
+  没有顶层 `SKILL.md`，不是可注册技能。
+
 ## 只读关联项目
 
 | 仓库 | 角色 | 路径 |

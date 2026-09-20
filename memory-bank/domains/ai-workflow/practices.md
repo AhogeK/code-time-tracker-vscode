@@ -32,6 +32,48 @@ git diff develop master --stat -- src/ package.json README.md CHANGELOG.md   # �
 
 此 diff 非空 = 有 AI 提交泄漏，或 cherry-pick 了错误（过期）的提交 —— 停下来查清再推送。
 
+## 提交前自检清单（R6）
+
+被授权提交前逐项过：
+
+```
+□ 本回合用户消息里**字面**出现过「提交 / commit / 推送 / push」？
+□ 用户说的是提交**哪些变更**？（确认文件范围）
+□ 是否有用户未授权的额外变更？（memory-bank 除外，见 R5）
+□ 是否有模棱两可的话？（「可以」「没问题」→ 不算授权）
+□ 没有关键词 → 一律不得提交，**不得**以「上一轮授权过」「已在流程中」为由提交
+```
+
+**机械判定法**：动手前在本回合用户消息里字面搜索那四个词。命中 → 可提交（严格限于指名变更）；
+未命中 → 禁止提交，改为报告 + 收尾写「待授权提交」后停。
+
+**被授权提交后必须回头翻牌**：把 `activeContext.md` / `progress.md` 里的「待授权提交」
+改成实际提交哈希。该标记只在**未获授权**时有意义，落库后即失效——不翻牌会让未来会话
+以为工作还没落库。先例：2026-09-20 发现第 3–7 轮累积 **6 处**残留，对应提交早已推送。
+
+## master 同步（R20 细节）
+
+```bash
+git checkout master
+# 起点必须是 master 的真实尖端，不是旧 develop 提交
+git cherry-pick <feat-hash> <version-hash>          # 逐个，排除 docs(memory-bank)
+git diff develop master --stat -- src/ package.json README.md CHANGELOG.md   # 必须为空
+```
+
+**冲突处理**：memory-bank 冲突用 `git rm -f`；版本号冲突用 `--theirs`。
+
+**逐提交甄别非 AI**（避免把 AI 提交带进 master）：
+
+```bash
+for c in $(git rev-list --reverse origin/develop..develop); do
+  git show --pretty=format: --name-only $c | grep -qE '^(AGENTS\.md|SKILL_GRAPH\.md|memory-bank/|\.omp/)' \
+    && echo "$c 含 AI（不得 pick）" || echo "$c 非 AI ✓"
+done
+```
+
+**推送前验证**：`git ls-files` 无 AI 文件 + `pnpm run compile` 通过 + 远端 `git ls-tree origin/master`
+不含 AI 文件。
+
 ## 验证配方（本仓库）
 
 | 目的 | 命令 / 方法 |

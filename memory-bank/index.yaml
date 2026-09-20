@@ -1,0 +1,182 @@
+# AI 面向索引 —— 定位层，不承载结论（AGENTS.md R32）
+
+version: 1
+generated: 2026-09-21
+
+purpose: >
+  先读本文件判断「该读哪个文件」，再只读命中项 —— 不要为了找答案而遍历目录树，
+  也不要凭上下文记忆猜自己写过什么（早期上下文会被丢弃）。
+
+how_to_use:
+  - '在 entries[].answers 里搜你的问题关键词 → 命中一条 → 只读它的 path'
+  - '读完按 source_of_truth 去回源核对：索引本身不是事实，只是定位（AGENTS.md R31）'
+  - '索引里没有 = 该知识尚未沉淀 → 检索补证后回写领域文件（R29）'
+
+maintenance:
+  - '本轮新增/删除/改名知识文件，或改变其职责 → 同轮更新本文件（R32）'
+  - '收尾校验行数绊线：files / domains 的值是 wc -l 语义行数，与实际不符即索引漂移'
+  - '索引只做定位，不写结论 —— 结论属于被指向的文件（R16 禁两处重复）'
+files:
+  AGENTS.md: 264
+  SKILL_GRAPH.md: 696
+  memory-bank/activeContext.md: 151
+  memory-bank/progress.md: 127
+  memory-bank/projectbrief.md: 83
+  memory-bank/systemPatterns.md: 156
+  memory-bank/techContext.md: 170
+  memory-bank/domains/README.md: 124
+  memory-bank/archives/2026-09-15-knowledge-base-upgrade.md: 66
+  memory-bank/archives/2026-09-17-progress-rounds-1-5.md: 136
+
+domains:
+  ai-workflow:
+    memory-bank/domains/ai-workflow/meta.md: 66
+    memory-bank/domains/ai-workflow/practices.md: 144
+    memory-bank/domains/ai-workflow/principles.md: 101
+    memory-bank/domains/ai-workflow/references.md: 97
+    memory-bank/domains/ai-workflow/scenarios.md: 95
+  server-api:
+    memory-bank/domains/server-api/meta.md: 61
+    memory-bank/domains/server-api/practices.md: 68
+    memory-bank/domains/server-api/principles.md: 130
+    memory-bank/domains/server-api/references.md: 174
+    memory-bank/domains/server-api/scenarios.md: 67
+  sync-client:
+    memory-bank/domains/sync-client/meta.md: 69
+    memory-bank/domains/sync-client/practices.md: 143
+    memory-bank/domains/sync-client/principles.md: 134
+    memory-bank/domains/sync-client/references.md: 111
+    memory-bank/domains/sync-client/scenarios.md: 61
+
+entries:
+  - id: 'rules'
+    path: 'AGENTS.md'
+    answers:
+      - '这个项目有哪些硬规则'
+      - '提交/分支/版本怎么做'
+      - '什么必须停下来问用户'
+      - '哪些内容禁止进 master'
+      - 'commit 前要自检什么'
+    read_when: '会话开始 · 任何动手前'
+    source_of_truth: '用户明确表述的规则（AGENTS.md 是唯一权威）'
+
+  - id: 'index'
+    path: 'memory-bank/index.yaml'
+    answers:
+      - '该读哪个文件'
+      - '知识存在哪里'
+      - '索引和实际是否一致'
+    read_when: '会话开始 · 找不到方向时'
+    source_of_truth: '本文件自身（定位层，不承载结论）'
+
+  - id: 'state'
+    path: 'memory-bank/activeContext.md'
+    answers:
+      - '现在做到哪了'
+      - '最近一轮改了什么'
+      - '本轮遗留了什么'
+      - '当前版本号是多少'
+    read_when: '会话开始 · 判断当前状态'
+    source_of_truth: '本文件自身（时间线层，只记最近 30 天）'
+
+  - id: 'milestones'
+    path: 'memory-bank/progress.md'
+    answers:
+      - '哪些里程碑完成/未完成'
+      - '历史上做过哪些轮次'
+      - '已完成项移到哪了'
+    read_when: '评估整体进度'
+    source_of_truth: 'git log + 本文件（更早轮次在 memory-bank/archives/）'
+
+  - id: 'crossCutting'
+    path: 'memory-bank/systemPatterns.md'
+    answers:
+      - '命名与 Disposable 的横切约定'
+      - '线程模型与日志通道'
+      - 'VS Code 宿主 API 怎么用'
+      - '本地库的三条纪律'
+      - '体系图与读写分离'
+    read_when: '写任何代码前（约定类）'
+    source_of_truth: '本仓库 src/ 与配置 + node_modules/@types/vscode'
+
+  - id: 'stack'
+    path: 'memory-bank/techContext.md'
+    answers:
+      - '技术栈与版本'
+      - '构建与测试命令'
+      - '语言归一化与词表怎么接'
+      - '版本号记在哪'
+      - '哪些决策已定、哪些待细化'
+    read_when: '不确定工具链或已定决策时'
+    source_of_truth: 'package.json / tsconfig.json / esbuild.js / ../ctt-server 源码'
+
+  - id: 'product'
+    path: 'memory-bank/projectbrief.md'
+    answers:
+      - '产品是什么'
+      - '核心元语怎么消歧'
+      - '与 JetBrains 插件什么关系'
+      - '当前版本与范围'
+    read_when: '判断产品意图或需求用词时'
+    source_of_truth: '用户表述（禁止从实现反推）'
+
+  - id: 'domainMap'
+    path: 'memory-bank/domains/README.md'
+    answers:
+      - '领域怎么读（渐进式披露四层）'
+      - '回源怎么裁决'
+      - '漂移怎么处置'
+      - '记忆文件行数阈值与归档怎么做'
+      - '已定的取舍'
+    read_when: '需要领域的读法/流程/阈值时'
+    source_of_truth: '本文件自身；回源裁决以源码为准'
+
+  - id: 'domain.ai-workflow'
+    path: 'memory-bank/domains/ai-workflow/'
+    answers:
+      - '提交前自检清单'
+      - '被授权提交后要翻什么牌'
+      - 'master 怎么同步（含冲突处理）'
+      - 'SKILL_GRAPH 怎么校验'
+      - '提交信息怎么写'
+      - '验证配方'
+      - '资源怎么收尾'
+      - '研究纪律与证据分级'
+      - '讨论≠指令的边界'
+    read_when: '任何一轮工作的流程判断 · 提交前 · 收尾时'
+    source_of_truth: '本仓库实测（pnpm/tsc/eslint/esbuild）+ 用户确认的规则'
+
+  - id: 'domain.sync-client'
+    path: 'memory-bank/domains/sync-client/'
+    answers:
+      - '同步游标怎么推进'
+      - 'push/pull 循环怎么做'
+      - 'LWW 优先级链'
+      - '设备注册与自愈'
+      - '本地 dirty 标记'
+      - '账号切换'
+      - '推送载荷八个字段'
+    read_when: '实现或调试同步引擎时'
+    source_of_truth: '../ctt-server 源码 + ../code-time-tracker 已实现的参考客户端'
+
+  - id: 'domain.server-api'
+    path: 'memory-bank/domains/server-api/'
+    answers:
+      - '服务端端点与错误码'
+      - '两种错误体形状'
+      - '统计时长语义 merge/accumulate/average'
+      - '时区参数怎么传'
+      - '语言词表是什么、怎么刷新'
+      - '限流与重试'
+      - 'scope 怎么要'
+    read_when: '对接任何服务端接口前'
+    source_of_truth: '../ctt-server 源码（文档与源码不一致处以源码为准）'
+
+  - id: 'skills'
+    path: 'SKILL_GRAPH.md'
+    answers:
+      - '有哪些技能可用'
+      - '某类技能有哪些候选'
+      - '技能怎么加载'
+    read_when: '选择技能前（R24）'
+    source_of_truth: '本机 ~/.agents/skills 与 ~/.config/opencode/skills 的实际目录'
