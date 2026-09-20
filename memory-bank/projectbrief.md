@@ -48,7 +48,7 @@ VS Code 扩展：自动追踪编码时间并提供统计分析。与 `../code-ti
 
 ## 范围
 
-- 当前版本：`0.1.0`（`package.json` → `version`），仅脚手架，无业务功能
+- 当前版本：`0.1.1`（`package.json` → `version`），仅脚手架，无业务功能
 - 目标宿主：VS Code `^1.137.0`（`engines.vscode`）
 - 云同步：**未实现**
 

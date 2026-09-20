@@ -49,8 +49,9 @@ out/                      # 测试编译产物（gitignore）
 
 ## 版本信息
 
-- `version`：`0.1.0`（`package.json` 单一来源）
-- `CHANGELOG.md` 同步维护
+- `version`：`0.1.1`（`package.json` 单一来源）
+- `CHANGELOG.md` 同步维护（`0.1.1` 已登记）
+- `README.md` 的版本标识在 Status 段（当前 `v0.1.1`）——**变更版本号时同步此处**（R4）
 - 版本规则见 AGENTS.md R17
 
 ## 关键事实（验证过的）
