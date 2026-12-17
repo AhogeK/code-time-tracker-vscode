@@ -57,8 +57,8 @@ export function openExistingDatabase(databasePath: string, options: OpenDatabase
 	if (!existsSync(databasePath)) {
 		throw new AppError({
 			code: 'DATABASE_NOT_FOUND',
-			message: `Shared database not found at ${databasePath}.`,
-			hint: 'Open the Code Time Tracker plugin in a JetBrains IDE once to initialize the shared database, then reload this window.',
+			message: 'Shared database not found.',
+			hint: 'Open the Code Time Tracker plugin in a JetBrains IDE once to initialize the shared database (~/.config/code-time-tracker/coding_data.db on macOS/Linux, %APPDATA%\\code-time-tracker on Windows), then reload this window.',
 		});
 	}
 	try {
@@ -69,7 +69,7 @@ export function openExistingDatabase(databasePath: string, options: OpenDatabase
 	} catch (cause) {
 		throw new AppError({
 			code: 'DATABASE_ERROR',
-			message: `Cannot open shared database at ${databasePath}.`,
+			message: 'Cannot open the shared database.',
 			hint: 'Check file permissions and that the database file is readable.',
 			cause,
 		});

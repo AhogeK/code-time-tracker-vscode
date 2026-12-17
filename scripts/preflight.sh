@@ -150,5 +150,14 @@ fi
 echo "Privacy scan passed (repository files, changed lines, new files, commit messages, PR text when available)."
 
 if [[ "${1:-}" == "--test" ]]; then
-	pnpm run test
+	# macOS Unix sockets cap path length (~104 chars); a deep linked worktree
+	# exceeds it, so run the host tests from the primary worktree with a config path.
+	main_worktree="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+	current_dir="$(pwd -P)"
+	if [[ -n "${main_worktree}" && "${current_dir}" != "${main_worktree}" && "${current_dir}" == "${main_worktree}/"* ]]; then
+		relative_worktree="${current_dir#"${main_worktree}/"}"
+		(cd "${main_worktree}" && ./node_modules/.bin/vscode-test --config "${relative_worktree}/.vscode-test.mjs")
+	else
+		pnpm run test
+	fi
 fi
