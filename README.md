@@ -10,9 +10,10 @@ Part of the **Code Time Tracker** family — a VS Code extension sharing the
 [ctt-web](https://github.com/AhogeK/ctt-web) dashboard with the
 [JetBrains plugin](https://github.com/AhogeK/code-time-tracker).
 
-> **Status: early development.** The extension is a scaffold at `v0.1.1` — it activates and
-> registers its commands, but tracking and statistics are not implemented yet. Follow the
-> milestones below, or watch the repository for the first functional release.
+> **Status: early development.** At `v0.2.0` the extension has its engineering foundation
+> (configuration, logging, redaction, shared-database contract, local gates); tracking and
+> statistics are not implemented yet. Follow the milestones below, or watch the repository for
+> the first functional release.
 
 ## Why this exists
 
