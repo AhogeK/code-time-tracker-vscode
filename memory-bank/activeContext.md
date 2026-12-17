@@ -45,9 +45,15 @@
 
 ---
 
+## [2026-12-18] AI 产物统一收口到 `.omp/`
+
+- 移除仓库内 `.plans/` 目录；长期主计划迁到 `.omp/plans/code-time-tracker-vscode-development-plan/plan.md`
+  （`.omp/` gitignore、不提交）；同步 `AGENTS.md`、`memory-bank/`、`.vscodeignore` 中的引用。
+- 规则：所有 AI 工作产物统一放 `.omp/`，不再另起 `.plan(s)` 目录。
+
 ## [2026-12-18] code-time-tracker-vscode 完整开发计划
 
-- 新增 [`.plans/code-time-tracker-vscode-development-plan.md`](../.plans/code-time-tracker-vscode-development-plan.md)：
+- 新增长期主计划 `.omp/plans/code-time-tracker-vscode-development-plan/plan.md`：
   以 ctt-server 主计划为结构模板、以 `../code-time-tracker` v0.22.2 能力为参照，按 P0–P10 覆盖工程底座、
   共享 SQLite、追踪、本地统计、UI、导入导出、同步基础设施与引擎、隐私诊断、质量发布。
 - 计划明确 VS Code 与 JetBrains 的差异边界：采集限制在 VS Code 窗口与文档事件；不采集 OS 全局输入；

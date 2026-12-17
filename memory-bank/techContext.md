@@ -59,7 +59,7 @@ out/                      # 测试编译产物（gitignore）
 - `esbuild.js` 把 `vscode` 标为 `external`，`platform: node`，输出 CJS——
   与该扩展宿主加载方式一致，改动需谨慎
 - `tsconfig.json` 的 `rootDir: src`；测试编译走 `tsc -p . --outDir out`
-- `.vscodeignore` 已排除 `src/**`、`**/*.ts`、`**/*.map`、`.plans/**` 与 AI 文档——发布包只含 `dist/` 与元数据
+- `.vscodeignore` 已排除 `src/**`、`**/*.ts`、`**/*.map`、`.omp/**` 与 AI 文档——发布包只含 `dist/` 与元数据
 - `.npmrc` 有 `enable-pre-post-scripts = true`；`pnpm-workspace.yaml` 有 `allowBuilds: esbuild: true`
 
 ## 已决

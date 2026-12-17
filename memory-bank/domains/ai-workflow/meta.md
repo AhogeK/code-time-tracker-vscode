@@ -28,8 +28,7 @@ Agent 在**本仓库内**如何工作：知识存在哪、怎么保证不漂移�
 | `memory-bank/*.md` | 时间线层：状态、进度、横切模式 |
 | `memory-bank/domains/` | 领域层：五件套知识 |
 | `memory-bank/archives/` | 从时间线层冻结出来的历史 |
-| `.plans/` | 长期人机共读主计划（仅 develop，不进 master） |
-| `.omp/` | 本地 AI 工作产物（gitignore，不提交） |
+| `.omp/` | 本地 AI 工作产物（gitignore，不提交）；含长期主计划 `.omp/plans/code-time-tracker-vscode-development-plan/plan.md` |
 | `.editorconfig`、`.gitmessage`、`.gitignore` | 仓库卫生 |
 
 > 本仓库**没有** `.opencode/`：会话命令那套是 `../code-time-tracker` 早期使用的机制，

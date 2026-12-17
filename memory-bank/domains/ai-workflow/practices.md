@@ -15,8 +15,8 @@
 
 ## 分支与 worktree（AGENTS.md §2）
 
-- AI-only/人机共读文档（`AGENTS.md`、`memory-bank/`、`SKILL_GRAPH.md`、`.plans/`）可在 `develop` 直接落盘；
-  `.plans/` 仅存在 develop，禁止进入 master。
+- AI-only/人机共读文档（`AGENTS.md`、`memory-bank/`、`SKILL_GRAPH.md`）可在 `develop` 直接落盘；
+  AI 工作产物（`.omp/`，含长期主计划）只存本地、不提交。
 - 非 AI 代码/配置/测试用 `feature/<kebab>`、`fix/<kebab>`、`hotfix/<kebab>` 或实际发布用的
   `release/<version>`，并在 `.worktrees/<kebab-purpose>/` 内完成。
 - **主工作树始终留在 `develop`**；任何实现都在对应 worktree 内编辑、构建、提交。
@@ -59,7 +59,7 @@ git worktree remove .worktrees/master-sync
 
 ```bash
 for c in $(git rev-list --reverse origin/develop..develop); do
-  git show --pretty=format: --name-only $c | grep -qE '^(AGENTS\.md|SKILL_GRAPH\.md|memory-bank/|\.agents/|\.omp/|\.plans/)' \
+  git show --pretty=format: --name-only $c | grep -qE '^(AGENTS\.md|SKILL_GRAPH\.md|memory-bank/|\.agents/|\.omp/)' \
     && echo "$c 含 AI（不得 pick）" || echo "$c 非 AI ✓"
 done
 ```

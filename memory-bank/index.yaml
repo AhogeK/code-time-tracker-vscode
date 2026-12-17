@@ -23,7 +23,7 @@ maintenance:
 
 entries:
   - id: 'development-plan'
-    path: '.plans/code-time-tracker-vscode-development-plan.md'
+    path: '.omp/plans/code-time-tracker-vscode-development-plan/plan.md'
     answers:
       - '完整开发计划是什么'
       - '阶段怎么排、下一步做什么'

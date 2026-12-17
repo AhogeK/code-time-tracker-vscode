@@ -46,8 +46,8 @@
 - `docs/` 只放面向用户的英文文档；`.omp/` 只放 AI 工作产物且被 gitignore：
   类别用 `plans` / `design` / `reports` / `research` / `notes` / `acceptance` / `requirements`，
   主题目录 kebab-case；`.omp/README.md` 是目录约定权威。禁止把实施计划写进 `docs/` 或仓库根。
-- `.plans/code-time-tracker-vscode-development-plan.md` 是长期人机共读主计划（中文，仅 develop，
-  不进 master）；`.omp/plans/` 放一次任务的执行计划，不替代主计划。
+- `.omp/plans/code-time-tracker-vscode-development-plan/plan.md` 是长期人机共读主计划（中文，
+  随 `.omp/` 不提交）；`.omp/plans/<topic>/plan.md` 放一次任务的执行计划，不替代主计划。
 - 禁止临时文件（`*.log` / `*.txt` / `*.tmp`）散落仓库；任务结束删除误创文件。需要留痕的长期服务
   日志放 `.omp/notes/<topic>/` 或明确忽略路径，任务结束清理。
 - `docs/`、`memory-bank/`、提交信息、PR 描述不得写入宿主 IP、用户家目录、真实 token / chat id、
@@ -78,8 +78,8 @@
   完成、失败或取消后立即 `git worktree remove` 并删除临时分支；结束前 `git worktree list` 只允许当前仍在运行的目录。
 - **同步与恢复**：同步只用 `git merge --ff-only` / `git pull --ff-only`；禁止 `git reset --hard`、
   `git checkout .`、`git clean -fd`、`git stash drop` 等不可恢复操作，必须在用户确认后才可恢复。
-- **master 只收非 AI 内容**：`AGENTS.md`、`SKILL_GRAPH.md`、`memory-bank/`、`.agents/`、`.omp/`、
-  `.plans/` 及 AI 记忆提交禁止进入 master。master 同步按里程碑或明确发布阶段执行，不按每个提交/每个小修提前同步；
+- **master 只收非 AI 内容**：`AGENTS.md`、`SKILL_GRAPH.md`、`memory-bank/`、`.agents/`、`.omp/`
+  及 AI 记忆提交禁止进入 master。master 同步按里程碑或明确发布阶段执行，不按每个提交/每个小修提前同步；
   从 develop 逐个 cherry-pick 非 AI 提交或走经评审的非 AI-only PR，严禁整分支合并，严禁误 pick 旧提交。
   合并前核对 `git ls-files` 无 AI 文件并跑本地门；推送后回到 `develop` 并清理临时分支/worktree。
 - **PR 评审收敛**：开 PR 前同步基线一次；review finding 按根因汇总，一轮修完只跑一次本地门、只 push 一次；

@@ -13,8 +13,7 @@
 | `memory-bank/*.md` | 时间线层（5 文件） | 是 |
 | `memory-bank/domains/<d>/` | 领域层（五件套） | 是 |
 | `memory-bank/archives/` | 冻结历史（唯一豁免 200 行） | 是（按需建立） |
-| `.plans/` | 长期人机共读主计划（中文，仅 develop） | 是（仅 develop，不进 master） |
-| `.omp/` | 计划 / 报告 / 需求 / 研究 / 验收 / 笔记 | **否**（gitignore） |
+| `.omp/` | 计划（含长期主计划）/ 报告 / 需求 / 研究 / 验收 / 笔记 | **否**（gitignore） |
 | `docs/` | 面向用户文档 | 是（含 master） |
 
 ## 限额与格式

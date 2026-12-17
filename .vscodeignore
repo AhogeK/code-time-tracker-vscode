@@ -25,7 +25,6 @@ AGENTS.md
 SKILL_GRAPH.md
 memory-bank/**
 .omp/**
-.plans/**
 .agents/**
 .claude/**
 .opencode/**

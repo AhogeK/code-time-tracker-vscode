@@ -21,7 +21,7 @@
 
 ### 完整开发计划（2026-12-18）
 
-- 新增 `.plans/code-time-tracker-vscode-development-plan.md`：P0–P10 全量阶段计划，含项目定位、架构基线、
+- 新增长期主计划 `.omp/plans/code-time-tracker-vscode-development-plan/plan.md`：P0–P10 全量阶段计划，含项目定位、架构基线、
   每阶段任务/交付物/验收、依赖并行矩阵与风险/未决决策；参照 `ctt-server` 写法与 `../code-time-tracker` 能力。
 - 计划明确本地追踪仅基于 VS Code 事件，SQLite schema 由插件端独占，同步/设备/账号策略在后续阶段先回源。
 - 独立 review 修复 8 项后复审 APPROVE；纯文档轮，不 bump 版本；当前改动未提交。
