@@ -6,12 +6,12 @@
 
 ## Current Status
 
-- **阶段**：P0 工程底座已完成并合并（v0.2.0）；**下一步 P1 共享 SQLite 存储层**（无业务功能上线）
-- **版本**：`0.2.0`（`package.json`；`CHANGELOG`、`README` Status 已同步）
+- **阶段**：P0 工程底座（v0.2.0）与 P1 共享 SQLite 存储层（v0.3.0）已完成并合并；**下一步 P2 活动采集与追踪**
+- **版本**：`0.3.0`（`package.json`；`CHANGELOG`、`README` Status 已同步）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
-- **验证**：`bash scripts/preflight.sh`（worktree guard + compile + 隐私扫描）exit 0；
-  真实 VS Code Extension Host 测试 45 passing（VS Code 1.151.0）；`node:sqlite` 已在 1.137.0/1.138.0/1.151.0 实测。
-- **最近合并**：PR #1（`74c0875` 代码 → `6b3470d` 版本 `0.2.0`），随后本记忆提交。
+- **验证**：`bash scripts/preflight.sh --test`（worktree guard + compile + 隐私扫描 + 真实宿主测试）
+  exit 0；真实 VS Code Extension Host 测试 98 passing（VS Code 1.151.0）。
+- **最近合并**：PR #2（`d8349b8` 存储代码 → `6a1603b` 版本 `0.3.0`）；PR #1（`74c0875` → `6b3470d`，v0.2.0）。
 
 ## 领域索引
 
@@ -20,6 +20,7 @@
 | [`ai-workflow`](./domains/ai-workflow/meta.md) | 关于「AI 在本仓库怎么工作」：记忆维护、版本、提交、验证、资源归属 |
 | [`sync-client`](./domains/sync-client/meta.md) | 实现/调试同步引擎：pull/push、游标、LWW、设备注册、账号隔离（**写路径**） |
 | [`server-api`](./domains/server-api/meta.md) | 调用服务端：认证、信封、错误码、分页/重试、统计读接口 |
+| [`local-storage`](./domains/local-storage/meta.md) | 共享 SQLite：worker RPC、仓储/事务/锁、owner 隔离、游标、导入导出原语 |
 
 ## 已决的架构基线
 
@@ -68,6 +69,21 @@
   跨账号设备重绑定受 ctt-server 限制，已起草需求报告。
 - **提交**：`74c0875`（代码）→ `6b3470d`（版本 0.2.0）→ 本记忆提交；PR #1 已 rebase 合并。
 
+## [2026-12-18] P1 共享 SQLite 存储层完成（v0.3.0，PR #2）
+
+- 设计与实现经独立评审：逻辑设计 APPROVE（4 轮收敛）+ 安全设计 APPROVE + 实现 review APPROVE（2 轮）。
+- 落地 `src/storage/`：worker 独占连接（`dist/storage-worker.js`）、`StorageClient` 状态机 RPC 与参数校验、
+  脱敏错误序列化/errcode 映射、单写事务与 3 次锁重试、owner/clean 守卫、原子 `switchAccount`、
+  `app_user` 竞态安全初始化、游标 MAX/overwrite/last-push 回退、upsert 逐条跳过与 import 整批拒绝、
+  秒精度规范化重叠查询（无 julianday）。
+- 验证：真实宿主 98 passing；跨进程锁等待/耗尽（`DATABASE_LOCKED`）、双进程 app_user 竞态、
+  `RAISE(ROLLBACK)` 连接可用性、schema/journal_mode 不变均有测试；100k 行基准（range ~3.7ms，
+  dirty ~565ms）与 EXPLAIN 查询计划记录在 `.omp/acceptance/p1-storage/performance.md`。
+- 边界：P7 pull/push 应用算法、P3 统计、P5 服务层与 UI 未实现；`markDeleted` 仅 P7 pull DELETE
+  clean 行；`journal_mode` 保持 `delete`。
+- 提交：`d8349b8`（代码）→ `6a1603b`（版本 0.3.0）→ 本记忆提交；PR #2 rebase 合并，worktree/branch 已清理。
+- 新领域：[`domains/local-storage/`](./domains/local-storage/meta.md) 五件套 + `index.yaml` 路由。
+
 ## [2026-12-18] AI 产物统一收口到 `.omp/`
 
 - 移除仓库内 `.plans/` 目录；长期主计划迁到 `.omp/plans/code-time-tracker-vscode-development-plan/plan.md`
@@ -97,7 +113,7 @@
 
 ## 待办线索
 
-- **下一步 P1 共享 SQLite 存储层**：worker 线程/串行后台任务承载 `DatabaseSync`（不阻塞扩展宿主主线程）；
-  仓储（session/cursor/app_user）、事务与 `SQLITE_BUSY` 重试、并发/迁移安全测试、100k 行基准。
-- **P0 遗留观察项**：代理支持在 P6 决策（明确支持或报错，不静默绕过）；`DEVICE_001` 需求待服务端能力。
+- **下一步 P2 活动采集、空闲检测与会话切分**：VS Code 事件监听、fake-clock 状态机、空闲阈值（默认 60s）、
+  生命周期 flush、宿主实机验收；使用 P1 `StorageClient`（worker 化存储）。
+- **P0/P1 遗留观察项**：代理支持在 P6 决策（明确支持或报错，不静默绕过）；`DEVICE_001` 需求待服务端能力。
 - **技能索引**：任何时候新增/删除技能后，按 §7 重跑校验命令。

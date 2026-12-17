@@ -24,7 +24,7 @@ src/
 ├── extension.ts          # activate / deactivate 薄入口（showLog 命令）
 ├── common/               # paths / errors / redact / logger / settings / config / secrets
 ├── language/             # vocabulary.json（v2 逐字节副本）
-├── storage/              # schema-contract / database（只读，不建表不迁移）
+├── storage/              # worker/client/protocol/params/repositories + schema-contract/database/time/models
 ├── sync/                 # server-url（HTTP 边界后续扩展）
 ├── test/                 # 同名 Mocha 测试 + 宿主集成测试
 dist/                     # esbuild 产物（gitignore）
@@ -55,9 +55,9 @@ scripts/                  # check-worktree.sh / preflight.sh（本地门）
 
 ## 版本信息
 
-- `version`：`0.2.0`（`package.json` 单一来源）
-- `CHANGELOG.md` 同步维护（`0.2.0` 已登记）
-- `README.md` 的版本标识在 Status 段（当前 `v0.2.0`）——**变更版本号时同步此处**（§6）
+- `version`：`0.3.0`（`package.json` 单一来源）
+- `CHANGELOG.md` 同步维护（`0.3.0` 已登记）
+- `README.md` 的版本标识在 Status 段（当前 `v0.3.0`）——**变更版本号时同步此处**（§6）
 - 版本规则见 AGENTS.md §6
 
 ## 关键事实（验证过的）
@@ -65,6 +65,9 @@ scripts/                  # check-worktree.sh / preflight.sh（本地门）
 - `esbuild.js` 把 `vscode` 标为 `external`，`platform: node`，输出 CJS——
   与该扩展宿主加载方式一致，改动需谨慎
 - `tsconfig.json` 的 `rootDir: src`；测试编译走 `tsc -p . --outDir out`
+- `esbuild.js` 双入口：`dist/extension.js` + `dist/storage-worker.js`；worker 不 import `vscode`
+- 宿主测试前需同时 `pnpm run compile`（worker 包）与 `pnpm run compile-tests`（测试 out）
+- 链接 worktree 跑 `bash scripts/preflight.sh --test` 时会从主工作树 cwd 启动 `vscode-test`（macOS socket 路径上限）
 - `.vscodeignore` 已排除 `src/**`、`**/*.ts`、`**/*.map`、`.omp/**`、`scripts/**` 与 AI 文档——发布包只含 `dist/` 与元数据
 - `.npmrc` 有 `enable-pre-post-scripts = true`；`pnpm-workspace.yaml` 有 `allowBuilds: esbuild: true`
 
@@ -166,10 +169,10 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 6. **本地统计与服务端统计是两套实现**：服务端为权威（plugin parity），本地是近似 ——
    本地实现必须复刻 JetBrains 的桶边界（见 `domains/server-api/principles.md` P4/P7）
 
-**尚需细化（P1+）**：
+**尚需细化（P2+）**：
 
 - **本地统计层的实现**（含词表读取形状：`nonLanguages`、`aliases`）—— 词表已就位，消费方待建
-- 存储 worker 线程与仓储实现：会话/游标/app_user 的原子写入、账号隔离、并发与迁移安全测试
+- P2 活动采集/空闲切分/生命周期 flush；P4 UI；P5 导入导出服务；P6/P7 同步
 
 ## P0 已决（2026-12-18，实测 + 独立评审 APPROVE）
 
@@ -188,8 +191,26 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 
 完整证据与已否决方案见本地 `.omp/design/p0-foundation/decisions.md`、`.omp/acceptance/p0-foundation/acceptance.md`（不提交）。
 
+## P1 已决（2026-12-18，实测 + 独立评审 APPROVE）
+
+> 来源：`src/storage/**` 实现与测试 + 独立逻辑/安全/实现评审 ｜ 最后确认：2026-12-18 ｜
+> 详细领域文件见 [`domains/local-storage/`](domains/local-storage/meta.md)。
+
+| 议题 | 决定 |
+|---|---|
+| 线程模型 | 单个 worker 线程持有唯一读写 `DatabaseSync`；`StorageClient` 状态机 RPC（new→initializing→ready→disposed；有界 1s shutdown；陈旧 worker 事件不影响新 worker） |
+| RPC 安全 | 方法白名单 + 穷尽 switch；每方法运行时校验（own 键、拒绝原型键/数组、批次 ≤1000、长度/格式有界）；错误只序列化白名单字段（脱敏/截断、无 cause/stack/路径、SQLite errcode 静态映射）；反序列化不抛异常 |
+| 事务/锁 | `BEGIN IMMEDIATE` 在 try 外；回滚错误只在非「no transaction is active」时关闭连接；原始错误始终重抛；写事务 3 次尝试（0/50/100ms worker 内等待）；耗尽 → `DATABASE_LOCKED`；UUID/时间在重试外生成 |
+| Owner 隔离 | 读/写显式 `OwnerScope`（bound 谓词 `owner_user_id=? OR IS NULL`）；`markSynced`/`markDeleted` 仅 `BoundOwnerScope`；`markDeleted` 仅 clean 行；upsert 冲突仅 clean 且 owner 匹配；`listSessionsForExport` 专用未过滤；`findBySessionUuid` 未过滤仅 P7 |
+| 账号切换 | `switchAccount` 单事务：NULL owner 归旧账号、dirty（含软删）标记 synced 并盖旧 owner、按 device 删游标；失败整体回滚 |
+| 时间/范围 | 时间戳变体规范化为本地秒精度 `YYYY-MM-DDTHH:mm:ss`；亚秒折叠拒绝；重叠 `end_time>start AND start_time<end` 用索引前置 + 规范化字符串精确比较（无 julianday） |
+| 游标 | 读写键 `(installationId, deviceId)`、读取/清理按 `device_id`；默认 MAX 单调；`overwrite` 删除同 device 其他行；`getLastSyncAt` 回退 `last_push_at` |
+| 导入/同步原语 | `upsertSyncedSessions` 逐条跳过无效/守卫冲突并返回 `{applied,skipped}`；`importSessions` 任一非法整批拒绝（`{inserted,skipped}`）；`app_user` 单事务 + 重读杜绝并发竞态 |
+
 ## 依赖变更记录
 
 - P0：**零新增运行时依赖**。使用宿主内置 `node:sqlite` 与 `fetch`；`better-sqlite3`（Electron ABI/打包风险）、
   WASM SQLite（无文件锁协调）、ECharts 6.1.0 / Chart.js 4.6.3（体积/许可面）均被否决并记录理由。
 - 用户偏好（2026-12-18）：依赖优先采用当前 LTS/稳定版本，避免陈旧依赖。
+- P1：**零新增依赖**；`worker_threads`、`node:sqlite`、内置 esbuild 第二入口。
+- 证据：`bash scripts/preflight.sh --test`（真实宿主 98 passing）、`.omp/acceptance/p1-storage/`（本地不提交）。

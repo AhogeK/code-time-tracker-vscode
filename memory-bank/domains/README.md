@@ -93,10 +93,12 @@ grep 代码，会把同名不同义的概念混在一起，方案从第一步就
 | [`ai-workflow`](./ai-workflow/meta.md) | Agent 在本仓库如何工作：记忆维护、版本号、原子提交、验证证据、资源归属、只读边界 | `ai-workflow/meta.md` |
 | [`sync-client`](./sync-client/meta.md) | 与 ctt-server 的同步引擎（**写路径**）：设备注册、pull/push、游标、LWW 冲突、批量原子性、幂等重试 | `sync-client/meta.md` |
 | [`server-api`](./server-api/meta.md) | 服务端调用面（**读路径 + 通用约定**）：认证、响应与错误信封、错误码、限流与重试、统计端点消费 | `server-api/meta.md` |
+| [`local-storage`](./local-storage/meta.md) | 共享 SQLite 存储层：worker 连接/RPC、仓储、事务与锁、owner 隔离、游标、导入导出原语 | `local-storage/meta.md` |
 
-**为什么是 3 个而不是照搬 ctt-server 的 4 个**：本仓库是**客户端**。ctt-server 把
+**为什么是 4 个而不是照搬 ctt-server 的 4 个**：本仓库是**客户端**。ctt-server 把
 `auth-lifecycle` 与 `api-contract` 分开，因为它同时**实现**认证流程与**产出** API 契约；
 本仓库只**消费**两者，拆开会把「怎么调用服务端」切成两半、大量互相引用。故合并入 `server-api`。
+第 4 个 `local-storage` 是 P1 落地的共享本地库（与插件共用文件）的专属契约与做法。
 
 ## 六、记忆文件的行数阈值与归档（AGENTS.md §1 细节）
 

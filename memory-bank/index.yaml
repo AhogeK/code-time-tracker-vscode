@@ -157,6 +157,17 @@ entries:
     read_when: '对接任何服务端接口前'
     source_of_truth: '../ctt-server 源码（文档与源码不一致处以源码为准）'
 
+  - id: 'domain.local-storage'
+    path: 'memory-bank/domains/local-storage/'
+    answers:
+      - '共享 SQLite 怎么打开、worker 怎么工作'
+      - '仓储/事务/锁重试怎么实现'
+      - 'owner 作用域与账号切换原语'
+      - '游标读写与 overwrite 语义'
+      - '本地导入导出存储原语'
+    read_when: '实现或调试共享 SQLite 存储层、仓储与 worker RPC 时'
+    source_of_truth: 'src/storage/** 源码 + 独立评审记录'
+
   - id: 'skills'
     path: 'SKILL_GRAPH.md'
     answers:

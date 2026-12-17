@@ -4,11 +4,11 @@
 
 ## 当前状态
 
-P0 工程底座已落地并合并（v0.2.0）：`src/extension.ts` 为薄入口（仅 `showLog` 命令与 disposables），
-`src/common/`（配置/密钥/日志/错误/路径）、`src/storage/`（只读 schema 契约与既有库打开）、
-`src/sync/server-url.ts`、本地门脚本均已实现并有测试。**追踪、仓储、统计、同步 UI 仍待实现**——
+P0 工程底座（v0.2.0）与 P1 共享 SQLite 存储层（v0.3.0）已落地并合并：`src/extension.ts` 为薄入口，
+`src/common/`（配置/密钥/日志/错误/路径）、`src/storage/`（worker 连接 + RPC + 仓储 + 只读 schema 契约）、
+`src/sync/server-url.ts`、本地门脚本均已实现并有测试。**追踪、统计、UI、同步引擎仍待实现**——
 下方宿主 API 模式是本仓库确立的强制约定（AGENTS.md §4）；尚未落地的部分在 `domains/` 与
-`techContext.md`「P0 已决 / 尚需细化」中跟踪，不要在未实现前预写模式。
+`techContext.md`「P0/P1 已决 / 尚需细化」中跟踪，不要在未实现前预写模式。
 
 ### P0 已落地的横切模式
 
@@ -21,10 +21,21 @@ P0 工程底座已落地并合并（v0.2.0）：`src/extension.ts` 为薄入口�
 - **日志与错误**：`createLogger(channel)` 包装 `LogOutputChannel`（`{ log: true }`），所有行过
   `redactSecrets`；`AppError` 带稳定 code、用户 hint、traceId；禁止 `console.log` 作长期日志。
 - **共享库**：`src/storage/database.ts` 只打开既有文件（缺库报 `DATABASE_NOT_FOUND`），不建表/迁移；
-  默认忙等待 2000 ms，`isSqliteBusyError` 分类 `SQLITE_BUSY/LOCKED`；`DatabaseSync` 同步阻塞，
-  P1 必须把存储工作放到 worker/串行后台任务。
+  默认忙等待 2000 ms，`isSqliteBusyError` 分类 `SQLITE_BUSY/LOCKED`；同步阻塞的 `DatabaseSync`
+  由 P1 的 storage worker 独占（见下）。
 - **本地门**：`pnpm run preflight` = worktree guard + compile + 隐私扫描（失败只报位置，不回显内容）；
-  `pnpm run check-worktree` 单独检查主工作树分支。
+  `pnpm run check-worktree` 单独检查主工作树分支；`--test` 在链接 worktree 内自动从主工作树 cwd 启动宿主测试。
+
+### P1 已落地的存储模式
+
+- **worker 独占连接**：所有 `DatabaseSync` 访问在 `src/storage/worker.ts`（`dist/storage-worker.js`）；
+  主线程只经 `StorageClient.initialize()` 与类型化 RPC 方法调用；禁止在扩展宿主主线程直接 new DatabaseSync。
+- **单写事务**：仓储写操作走 `withWriteTransaction`（`BEGIN IMMEDIATE`、同步体、3 次 busy 重试、
+  耗尽 `DATABASE_LOCKED`、原始错误不被掩盖）；不嵌套事务、不在事务体内 await。
+- **owner 与守卫**：读方法显式 `OwnerScope`；同步写入 `BoundOwnerScope` 且带 clean/owner 守卫；
+  `switchAccount` 原子完成认领/标记/清游标；导出用独立的 `listSessionsForExport`。
+- **时间**：写库统一本地秒精度字符串；范围查询复用 `buildTimeRangeStatement`/`buildDirtyStatement`。
+- 细节与故障处理见 [`domains/local-storage/`](domains/local-storage/meta.md)；该领域是存储层唯一权威。
 
 ## 扩展生命周期
 

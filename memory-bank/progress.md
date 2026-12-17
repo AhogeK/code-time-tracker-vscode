@@ -13,8 +13,9 @@
 | **知识库体系升级（渐进式披露 + 回源 + 漂移检测）** | ✅ 完成 | 0.1.0 |
 | **AGENTS 架构对齐（章节式约束 + 统一流水线 + worktree/agent 边界）** | ✅ 完成（`2e5f5da` / `b09c569`） | 0.1.1 |
 | **P0 工程底座（配置/密钥/日志/共享库契约/本地门）** | ✅ 完成（PR #1，v0.2.0） | 0.2.0 |
+| **P1 共享 SQLite 存储层（worker/RPC/仓储/游标/导入导出原语）** | ✅ 完成（PR #2，v0.3.0） | 0.3.0 |
 | 本地追踪核心（活动监听 + 空闲检测 + 会话切分） | ⏳ 未开始（P2） | — |
-| SQLite 对接（与插件端同一个库） | ⏳ 未开始（P1：worker/仓储） | — |
+| SQLite 对接（与插件端同一个库） | ✅ 完成（P1） | 0.3.0 |
 | 统计与状态栏 | ⏳ 未开始 | — |
 | 云同步（ctt-server 对接） | ⏳ 未开始 | — |
 
@@ -146,9 +147,19 @@ P10 的表格列头写作「谁做归一化」，却同时覆盖语言、时长�
 
 > 完整记录见 [`archives/2026-09-17-progress-rounds-1-5.md`](archives/2026-09-17-progress-rounds-1-5.md)
 
+### P1 共享 SQLite 存储层（2026-12-18，第 11 轮）
+
+- 落地 `src/storage/`（worker/client/protocol/params/repositories/time/models）与 `dist/storage-worker.js`；
+  esbuild 双入口；`preflight --test` 支持从链接 worktree 用主工作树 cwd 跑宿主测试。
+- 决策经逻辑设计 APPROVE（4 轮）+ 安全设计 APPROVE；实现 review 两轮后 APPROVE；PR #2 复review APPROVE。
+- 验证：真实宿主 98 passing；`bash scripts/preflight.sh --test` exit 0；跨进程锁/重试耗尽、
+  app_user 竞态、RAISE(ROLLBACK) 连接可用性、schema/journal 不变、100k 行基准（range ~3.7ms / dirty ~565ms）。
+- 提交：`d8349b8`（代码）→ `6a1603b`（版本 0.3.0）→ 本记忆提交；worktree/branch 已清理。
+- 新领域 `domains/local-storage/` 沉淀存储层契约与做法。
+
 ## 进行中
 
-- **P1 共享 SQLite 存储层**：worker 线程/串行后台任务、会话/游标/app_user 仓储、事务与并发安全测试、100k 行基准。
+- **P2 活动采集、空闲检测与会话切分**：待开始（见主计划 P2 与 `.omp/plans/`）。
 
 ## Backlog
 
@@ -156,7 +167,7 @@ P10 的表格列头写作「谁做归一化」，却同时覆盖语言、时长�
 
 ## 未决（需用户决策）
 
-- SQLite 接入与空闲阈值已由 P0 取证定案（内置 `node:sqlite` / 阈值默认 60 秒与插件一致）；
-  当前 P1+ 待细化项见 `techContext.md`「尚需细化」，架构级变化仍按 AGENTS.md §3 取证与评审。
+- SQLite 接入、存储层与空闲阈值均已定案（内置 `node:sqlite` worker / 默认 60 秒与插件一致）；
+  当前 P2+ 待细化项见 `techContext.md`「尚需细化」，架构级变化仍按 AGENTS.md §3 取证与评审。
 - 跨账号设备重绑定需要 ctt-server 能力（需求报告已起草）：当前终端报错且不动本地数据。
 - 语言词表已落地为仓库内 v2 副本（`src/language/vocabulary.json`），不再等待后端对接文档。
