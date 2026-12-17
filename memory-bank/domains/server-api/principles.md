@@ -1,7 +1,7 @@
 # server-api — principles
 
 > 来源：`../ctt-server` 源码（`StatsCalculator`、`StatsService`、`GlobalExceptionHandler`、`ErrorCode`）
-> 最后确认：2026-09-15 ｜ 适用范围：消费服务端时的裁决依据 ｜ 状态：**已核实**
+> 最后确认：2026-12-18 ｜ 适用范围：消费服务端时的裁决依据 ｜ 状态：**已核实**
 
 ## P1. 源码是契约；文档是线索
 
@@ -86,14 +86,17 @@
   并在 UI 上让用户能分辨
 - 与服务端数字分歧时，**服务端正确**；分歧本身是需求报告素材，不是改服务端去迁就的理由
 
-## P8. IDE 维度是设备粒度的近似，不是每会话真相
+## P8. IDE 维度支持会话级元数据，缺失时回退设备注册
 
-同步协议**不携带每会话的 IDE 名称**。`distribution?type=IDES` 与 `ideName` 过滤器都读取
-**设备注册时**写入的 `devices.ide_name`。
+当前 ctt-server 的 `SyncSessionDto` / `SyncChangeDto` 已携带**可选**的会话级
+`ideName` / `ideVersion`；服务端按会话值归因，旧客户端缺失时回退
+`origin_device_id` 关联的设备注册信息。`deviceId` 是安装级标识，同机多个 IDE 共享一个
+安装身份，不要为每个 IDE 随机生成另一个 device id。本仓库上报时按“产生该会话的 IDE”填写
+会话级 `ideName=VSCode` 与 `ideVersion`（缺失时仍可由设备注册回退）。
 
-推论：同一台机器上，若 VS Code 与 JetBrains 插件共用 `deviceId`，两个 IDE 的会话会
-塌进同一个桶。**本仓库必须用独立的 `deviceId`**，`ideName` 取 `VSCode`（服务端
-`ClientHeaderConstants` 已把这作为预期取值示例）。
+`distribution?type=IDES` 与 `ideName` 过滤对旧会话/旧服务端仍是设备粒度的近似，UI 不应把
+回退结果宣称为精确的每会话归属；注册设备时 `ideName` 取 `VSCode`（服务端
+`ClientHeaderConstants` 的预期取值示例）。
 
 同理 `origin_device_id` 在会话创建时**一次性写入、永不重写**：本仓库采用的是既有的本地会话时，
 它们会永久归属原设备。
@@ -109,7 +112,7 @@
 
 **客户端义务**：自行校验日期范围与必填参数，把「服务端可能返回 400」当成常态纳入错误处理，
 不要为从未抛出的码写分支。把这些不一致当作**去实现绕过的理由**是错的 ——
-正确做法是**不依赖它们的对称性**，并在必要时走需求报告流程（R3）。
+正确做法是**不依赖它们的对称性**，并在必要时走需求报告流程（§3）。
 
 ## P10. 语言归一化已在服务端实现，客户端不得代劳
 

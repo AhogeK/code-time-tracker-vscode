@@ -1,7 +1,7 @@
 # server-api — practices
 
 > 来源：`../ctt-server` 源码 + `docs/time-strategy.md` + `docs/api-governance.md`
-> 最后确认：2026-09-15 ｜ 适用范围：具体调用做法与参数易错点 ｜ 状态：**已核实**
+> 最后确认：2026-12-18 ｜ 适用范围：具体调用做法与参数易错点 ｜ 状态：**已核实**
 
 ## HTTP 客户端的形状（待实现时对齐）
 
@@ -56,10 +56,11 @@ curl -s -i "$BASE/api/v1/stats/summary?timezoneOffset=9999" -H "Authorization: B
 
 ## 设备与 IDE 归因
 
-- 注册设备时 `ideName` 填 `VSCode`（服务端 `ClientHeaderConstants` 的预期取值示例）
-- **必须用独立 `deviceId`**，不要复用同机 JetBrains 插件的 —— 否则两个 IDE 在
-  `distribution?type=IDES` 与 `ideName` 过滤里塌成一个桶（P8）
-- 展示 IDE 维度时，措辞用「设备」或加说明，不要宣称是精确的每会话 IDE 归属
+- 注册设备时 `ideName` 填 `VSCode`（服务端 `ClientHeaderConstants` 的预期取值示例）；
+  同一安装的多个 IDE 共享安装级 `deviceId`，不要每个 IDE 随机生成新 ID。
+- 上报会话时填写可选的会话级 `ideName`/`ideVersion`；服务端优先使用会话值，旧记录/旧客户端
+  缺失时回退设备注册信息（P8）。
+- 展示 IDE 维度时，措辞用「设备」或加说明，不要把回退设备维度宣称为精确的每会话 IDE 归属
 
 ## 附：请求头（可选，非契约）
 

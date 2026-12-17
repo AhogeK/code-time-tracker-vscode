@@ -1,30 +1,33 @@
 # ai-workflow — references
 
 > 来源：本仓库配置实测（`package.json` / `tsconfig.json` / `esbuild.js` / `.vscode-test.mjs`）+ git 实际状态
-> 最后确认：2026-09-15 ｜ 适用范围：事实性查表 ｜ 状态：**已核实**
+> 最后确认：2026-12-18 ｜ 适用范围：事实性查表 ｜ 状态：**已核实**
 
 ## 记忆与文档布局
 
 | 位置 | 内容 | 提交？ |
 |---|---|---|
-| `AGENTS.md` | 规则 R1–R30 | 是（develop） |
-| `SKILL_GRAPH.md` | 技能索引（R30 治理） | 是 |
+| `AGENTS.md` | 约束与路由（§0–§8） | 是（develop） |
+| `SKILL_GRAPH.md` | 技能索引（§7 治理），只列实际存在技能 | 是 |
+| `memory-bank/index.yaml` | 定位层：问题 → 文件；不记行数 | 是 |
 | `memory-bank/*.md` | 时间线层（5 文件） | 是 |
 | `memory-bank/domains/<d>/` | 领域层（五件套） | 是 |
 | `memory-bank/archives/` | 冻结历史（唯一豁免 200 行） | 是（按需建立） |
-| `.omp/` | 计划 / 交付报告 / 需求草案 | **否**（gitignore） |
+| `.plans/` | 长期人机共读主计划（中文，仅 develop） | 是（仅 develop，不进 master） |
+| `.omp/` | 计划 / 报告 / 需求 / 研究 / 验收 / 笔记 | **否**（gitignore） |
 | `docs/` | 面向用户文档 | 是（含 master） |
 
 ## 限额与格式
 
-正式定义在 `AGENTS.md` R15（行数上限与归档流程）与 R17（版本），此处只列常用值：
+正式定义在 `AGENTS.md` §1（记忆与归档）与 §6（版本），此处只列常用值：
 
 | 项 | 值 |
 |---|---|
 | 提交 subject | ≤72 字符 |
 | 提交模板 | `.gitmessage`（需 `git config commit.template .gitmessage`） |
 | 版本位置 | `package.json` → `version`（单一来源） |
-| 计划文件名 | 不带日期；日期在文件内 `Date:` 字段 |
+| 计划文件名 | `.omp/plans/<topic>/plan.md`，主题 kebab-case；日期写文件内 |
+| `index.yaml` | 只定位，不写结论、不记行数 |
 
 ## 本仓库已固定的配置
 
@@ -57,8 +60,9 @@ pnpm run package             # 生产构建
 | AI 工作分支 | `develop` |
 | 初始提交 | `3d67739 first commit`（仅 README.md） |
 | 默认分支（GitHub） | `master` |
+| CI | 当前无 `.github/workflows/`；本地门为 `pnpm run compile` + 相关测试 |
 
-## SKILL_GRAPH 校验命令（R30）
+## SKILL_GRAPH 校验命令（AGENTS.md §7）
 
 **必须零输出**：
 
@@ -93,5 +97,4 @@ comm -3 \
 
 ## 领域清单
 
-`ai-workflow`（本领域）· `sync-client` · `server-api`
-—— 索引见 `../README.md`。
+`ai-workflow`（本领域）· `sync-client` · `server-api` —— 索引见 `../README.md`。

@@ -25,7 +25,7 @@
 | 本仓库调用服务端的代码（待建，如 `src/server/`） | 唯一 HTTP 边界 |
 | `memory-bank/domains/server-api/*` | 本领域知识 |
 
-**只读对端**：`../ctt-server` —— 契约的唯一权威。**严禁修改**（AGENTS.md R3）。
+**只读对端**：`../ctt-server` —— 契约的唯一权威。**严禁修改**（AGENTS.md §3）。
 
 ## 元语与消歧
 

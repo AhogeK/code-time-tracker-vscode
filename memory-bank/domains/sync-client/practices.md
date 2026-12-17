@@ -1,7 +1,7 @@
 # sync-client — practices
 
 > 来源：`../ctt-server` 源码 + `../code-time-tracker` 的 `SyncCoordinator` / `SyncSessionApplier` / `SYNC-CORE-DESIGN.md`
-> 最后确认：2026-09-15 ｜ 适用范围：同步循环与状态机的具体做法 ｜ 状态：**已核实**
+> 最后确认：2026-12-18 ｜ 适用范围：同步循环与状态机的具体做法 ｜ 状态：**已核实**
 
 ## 同步循环（一轮）
 
@@ -51,7 +51,7 @@ change 里读到。
 **墓碑**：不要物理删除行 —— 删掉后服务端再次投递该 `sessionUuid` 会重新创建，
 出现「删了又回来」的循环。
 
-## 推送载荷（8 字段，一字不差）
+## 推送载荷（8 个基础字段 + 2 个可选会话级 IDE 字段）
 
 ```
 sessionUuid      string(uuid)  客户端生成，每用户唯一
@@ -62,6 +62,8 @@ endTime          string(ISO)   UTC，带 Z
 clientModifiedAt string(ISO)   LWW 输入
 clientVersion    number        ≥0，每次本地修改递增
 deleted          boolean       软删除标记
+ideName          string?       可选，会话级 IDE 名（≤100；缺失时服务端回退设备注册信息）
+ideVersion       string?       可选，会话级 IDE 版本（≤50）
 ```
 
 **`language` 的客户端义务（红线）**：发送 `document.languageId` 的**原始值**（如 `typescript`）。
@@ -90,7 +92,9 @@ deleted          boolean       软删除标记
 **归一化发生在读取时**，不是写入时（`StatsCalculator.languageDistribution` 查询期调用）——
 这正是历史数据无需回填的原因。
 
-**不要发送**：时长/秒数、设备名、IDE 名、时区、偏移 —— 服务端自行推导或从注册信息取。
+**不要发送**：时长/秒数、设备名、时区、偏移 —— 服务端自行推导或从注册信息取。
+**会话级 `ideName`/`ideVersion` 是可选字段**：当前服务端已支持（`SyncSessionDto` / `SyncChangeDto`），
+由产生该会话的 IDE 填写；旧客户端不发送时服务端回退 `origin_device_id` 的设备注册信息。
 
 **时间格式**：UTC ISO-8601 带 `Z`（服务端 `docs/time-strategy.md` 的强制约定）。
 本地时间字符串会被解析成错误时刻，进而毒化 LWW 与统计分桶。
@@ -107,7 +111,7 @@ deleted          boolean       软删除标记
 ```
 POST /api/v1/devices
 {
-  deviceId:   <UUIDv4，持久化>
+  deviceId:   <安装级 UUID，持久化；同一安装的多个 IDE 共享>
   deviceName: <机器名，便于用户在 ctt-web 辨认>
   platform:   "macOS" | "Windows" | "Linux"      (≤50 字符)
   ideName:    "VSCode"                            (≤100 字符)
@@ -118,8 +122,10 @@ POST /api/v1/devices
 
 - 服务端 upsert；**重注册同一 `deviceId` 会清除 `revokedAt`**（P7 自愈路径）
 - 触发时机：首次绑定、启动时若本地无注册记录、收到 `404 COMMON_002` 后
-- `ideName` 决定 IDE 维度归因与 `ideName` 过滤（`../server-api` P8）——
-  **必须用独立 `deviceId`**，否则与同机 JetBrains 插件塌成一个桶
+- `deviceId` 是**安装级**标识（当前服务端 `SyncSessionDto` 注释：同机多个 IDE 共享同一个 device id；
+  参考插件的 `app_user.user_id` 也是共享安装身份）；不要为每个 IDE 随机生成不同 ID。
+  会话级 IDE 归因由可选 `ideName`/`ideVersion` 表达；设备注册的 `ideName`/`ideVersion` 是旧会话
+  与设备列表的回退信息，详见 `../server-api` P8。
 
 ## 定时与手动同步
 

@@ -1,7 +1,7 @@
 # sync-client — principles
 
 > 来源：`../ctt-server` 的 `ConflictResolver` / `SyncPullService` / `SyncPushService` / `SyncCursorRepository`
-> 最后确认：2026-09-15 ｜ 适用范围：同步引擎的不变量 ｜ 状态：**已核实**
+> 最后确认：2026-12-18 ｜ 适用范围：同步引擎的不变量 ｜ 状态：**已核实**
 
 ## P1. 会话只有一个入口，且服务端是唯一权威
 
@@ -83,7 +83,8 @@
 未注册（或已吊销）的设备无法 pull/push。**未知、他人、已吊销一律返回 `404 COMMON_002`，
 从不返回 403** —— 有意为之，避免设备存在性泄漏。
 
-- 首次运行必须注册；`deviceId` 由客户端生成（UUIDv4），一次生成、持久化、跨重启不变
+- 首次运行必须注册；`deviceId` 是**安装级**标识（同机多个 IDE 共享，优先与共享 `app_user` 安装身份一致；
+  按 P0.7 决策生成/持久化，不得每个 IDE 随机生成不同 ID），跨重启不变
 - 收到 `404 COMMON_002` → **重新注册同一个 `deviceId`** 即可清除吊销状态（服务端
   `setRevokedAt(null)`），这是自愈路径
 - 重注册不要换 UUID：换了会失去游标归属与 origin 归因

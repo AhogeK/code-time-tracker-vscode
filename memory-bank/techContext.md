@@ -29,7 +29,7 @@ out/                      # 测试编译产物（gitignore）
 ```
 
 新增业务代码时按职责建目录（如 `tracker/`、`storage/`、`sync/`、`stats/`、`ui/`），
-命名遵循 AGENTS.md R9；**不要**把逻辑堆在 `extension.ts`。
+命名遵循 AGENTS.md §4；**不要**把逻辑堆在 `extension.ts`。
 
 ## 常用命令
 
@@ -51,15 +51,15 @@ out/                      # 测试编译产物（gitignore）
 
 - `version`：`0.1.1`（`package.json` 单一来源）
 - `CHANGELOG.md` 同步维护（`0.1.1` 已登记）
-- `README.md` 的版本标识在 Status 段（当前 `v0.1.1`）——**变更版本号时同步此处**（R4）
-- 版本规则见 AGENTS.md R17
+- `README.md` 的版本标识在 Status 段（当前 `v0.1.1`）——**变更版本号时同步此处**（§6）
+- 版本规则见 AGENTS.md §6
 
 ## 关键事实（验证过的）
 
 - `esbuild.js` 把 `vscode` 标为 `external`，`platform: node`，输出 CJS——
   与该扩展宿主加载方式一致，改动需谨慎
 - `tsconfig.json` 的 `rootDir: src`；测试编译走 `tsc -p . --outDir out`
-- `.vscodeignore` 已排除 `src/**`、`**/*.ts`、`**/*.map`——发布包只含 `dist/` 与元数据
+- `.vscodeignore` 已排除 `src/**`、`**/*.ts`、`**/*.map`、`.plans/**` 与 AI 文档——发布包只含 `dist/` 与元数据
 - `.npmrc` 有 `enable-pre-post-scripts = true`；`pnpm-workspace.yaml` 有 `allowBuilds: esbuild: true`
 
 ## 已决
@@ -140,7 +140,7 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
    `idx_sessions_sync_state`）、`app_user`、`sync_cursor`。
    定义见 `../code-time-tracker/src/main/kotlin/com/ahogek/codetimetracker/database/MigrationManager.kt`
 
-   **需要新列时**：走需求报告给插件端（R3），**不自行加**。两端各自迁移 = schema 漂移，
+   **需要新列时**：走需求报告给插件端（§3），**不自行加**。两端各自迁移 = schema 漂移，
    而漂移的代价是**两个 IDE 读到对方的库时崩溃或静默丢数据**。
 
    **语言归一化不涉及 schema 变更**（后端已确认）：`coding_sessions.language` 保持
@@ -160,11 +160,11 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 
 **尚需细化（实现前必须先确认）**：
 
-- SQLite 接入方式（`node:sqlite` 内置 / `better-sqlite3` 原生模块 / WASM）—— 涉及打包体积与原生依赖，属 R14 依赖决策
+- SQLite 接入方式（`node:sqlite` 内置 / `better-sqlite3` 原生模块 / WASM）—— 涉及打包体积与原生依赖，属 §4 依赖决策
 - 空闲检测阈值与插件端是否一致（影响会话切分口径）
 - **本地统计层的实现**（含词表读取形状：是否需要 `nonLanguages`、`aliases`）——
   词表已就位，消费方待建
 
 ## 依赖变更记录
 
-- （新增 / 升级依赖后在此登记，含理由；见 AGENTS.md R14）
+- （新增 / 升级依赖后在此登记，含理由；见 AGENTS.md §4）

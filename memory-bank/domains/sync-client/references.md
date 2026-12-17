@@ -1,7 +1,7 @@
 # sync-client — references
 
-> 来源：`../ctt-server` 源码 v0.72.0 + `../code-time-tracker` 文件树（路径已逐个核对）
-> 最后确认：2026-09-15 ｜ 适用范围：同步端点 / DTO / 错误码 / 参考实现 ｜ 状态：**已核实**
+> 来源：`../ctt-server` 当前源码（含会话级 IDE 元数据与 replay 支持）+ `../code-time-tracker` 文件树
+> 最后确认：2026-12-18 ｜ 适用范围：同步端点 / DTO / 错误码 / 参考实现 ｜ 状态：**已核实**
 
 **Base URL 含 `/ctt-server` 上下文路径。**
 
@@ -12,7 +12,7 @@
 | `/api/v1/devices` | POST | `SYNC` | 10/小时/用户 | `{deviceId, deviceName?, platform?, ideName?, ideVersion?, appVersion?}` | 设备对象 |
 | `/api/v1/devices` | GET | `READ` 或 `SYNC` | — | — | 设备数组 |
 | `/api/v1/devices/{deviceId}` | DELETE | `WRITE` | — | — | **200 + 信封**（非 204） |
-| `/api/v1/sync/pull` | POST | `SYNC` | 120/分钟/API | `{deviceId, lastPulledChangeId}` | `{changes[], nextCursor, hasMore}` |
+| `/api/v1/sync/pull` | POST | `SYNC` | 120/分钟/API | `{deviceId, lastPulledChangeId, replayFromChangeId?}` | `{changes[], nextCursor, hasMore}` |
 | `/api/v1/sync/push` | POST | `SYNC` | 120/分钟/API | `{deviceId, sessions[]}` | `{nextCursor}` |
 | `/api/v1/users/me` | GET | `READ` | — | — | `{id, email}`（账号归属） |
 
@@ -28,6 +28,8 @@
 | `clientModifiedAt` | Instant | `@NotNull` | LWW 输入 |
 | `clientVersion` | int | `@PositiveOrZero` | 每次本地编辑递增 |
 | `deleted` | boolean | — | 软删除标记 |
+| `ideName` | string? | `@Size(max=100)` | 可选的会话级 IDE 名；缺失时服务端回退设备注册信息 |
+| `ideVersion` | string? | `@Size(max=50)` | 可选的会话级 IDE 版本 |
 
 服务端**不校验** `startTime < endTime`（仅 DB 有 `CHECK (end_time >= start_time)`）——
 客户端义务见 `principles.md` P2 与 `practices.md` 推送载荷一节。
@@ -46,6 +48,7 @@
 | `startTime`, `endTime`, `clientModifiedAt` | Instant | 同上 |
 | `clientVersion` | int | 同上（null 时该场景为 0） |
 | `deleted` | boolean | 同上 |
+| `ideName`, `ideVersion` | string? | 可选会话级 IDE 元数据；旧服务端/旧记录可能缺失，按默认值处理 |
 
 ## 配置键（服务端）
 

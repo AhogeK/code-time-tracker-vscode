@@ -63,14 +63,15 @@ VS Code 扩展：自动追踪编码时间并提供统计分析。与 `../code-ti
 
 - **第三个客户端**：ctt-server 的统计口径由 JetBrains 插件定义、服务端为准（plugin parity）。
   本仓库**不定义**统计语义，只消费服务端的（见 `domains/server-api`）
-- **IDE 归因**：同步协议**不携带每会话的 IDE 名称**，IDE 维度来自设备注册时的 `ideName`。
-  因此必须注册独立 `deviceId`，否则与同机 JetBrains 插件混为一个桶
+- **IDE 归因**：同步协议当前支持**可选会话级** `ideName`/`ideVersion`；旧记录/旧客户端缺失时回退
+  `origin_device_id` 的设备注册信息。`deviceId` 是安装级标识（同机多个 IDE 共享），
+  注册设备时 `ideName` 取 `VSCode`，不要为每个 IDE 随机生成新 ID
 - **本地库与插件端共用**：SQLite 文件 `~/.config/code-time-tracker/coding_data.db` 与
   `../code-time-tracker` 是**同一个**；**schema 变更权归插件端独占**——本插件不迁移、不加列，
   需要新列时走需求报告；本地库**只存原生值**，两端可能并发写
 - **语言字段原样发送**：发 `document.languageId` 的原始值，**不做大小写转换、不做命名美化**；
   归一化（GitHub Linguist 规范名，**读取时进行**）由服务端统一承担。**本地不得自建映射表**
-- **只读关联项目**：`ctt-server` / `ctt-web` / `code-time-tracker` 一律只读（AGENTS.md R3）
+- **只读关联项目**：`ctt-server` / `ctt-web` / `code-time-tracker` 一律只读（AGENTS.md §3）
 
 ## 里程碑
 

@@ -1,6 +1,6 @@
 # SKILL GRAPH — AI Agent 技能索引
 
-> **用途**：AI 在会话开始时扫描本文件，识别可用技能并按需加载（AGENTS.md R24 要求先列同类技能再选择）。
+> **用途**：AI 在会话开始时扫描本文件，识别可用技能并按需加载（AGENTS.md §7 要求先列同类技能再选择）。
 > **维护**：新增 / 删除 / 修改技能后必须同步本文件——**本文件只列实际存在的技能**，不留幽灵条目。
 > **位置**：项目根目录，与 `AGENTS.md` 同级。
 > **来源**：`~/.agents/skills/`（368）+ `~/.config/opencode/skills/`（64），去重后 **432**。
@@ -11,7 +11,7 @@
 |---|---|---|---|
 | 用户技能 | `~/.agents/skills/<name>/SKILL.md` | 368 | 主目录，含子目录树 |
 | opencode 技能 | `~/.config/opencode/skills/<name>/SKILL.md` | 64 | gstack 套件与 doko 系列在此 |
-| 项目技能 | `<repo>/.agents/skills/` | 0 | **本项目无**（AGENTS.md R19 保护，只在用户明确要求时创建） |
+| 项目技能 | `<repo>/.agents/skills/` | 0 | **本项目无**（AGENTS.md §7 保护，只在用户明确要求时创建） |
 | 托管技能 | `~/.omp/agent/managed-skills/` | 0 | 由 `manage_skill` 工具创建 |
 
 `~/.claude/skills/` 是 229 个指向 `~/.agents/skills/` 的**符号链接**，属于同一批技能的镜像，
@@ -670,9 +670,9 @@ arkcli 全系列（24 个）、`algorithmic-art`、`antfu`、`brand-guidelines`�
 | 需要驱动真实浏览器 | `browser` 或 `opencli-usage` → `opencli-browser` |
 | 论文写作 | `literature-review` → `nature-writing` → `nature-polishing` → `nature-figure` |
 | 数据分析 | `exploratory-data-analysis` → `polars` → `statistical-analysis` → `scientific-visualization` |
-| 委托子任务 | `dispatching-parallel-agents` 思路 + `task` 工具（子任务严格只读，见 AGENTS.md R26） |
+| 委托子任务 | `dispatching-parallel-agents` 思路 + `task` 工具（子任务严格只读，见 AGENTS.md §7） |
 
-## 选择规范（AGENTS.md R24）
+## 选择规范（AGENTS.md §7）
 
 1. **先列同类再选**：使用某类技能前，先在本文件中列出该类的全部候选，可**同时加载多个**。
 2. **规则优先**：用户指令 > 技能指引 > 默认行为；技能不得覆盖 `AGENTS.md`。

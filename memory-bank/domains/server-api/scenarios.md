@@ -49,8 +49,8 @@
 
 ## 需要服务端改动
 
-1. **不自行修改** `../ctt-server`（AGENTS.md R3）
-2. 写需求报告到 `.omp/<topic>-requirement.md`，五段齐全：
+1. **不自行修改** `../ctt-server`（AGENTS.md §3）
+2. 写需求报告到 `.omp/requirements/<topic>/requirement.md`，五段齐全：
    **现状 / 期望行为 / 理由 / 影响面 / 验收标准**
 3. 报告交用户，由用户联系服务端负责人
 4. 期间让本仓库对限制**诚实**（注释 / README / UI 提示），而不是伪造或悄悄不一致

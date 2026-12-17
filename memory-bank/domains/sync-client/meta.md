@@ -28,7 +28,7 @@ LWW 优先级链的**客户端义务**（发送正确的 `clientVersion` / `clie
 | `memory-bank/domains/sync-client/*` | 本领域知识 |
 
 **只读对端**：`../ctt-server`（契约权威）、`../code-time-tracker`（已实现的参考客户端，
-Kotlin，A–E 阶段全部落地并 E2E 验证）。**严禁修改**（AGENTS.md R3）。
+Kotlin，A–E 阶段全部落地并 E2E 验证）。**严禁修改**（AGENTS.md §3）。
 
 ## 元语与消歧
 
