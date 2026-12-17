@@ -14,6 +14,22 @@
 
 分散的 `fetch` 会让「错误码映射」出现 N 份，很快就互相不一致。
 
+## 错误信封与退避（P0 已决）
+
+- 两种错误体形状都要解析：控制器/全局异常是**扁平** `$.code/.message/.traceId/.retryAfter`；
+  认证过滤器与 JWT 入口是 `RestApiResponse.error(...)` 的 `$.data.*`。`traceId` 从两处读，
+  过滤器 429 可能没有 traceId，只有 `Retry-After` 头。
+- `429`：分类先看 HTTP 状态（code 可能是 `RATE_LIMIT_001` 或 `COMMON_002`）；等待顺序
+  `Retry-After` 头（delta 秒）→ 体 `retryAfter`（ISO-8601）→ 有界指数退避；最多 2 次自动重试，
+  requested delay > 60 s 直接失败。
+- `401/403`：认证/权限终态不重试；例外 `403 AUTH_004`（账号锁定）带 `Retry-After`/`retryAfter`，按信号重试。
+- `404 COMMON_002`：只有同步 pull/push 可视为设备吊销；重注册**同一 `deviceId`**、重试当前操作一次，
+  再失败按配置错误处理。其他端点的 404 也可能是 `COMMON_002`（未知路由），不得进入注册循环。
+- `fetch` 用 `redirect: 'error'` 避免 `Authorization` 跨重定向转发；`http.proxy` 未配置支持前必须显式报错，
+  不能静默绕过（P6 决策点）。
+- 服务器 `keyPrefix` 为 `cttak_` + 8 个 URL-safe Base64 字符（14 字符，可能含 `_`/`-`），
+  与客户端展示前缀 12 字符不同，不要混用。
+
 ## 直接验证服务端行为（写 UI 之前）
 
 ```bash

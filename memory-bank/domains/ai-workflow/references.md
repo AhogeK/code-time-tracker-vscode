@@ -42,7 +42,9 @@ esbuild.js         cjs / platform node / external ['vscode'] / outfile dist/exte
 
 ```bash
 pnpm install                 # 安装
-pnpm run compile             # 类型 + lint + 打包（提交前必跑）
+pnpm run preflight           # worktree guard + compile + 隐私扫描（提交/推送前必跑）
+pnpm run check-worktree      # 主工作树必须在 develop
+pnpm run compile             # 类型 + lint + 打包
 pnpm run check-types         # 仅 tsc --noEmit
 pnpm run lint                # 仅 eslint src
 pnpm run watch               # 并行 watch（F5 用）
@@ -59,7 +61,7 @@ pnpm run package             # 生产构建
 | AI 工作分支 | `develop` |
 | 初始提交 | `3d67739 first commit`（仅 README.md） |
 | 默认分支（GitHub） | `master` |
-| CI | 当前无 `.github/workflows/`；本地门为 `pnpm run compile` + 相关测试 |
+| CI | 当前无 `.github/workflows/`；本地门为 `pnpm run preflight`（含隐私扫描）+ 相关测试 |
 
 ## SKILL_GRAPH 校验命令（AGENTS.md §7）
 

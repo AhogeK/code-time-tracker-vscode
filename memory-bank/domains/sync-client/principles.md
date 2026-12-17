@@ -54,7 +54,9 @@
 - 持久化的是 **pull 响应里的 `nextCursor`**，不是「最后应用的那条 `changeId`」，
   也**不是** push 响应的 `nextCursor`（见 P9）
 - 游标存储必须单调：写入时取 `max(已有, 新值)`
-- 账号切换时必须**清空**游标（否则新账号会从旧账号的位置开始拉）
+- 账号切换时必须**清空**游标（否则新账号会从旧账号的位置开始拉）。P0.7 决策：在同一事务删除该
+  `device_id` 的游标行，并在 `globalState` 记 `cursorResetPending`；首次 pull 忽略 DB 游标、从 0 开始，
+  **覆盖**写入首屏响应而不是 `MAX` 合并（防止并发插件用单调 upsert 复活旧游标）
 
 ## P5. push 整批原子；幂等优于恰好一次
 
@@ -83,8 +85,11 @@
 未注册（或已吊销）的设备无法 pull/push。**未知、他人、已吊销一律返回 `404 COMMON_002`，
 从不返回 403** —— 有意为之，避免设备存在性泄漏。
 
-- 首次运行必须注册；`deviceId` 是**安装级**标识（同机多个 IDE 共享，优先与共享 `app_user` 安装身份一致；
-  按 P0.7 决策生成/持久化，不得每个 IDE 随机生成不同 ID），跨重启不变
+- 首次运行必须注册；`deviceId` = 共享 `app_user.user_id`，是**安装级**标识
+  （同机多个 IDE 共享，跨重启不变；不得每个 IDE 随机生成不同 ID，P0.7 已定）
+- **跨账号绑定当前不可行**：服务端 `DELETE /devices/{id}` 只撤销（`revokedAt`），行与 `userId` 保留；
+  `POST /devices` 对他人设备恒返回 `409 DEVICE_001`。绑定另一账号时终止并提示，**不做本地变更、不重试**；
+  需求报告见 `.omp/requirements/device-account-transfer/requirement.md`（本地未提交）
 - 收到 `404 COMMON_002` → **重新注册同一个 `deviceId`** 即可清除吊销状态（服务端
   `setRevokedAt(null)`），这是自愈路径
 - 重注册不要换 UUID：换了会失去游标归属与 origin 归因

@@ -75,11 +75,12 @@ done
 | Lint | `pnpm run lint` |
 | 构建 | `pnpm run compile`（= 类型 + lint + esbuild） |
 | 生产构建 | `pnpm run package` |
-| 宿主测试 | `pnpm run test`（真实下载并驱动 VS Code） |
+| 宿主测试 | `pnpm run test`（真实下载并驱动 VS Code）；链接 worktree 从主仓库 cwd 用 `--config .worktrees/<name>/.vscode-test.mjs` |
+| 本地门禁 | `pnpm run preflight` = worktree guard + compile + 隐私扫描；`bash scripts/preflight.sh --test` 再跑宿主测试 |
 | 扩展实机行为 | VS Code 中 `F5` → Extension Development Host，手动执行命令并观察 |
 | 扩展日志 | Output 面板选中扩展的输出通道（`LogOutputChannel`） |
 
-**提交前必跑**：`pnpm run compile`。仅类型通过不够 —— lint 会拦住未使用的变量与风格漂移。
+**提交前必跑**：`pnpm run preflight`（内含 `pnpm run compile`）。仅类型通过不够 —— lint 会拦住未使用的变量与风格漂移。
 涉及行为或宿主 API 的改动还要跑相关测试 / 真实 Extension Host。当前仓库没有 CI；不要伪造 CI 全绿。
 
 ## 验证一个 VS Code API 行为

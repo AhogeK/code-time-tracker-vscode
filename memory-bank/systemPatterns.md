@@ -4,10 +4,27 @@
 
 ## 当前状态
 
-脚手架阶段：`src/extension.ts` 仅注册 `helloWorld` 命令，`src/test/extension.test.ts` 为示例断言。
-**尚无业务模块**——下方的宿主 API 模式是**本仓库确立的强制约定**（AGENTS.md §4），
-新增代码必须遵守；尚未落地的部分（存储、统计、同步）在 `domains/` 与 `techContext.md` 的
-「待决策」中跟踪，**不要在此处预写未实现的模式**。
+P0 工程底座已落地并合并（v0.2.0）：`src/extension.ts` 为薄入口（仅 `showLog` 命令与 disposables），
+`src/common/`（配置/密钥/日志/错误/路径）、`src/storage/`（只读 schema 契约与既有库打开）、
+`src/sync/server-url.ts`、本地门脚本均已实现并有测试。**追踪、仓储、统计、同步 UI 仍待实现**——
+下方宿主 API 模式是本仓库确立的强制约定（AGENTS.md §4）；尚未落地的部分在 `domains/` 与
+`techContext.md`「P0 已决 / 尚需细化」中跟踪，不要在未实现前预写模式。
+
+### P0 已落地的横切模式
+
+- **配置**：`src/common/config.ts` 从 `vscode.workspace.getConfiguration('codeTimeTracker')` 取值，
+  用 `src/common/settings.ts` 纯函数校验/兜底；`onDidChangeSettings` 订阅变更，返回的
+  `Disposable` 必须进 `context.subscriptions`。同步设置是 `application` 作用域，避免工作区设置重定向 API Key。
+- **密钥**：`ApiKeyStore` 只读写 `context.secrets`，键 `codeTimeTracker.apiKey`；
+  `globalState` 只放非密钥元数据（serverUserId/keyPrefix/静态错误码+traceId）。展示前缀 12 字符，
+  不等于服务端 14 字符 `keyPrefix`。
+- **日志与错误**：`createLogger(channel)` 包装 `LogOutputChannel`（`{ log: true }`），所有行过
+  `redactSecrets`；`AppError` 带稳定 code、用户 hint、traceId；禁止 `console.log` 作长期日志。
+- **共享库**：`src/storage/database.ts` 只打开既有文件（缺库报 `DATABASE_NOT_FOUND`），不建表/迁移；
+  默认忙等待 2000 ms，`isSqliteBusyError` 分类 `SQLITE_BUSY/LOCKED`；`DatabaseSync` 同步阻塞，
+  P1 必须把存储工作放到 worker/串行后台任务。
+- **本地门**：`pnpm run preflight` = worktree guard + compile + 隐私扫描（失败只报位置，不回显内容）；
+  `pnpm run check-worktree` 单独检查主工作树分支。
 
 ## 扩展生命周期
 
@@ -145,7 +162,9 @@ src/**.ts  --tsc -p . --outDir out-->                                out/**     
 
    **该 JSON 是「金标准副本」**：哈希测试钉的是源文件本身。`tsc` / esbuild 都会**重新
    序列化**它，所以构建产物与源文件**不等长**——「逐字节一致」只对仓库内的文件成立。
-3. **按 SQLite 锁语义设计并发。** 两个 IDE 可能同时打开同一文件：WAL 模式 + 忙等待重试。
+3. **按 SQLite 锁语义设计并发。** 两个 IDE 可能同时打开同一文件。实测共享库为 `delete`
+   journal 模式，**不切换 WAL**；用 `timeout` 忙等待 + 短事务 + `SQLITE_BUSY/LOCKED` 分类重试，
+   P1 把同步数据库操作放到扩展宿主主线程之外。
 
 ### 三条不可越界的约束
 

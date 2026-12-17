@@ -11,9 +11,10 @@
 | AI 协作架构（AGENTS.md + memory-bank + SKILL_GRAPH） | ✅ 完成 | 0.1.0 |
 | 非 AI 项目内容（README/CONTRIBUTING/CoC/SECURITY/LICENSE） | ✅ 完成 | 0.1.0 |
 | **知识库体系升级（渐进式披露 + 回源 + 漂移检测）** | ✅ 完成 | 0.1.0 |
-| **AGENTS 架构对齐（章节式约束 + 统一流水线 + worktree/agent 边界）** | ✅ 完成（已评审，未提交） | 0.1.1 |
-| 本地追踪核心（活动监听 + 空闲检测 + 会话切分） | ⏳ 未开始 | — |
-| SQLite 对接（与插件端同一个库） | ⏳ 未开始 | — |
+| **AGENTS 架构对齐（章节式约束 + 统一流水线 + worktree/agent 边界）** | ✅ 完成（`2e5f5da` / `b09c569`） | 0.1.1 |
+| **P0 工程底座（配置/密钥/日志/共享库契约/本地门）** | ✅ 完成（PR #1，v0.2.0） | 0.2.0 |
+| 本地追踪核心（活动监听 + 空闲检测 + 会话切分） | ⏳ 未开始（P2） | — |
+| SQLite 对接（与插件端同一个库） | ⏳ 未开始（P1：worker/仓储） | — |
 | 统计与状态栏 | ⏳ 未开始 | — |
 | 云同步（ctt-server 对接） | ⏳ 未开始 | — |
 
@@ -24,7 +25,20 @@
 - 新增长期主计划 `.omp/plans/code-time-tracker-vscode-development-plan/plan.md`：P0–P10 全量阶段计划，含项目定位、架构基线、
   每阶段任务/交付物/验收、依赖并行矩阵与风险/未决决策；参照 `ctt-server` 写法与 `../code-time-tracker` 能力。
 - 计划明确本地追踪仅基于 VS Code 事件，SQLite schema 由插件端独占，同步/设备/账号策略在后续阶段先回源。
-- 独立 review 修复 8 项后复审 APPROVE；纯文档轮，不 bump 版本；当前改动未提交。
+- 独立 review 修复 8 项后复审 APPROVE；纯文档轮，不 bump 版本；已随 `2e5f5da` / `b09c569` 落库，
+  计划本体在 gitignored `.omp/` 中维护。
+
+### P0 工程底座（2026-12-18，第 10 轮）
+
+- P0.1–P0.9 全部完成并合并：宿主实测 1.137/1.138/1.151；`node:sqlite` 选型（零新增依赖、不切 WAL、
+  busy timeout + 锁分类、P1 worker 线程要求）；配置/SecretStorage/日志脱敏/错误模型；共享库路径与
+  只读 schema 契约；服务端 URL 规范化；`check-worktree.sh` / `preflight.sh` 本地门。
+- 决策经逻辑 + 安全两轮独立评审 APPROVE；实现经独立 reviewer 两轮 APPROVE；PR #1 复review APPROVE。
+- 验证：`pnpm run compile` 通过；真实宿主 45 passing；`bash scripts/preflight.sh` exit 0；
+  隐私门负向探针 exit 1 且不回显内容。
+- 提交：`74c0875`（代码）→ `6b3470d`（版本 0.2.0）→ 本记忆提交；master 未同步（develop-only PR）。
+- 边界：跨账号设备重绑定受 ctt-server `DEVICE_001` 限制（撤销不等于删除），需求报告已起草于
+  `.omp/requirements/device-account-transfer/requirement.md`；P0 证据在 `.omp/acceptance/p0-foundation/`。
 
 ### AGENTS 架构对齐（2026-12-18，第九轮）
 
@@ -134,7 +148,7 @@ P10 的表格列头写作「谁做归一化」，却同时覆盖语言、时长�
 
 ## 进行中
 
-（无）
+- **P1 共享 SQLite 存储层**：worker 线程/串行后台任务、会话/游标/app_user 仓储、事务与并发安全测试、100k 行基准。
 
 ## Backlog
 
@@ -142,8 +156,7 @@ P10 的表格列头写作「谁做归一化」，却同时覆盖语言、时长�
 
 ## 未决（需用户决策）
 
-见 `techContext.md`「已决」末段的待细化项（SQLite 接入方式、空闲检测阈值）——
-均属架构级变更，AGENTS.md §3 要求先取证并由独立评审后实施。
-
-另有一项**等待外部输入**：语言词表快照的对接文档（后端在服务端实现落地后提供）。
-收到前不得自行设计格式。
+- SQLite 接入与空闲阈值已由 P0 取证定案（内置 `node:sqlite` / 阈值默认 60 秒与插件一致）；
+  当前 P1+ 待细化项见 `techContext.md`「尚需细化」，架构级变化仍按 AGENTS.md §3 取证与评审。
+- 跨账号设备重绑定需要 ctt-server 能力（需求报告已起草）：当前终端报错且不动本地数据。
+- 语言词表已落地为仓库内 v2 副本（`src/language/vocabulary.json`），不再等待后端对接文档。

@@ -101,9 +101,12 @@ ideVersion       string?       可选，会话级 IDE 版本（≤50）
 
 ## 游标持久化
 
-- 键：(账号标识, `deviceId`) —— 换账号必须换键或清空
-- 值：`lastPulledChangeId`，**单调递增**
+- 键：`(installationId, deviceId)`，与插件的 `(UserManager.getUserId(), deviceId)` 一致；
+  **读取/清理按 `device_id`**（与 `SyncCursorRepository` 一致），避免同设备多行导致读错
+- 值：`lastPulledChangeId`，**单调递增**（`MAX` upsert）
 - 写入时机：**每次成功应用一页之后**（不是整轮结束后）—— 中断时才能从断点续拉
+- 账号切换：事务内清空该 `device_id` 的游标行 + `globalState` 记 `cursorResetPending`；
+  首次 pull 从 0 开始并**覆盖**写入（不能 `MAX` 合并，防插件并发复活旧游标）
 - 附带记录（便于排障）：`lastPushAt`、`lastSyncAt`、`lastError`
 
 ## 设备注册
@@ -111,21 +114,36 @@ ideVersion       string?       可选，会话级 IDE 版本（≤50）
 ```
 POST /api/v1/devices
 {
-  deviceId:   <安装级 UUID，持久化；同一安装的多个 IDE 共享>
-  deviceName: <机器名，便于用户在 ctt-web 辨认>
-  platform:   "macOS" | "Windows" | "Linux"      (≤50 字符)
+  deviceId:   <app_user.user_id，安装级 UUID；同一安装的多个 IDE 共享>
+  deviceName: <os.hostname()，≤255；只发给用户配置的服务器，不写日志/记忆>
+  platform:   "macOS" | "Windows" | "Linux"      (≤50 字符；由 process.platform 映射)
   ideName:    "VSCode"                            (≤100 字符)
   ideVersion: <VS Code 版本，来自 vscode.version> (≤50)
   appVersion: <本扩展版本，来自 packageJSON.version> (≤50)
 }
 ```
 
-- 服务端 upsert；**重注册同一 `deviceId` 会清除 `revokedAt`**（P7 自愈路径）
+- 服务端 upsert；**同一用户重注册同一 `deviceId` 会清除 `revokedAt`**（P7 自愈路径）
+- **`409 DEVICE_001` 不是可恢复的吊销**：设备已归他人时，`DELETE /devices/{id}` 也只撤销不删除，
+  重新注册仍返回 409；终止并提示用户，不做本地状态重置、不重试
 - 触发时机：首次绑定、启动时若本地无注册记录、收到 `404 COMMON_002` 后
 - `deviceId` 是**安装级**标识（当前服务端 `SyncSessionDto` 注释：同机多个 IDE 共享同一个 device id；
   参考插件的 `app_user.user_id` 也是共享安装身份）；不要为每个 IDE 随机生成不同 ID。
   会话级 IDE 归因由可选 `ideName`/`ideVersion` 表达；设备注册的 `ideName`/`ideVersion` 是旧会话
   与设备列表的回退信息，详见 `../server-api` P8。
+
+## 账号隔离与本地删除（P0.7 已决）
+
+- 绑定后的统计/会话查询统一使用 `(owner_user_id = ? OR owner_user_id IS NULL)`；未绑定不过滤。
+  本地写入（新会话、push 成功标记、pull upsert）都盖当前 `serverUserId`；未绑定插入留 NULL。
+- dirty/push 查询附加 `(owner_user_id IS NULL OR owner_user_id = ?)`，绝不把盖了其他账号的行推给新账号。
+- 账号切换（仅在服务端未来支持转移时启用）：一个 `BEGIN IMMEDIATE` 事务内
+  ① 把 NULL owner 行归给旧账号；② 把该账号 dirty 行标记已同步并盖章旧 owner；
+  ③ 按 `device_id` 删除游标行；提交后再持久化新 `serverUserId` 与统计 owner。
+- 解绑：清除 `context.secrets` 的 Key 与 `keyPrefix`、停止同步、统计回到全量；保留 `serverUserId`
+  供下次判断是否切换；不清游标/数据。
+- **v1 不做本地删除**：push 恒 `deleted=false`；pull `DELETE` 只软删本地干净行，dirty 行保留。
+  未来若支持本地墓碑需单独评审。
 
 ## 定时与手动同步
 

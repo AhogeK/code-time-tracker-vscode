@@ -15,17 +15,21 @@
 | 类型检查 | `tsc --noEmit`（`tsconfig.json`，`module: Node16`、`target: ES2022`、`strict: true`） | `tsconfig.json` |
 | Lint | ESLint `^10.5.0` + `typescript-eslint ^8.61.1`（`eslint.config.mjs`，flat config） | `eslint.config.mjs` |
 | 测试 | Mocha（由 `@vscode/test-cli` 提供，当前 11.8.0）+ `@vscode/test-cli ^0.0.15` + `@vscode/test-electron ^3`；类型声明 `@types/mocha ^10.0.10` | `package.json` / `pnpm-lock.yaml` |
-| 本地数据库 | **SQLite**，文件 `~/.config/code-time-tracker/coding_data.db` —— 与 `../code-time-tracker` **同一个文件**（见「已决」） | 用户决策 2026-09-14 + `PathUtils.kt` 核实 |
+| 本地数据库 | **SQLite**，文件 `~/.config/code-time-tracker/coding_data.db` —— 与 `../code-time-tracker` **同一个文件**；接入方式：宿主内置 `node:sqlite`（见「P0 已决」） | 用户决策 2026-09-14 + `PathUtils.kt` 核实 |
 
 ## 项目结构
 
 ```
 src/
-├── extension.ts          # activate / deactivate 入口（当前仅 helloWorld 脚手架）
-└── test/
-    └── extension.test.ts # Mocha 测试（当前仅示例断言）
+├── extension.ts          # activate / deactivate 薄入口（showLog 命令）
+├── common/               # paths / errors / redact / logger / settings / config / secrets
+├── language/             # vocabulary.json（v2 逐字节副本）
+├── storage/              # schema-contract / database（只读，不建表不迁移）
+├── sync/                 # server-url（HTTP 边界后续扩展）
+├── test/                 # 同名 Mocha 测试 + 宿主集成测试
 dist/                     # esbuild 产物（gitignore）
 out/                      # 测试编译产物（gitignore）
+scripts/                  # check-worktree.sh / preflight.sh（本地门）
 ```
 
 新增业务代码时按职责建目录（如 `tracker/`、`storage/`、`sync/`、`stats/`、`ui/`），
@@ -41,17 +45,19 @@ out/                      # 测试编译产物（gitignore）
 | `pnpm run lint` | 仅 `eslint src` |
 | `pnpm run watch` | 并行 watch（esbuild + tsc），F5 调试用 |
 | `pnpm run package` | 生产构建（`--production`，minify） |
-| `pnpm run test` | `vscode-test`（下载并驱动 VS Code 运行测试） |
+| `pnpm run test` | `vscode-test`（下载并驱动 VS Code 运行测试；从链接 worktree 运行时改从主仓库 cwd 用 `--config .worktrees/<name>/.vscode-test.mjs`，避免 macOS socket 路径过长） |
 | `pnpm run compile-tests` | 编译测试到 `out/` |
+| `pnpm run check-worktree` | 主工作树必须留在 `develop`；链接 worktree 仅 `feature/fix/hotfix/release/*` |
+| `pnpm run preflight` | worktree guard + `pnpm run compile` + 隐私扫描（文件/变更行/提交/PR）；`bash scripts/preflight.sh --test` 另跑宿主测试 |
 
 调试：VS Code 中按 `F5` → 启动 Extension Development Host（`launch.json` 已配好
 `preLaunchTask: ${defaultBuildTask}`，即 `watch`）。
 
 ## 版本信息
 
-- `version`：`0.1.1`（`package.json` 单一来源）
-- `CHANGELOG.md` 同步维护（`0.1.1` 已登记）
-- `README.md` 的版本标识在 Status 段（当前 `v0.1.1`）——**变更版本号时同步此处**（§6）
+- `version`：`0.2.0`（`package.json` 单一来源）
+- `CHANGELOG.md` 同步维护（`0.2.0` 已登记）
+- `README.md` 的版本标识在 Status 段（当前 `v0.2.0`）——**变更版本号时同步此处**（§6）
 - 版本规则见 AGENTS.md §6
 
 ## 关键事实（验证过的）
@@ -59,7 +65,7 @@ out/                      # 测试编译产物（gitignore）
 - `esbuild.js` 把 `vscode` 标为 `external`，`platform: node`，输出 CJS——
   与该扩展宿主加载方式一致，改动需谨慎
 - `tsconfig.json` 的 `rootDir: src`；测试编译走 `tsc -p . --outDir out`
-- `.vscodeignore` 已排除 `src/**`、`**/*.ts`、`**/*.map`、`.omp/**` 与 AI 文档——发布包只含 `dist/` 与元数据
+- `.vscodeignore` 已排除 `src/**`、`**/*.ts`、`**/*.map`、`.omp/**`、`scripts/**` 与 AI 文档——发布包只含 `dist/` 与元数据
 - `.npmrc` 有 `enable-pre-post-scripts = true`；`pnpm-workspace.yaml` 有 `allowBuilds: esbuild: true`
 
 ## 已决
@@ -132,12 +138,12 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 
 1. **数据库路径已核实**（`../code-time-tracker` 的 `util/PathUtils.kt`）：
    本机为 `~/.config/code-time-tracker/coding_data.db`（macOS/Linux 用 `~/.config/code-time-tracker/`，
-   Windows 用 `%APPDATA%\code-time-tracker\`）。**文件已存在且有真实数据**（约 1.9 MB）。
-   本仓库必须指向**同一个文件**，不得自建
+   Windows 用 `%APPDATA%\code-time-tracker\`）。**共享文件已存在且含历史数据**。
+   本仓库必须指向**同一个文件**，不得自建或迁移
 
 2. **schema 变更权归插件端所有** —— 本插件**不得迁移、不得新增列、不得改约束**。
-   现有表：`coding_sessions`（+3 索引 `idx_sessions_time_range` / `idx_sessions_min_time` /
-   `idx_sessions_sync_state`）、`app_user`、`sync_cursor`。
+   现有表：`coding_sessions`（唯一索引 `idx_session_uuid` + 3 索引 `idx_sessions_time_range` /
+   `idx_sessions_min_time` / `idx_sessions_sync_state`）、`app_user`、`sync_cursor`。
    定义见 `../code-time-tracker/src/main/kotlin/com/ahogek/codetimetracker/database/MigrationManager.kt`
 
    **需要新列时**：走需求报告给插件端（§3），**不自行加**。两端各自迁移 = schema 漂移，
@@ -149,8 +155,10 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 3. **本地库只存原生值** —— **语言名**归一化一律推到展示时进行。写入时归一化会使原始事实
    不可恢复，且与服务端的归一化结果打架（服务端在**读取时**归一化，不依赖列里存的是规范名）
 
-4. **并发写入**：两个 IDE 可能同时打开同一 SQLite 文件，必须按 SQLite 锁语义设计
-   （WAL 模式 + 忙等待重试）
+4. **并发写入**：两个 IDE 可能同时打开同一 SQLite 文件。实测共享库 `journal_mode` 为 `delete`
+   （插件未设置 WAL），**本扩展不切换 journal_mode**；按 `timeout` 忙等待（默认 2000 ms）、短事务、
+   `SQLITE_BUSY`/`SQLITE_LOCKED` 分类重试处理。`DatabaseSync` 同步阻塞，P1 必须把存储工作放到
+   扩展宿主主线程之外（worker/串行后台任务）
 
 5. **`sessionUuid` 是跨端会话身份**：两端生成的会话必须用同一套 UUID 规则，
    否则同步时同一会话会被当成两条
@@ -158,13 +166,30 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 6. **本地统计与服务端统计是两套实现**：服务端为权威（plugin parity），本地是近似 ——
    本地实现必须复刻 JetBrains 的桶边界（见 `domains/server-api/principles.md` P4/P7）
 
-**尚需细化（实现前必须先确认）**：
+**尚需细化（P1+）**：
 
-- SQLite 接入方式（`node:sqlite` 内置 / `better-sqlite3` 原生模块 / WASM）—— 涉及打包体积与原生依赖，属 §4 依赖决策
-- 空闲检测阈值与插件端是否一致（影响会话切分口径）
-- **本地统计层的实现**（含词表读取形状：是否需要 `nonLanguages`、`aliases`）——
-  词表已就位，消费方待建
+- **本地统计层的实现**（含词表读取形状：`nonLanguages`、`aliases`）—— 词表已就位，消费方待建
+- 存储 worker 线程与仓储实现：会话/游标/app_user 的原子写入、账号隔离、并发与迁移安全测试
+
+## P0 已决（2026-12-18，实测 + 独立评审 APPROVE）
+
+> 来源：宿主实测（VS Code 1.137/1.138/1.151）+ `../code-time-tracker` / `../ctt-server` 源码 ｜
+> 最后确认：2026-12-18 ｜ 适用范围：P0 工程底座与后续阶段约束 ｜ 状态：**已核实**
+
+| 议题 | 决定 |
+|---|---|
+| SQLite 接入 | 宿主内置 `node:sqlite`（Node 24.18/24.22 均可用，SQLite 3.53/3.54）；**零新增依赖**；不切 WAL；`timeout` + 锁分类；P1 必须 off-main-thread |
+| HTTP/JSON | 全局 `fetch` + `AbortSignal.timeout` + `JSON.parse` 运行时收窄；`redirect: 'error'`；429 头→体→退避（最多 2 次，>60 s 失败）；401/403 终态（403 `AUTH_004` 例外）；404 `COMMON_002` 仅限同步端点自愈且只重试一次；代理在 P6 决策 |
+| 图表 | 零依赖内联 SVG/CSS（CSP 安全、离线、主题变量、文本替代）；ECharts/Chart.js 因体积/许可面被否决 |
+| 配置/密钥 | 命名空间 `codeTimeTracker`；同步设置 `application` 作用域；`serverUrl` 规范化（HTTPS 除 loopback；无凭据/查询/片段）；API Key 只存 `context.secrets`；服务端 `keyPrefix`（14 字符）与展示前缀（12 字符）分离 |
+| 日志/错误 | `LogOutputChannel` + `AppError`（code/hint/traceId）+ 脱敏（密钥/头/邮箱/家目录/查询参数）；`traceId` 仅在 `[A-Za-z0-9-]{1,64}` 时保留 |
+| 设备/账号 | `deviceId` = 共享 `app_user.user_id`；`platform` 映射 `macOS`/`Windows`/`Linux`；会话级 `ideName=VSCode`/`ideVersion`；owner 谓词 `(owner_user_id = ? OR owner_user_id IS NULL)`；跨账号绑定受服务端 `DEVICE_001` 限制（撤销不删除，需求报告已起草）；v1 无本地删除（push `deleted=false`） |
+| 本地门 | `pnpm run preflight` = worktree guard + compile + 隐私扫描（文件/变更行/提交/PR，失败只报位置）；`pnpm run test` 真实宿主；无 CI |
+
+完整证据与已否决方案见本地 `.omp/design/p0-foundation/decisions.md`、`.omp/acceptance/p0-foundation/acceptance.md`（不提交）。
 
 ## 依赖变更记录
 
-- （新增 / 升级依赖后在此登记，含理由；见 AGENTS.md §4）
+- P0：**零新增运行时依赖**。使用宿主内置 `node:sqlite` 与 `fetch`；`better-sqlite3`（Electron ABI/打包风险）、
+  WASM SQLite（无文件锁协调）、ECharts 6.1.0 / Chart.js 4.6.3（体积/许可面）均被否决并记录理由。
+- 用户偏好（2026-12-18）：依赖优先采用当前 LTS/稳定版本，避免陈旧依赖。
