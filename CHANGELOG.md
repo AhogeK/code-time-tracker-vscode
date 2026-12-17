@@ -5,6 +5,28 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-18
+
+### Added
+
+- Worker-thread-owned shared SQLite storage layer (`dist/storage-worker.js`) with a typed RPC
+  client (`StorageClient`): state machine with bounded shutdown, validated request parameters,
+  redacted/validated error serialization, and pending-request cleanup on dispose, crash or exit.
+- Repositories for the shared JetBrains-plugin schema: race-free `app_user` installation id,
+  owner-scoped session insert/lookup/range/dirty queries, clean+owner-guarded sync mutations,
+  server-authoritative upsert with per-record skip counts, atomic import/export primitives, and
+  an atomic account-switch transaction.
+- Cursor repository with monotonic MAX updates, post-switch overwrite cleanup, push/last-sync
+  timestamps, and plugin-parity fallback to `last_push_at`.
+- Transactions with begun-flag rollback, bounded busy retry (0/50/100 ms in the worker) mapping
+  exhaustion to `DATABASE_LOCKED`, and seconds-normalized overlap queries using existing indexes.
+- 100k-row performance baseline and cross-process concurrency tests; `preflight --test` from a
+  linked worktree now runs host tests from the primary worktree path (macOS socket limit).
+
+### Changed
+
+- Shared database open errors no longer embed absolute paths.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
@@ -55,7 +77,8 @@ repository, toolchain, and community baseline.
   and `SECURITY.md`
 - Project `README.md` describing scope, requirements, and milestones
 
-[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.3.0
 [0.2.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.2.0
 [0.1.1]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.1.1
 [0.1.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.1.0
