@@ -5,6 +5,29 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-18
+
+### Added
+
+- Extension foundation: contributed `codeTimeTracker` settings (idle threshold, sync toggle,
+  server URL, sync interval, status bar period/scope), with sync settings application-scoped
+  and no localhost server default in the package.
+- `ApiKeyStore` backed by VS Code `SecretStorage`; API keys never enter settings, global state,
+  logs, or exports.
+- Redacting `LogOutputChannel` logger (`Code Time Tracker`) and structured `AppError` model with
+  actionable user hints and server `traceId` preservation.
+- Shared SQLite contract helpers: cross-platform database path resolution mirroring the
+  JetBrains plugin, read-only schema verification, and an existing-file-only `node:sqlite`
+  open helper with busy timeout and lock-error classification.
+- Server URL canonicalization (HTTPS required except loopback; credentials/query/fragment
+  rejected) and local gate scripts (`scripts/check-worktree.sh`, `scripts/preflight.sh` with
+  a privacy scan over repository files, changed lines, commit messages, and PR text).
+
+### Changed
+
+- Replaced the scaffold `code-time-tracker-vscode.helloWorld` command with
+  `code-time-tracker-vscode.showLog`.
+
 ## [0.1.1] - 2026-09-17
 
 ### Added
@@ -32,6 +55,7 @@ repository, toolchain, and community baseline.
   and `SECURITY.md`
 - Project `README.md` describing scope, requirements, and milestones
 
-[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.2.0
 [0.1.1]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.1.1
 [0.1.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.1.0
