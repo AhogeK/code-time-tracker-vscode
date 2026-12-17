@@ -14,10 +14,69 @@
   "contributes": {
     "commands": [
       {
-        "command": "code-time-tracker-vscode.helloWorld",
-        "title": "Hello World"
+        "command": "code-time-tracker-vscode.showLog",
+        "title": "Code Time Tracker: Show Log"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Code Time Tracker",
+      "properties": {
+        "codeTimeTracker.tracking.idleThresholdSeconds": {
+          "type": "number",
+          "default": 60,
+          "minimum": 10,
+          "maximum": 3600,
+          "scope": "window",
+          "markdownDescription": "Seconds without editor activity before the current coding session stops extending."
+        },
+        "codeTimeTracker.sync.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Enable optional cloud sync with a self-hosted ctt-server. No network request is made while disabled."
+        },
+        "codeTimeTracker.sync.serverUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "Base URL of your ctt-server, including the `/ctt-server` context path (for example `https://your-host/ctt-server`)."
+        },
+        "codeTimeTracker.sync.intervalMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "maximum": 1440,
+          "scope": "application",
+          "markdownDescription": "Scheduled sync interval in minutes. Set to 0 to disable periodic sync."
+        },
+        "codeTimeTracker.statusBar.period": {
+          "type": "string",
+          "default": "today",
+          "enum": [
+            "total",
+            "today",
+            "thisWeek",
+            "thisMonth",
+            "thisYear"
+          ],
+          "enumDescriptions": [
+            "All recorded time",
+            "Today",
+            "This week (Monday start)",
+            "This month",
+            "This year"
+          ],
+          "scope": "window",
+          "markdownDescription": "Period displayed in the status bar."
+        },
+        "codeTimeTracker.statusBar.currentProjectOnly": {
+          "type": "boolean",
+          "default": false,
+          "scope": "window",
+          "markdownDescription": "Show only the current project's time in the status bar."
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "pnpm run package",
@@ -31,7 +90,9 @@
     "pretest": "pnpm run compile-tests && pnpm run compile && pnpm run lint",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "vscode-test"
+    "test": "vscode-test",
+    "check-worktree": "bash scripts/check-worktree.sh",
+    "preflight": "bash scripts/preflight.sh"
   },
   "devDependencies": {
     "@types/vscode": "^1.137.0",

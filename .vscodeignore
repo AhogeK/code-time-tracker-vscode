@@ -28,3 +28,4 @@ memory-bank/**
 .agents/**
 .claude/**
 .opencode/**
+scripts/**
