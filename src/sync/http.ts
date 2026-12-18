@@ -473,6 +473,10 @@ export function createSyncHttpClient(options: SyncHttpClientOptions): SyncHttpCl
 				}
 				throw error;
 			}
+			// Independent of transport compliance: never accept a body over the byte budget.
+			if (Buffer.byteLength(text, 'utf8') > MAX_RESPONSE_BYTES) {
+				throw serverError(response.status);
+			}
 			return { status: response.status, headers: response.headers, text };
 		} finally {
 			if (timer !== undefined) {

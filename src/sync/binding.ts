@@ -212,7 +212,10 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 			);
 		}
 		const rawKey = await deps.keyStore.get();
-		const key = validateKey(rawKey ?? '');
+		if (rawKey === undefined) {
+			throw syncError('SYNC_NOT_CONFIGURED', 'Cloud sync is not configured.', 'Bind an API key first.');
+		}
+		const key = validateKey(rawKey);
 		const server = resolveServerUrl(deps.getServerUrl());
 		if (state.boundOrigin === undefined || state.boundOrigin !== server.origin) {
 			throw syncError(
@@ -274,8 +277,6 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 		if (deps.setSyncEnabled !== undefined) {
 			await deps.setSyncEnabled(true);
 		}
-		await state.setServerUserId(journal.candidateUserId);
-		await state.setServerUserIdOrigin(journal.candidateOrigin);
 		await state.setKeyPrefix(displayApiKeyPrefix(currentKey));
 		await state.setBoundOrigin(journal.candidateOrigin);
 		await state.setLastError(undefined);
@@ -298,8 +299,10 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 				formatLocalDateTime(now()),
 			);
 		}
+		await state.setServerUserId(journal.candidateUserId);
+		await state.setServerUserIdOrigin(journal.candidateOrigin);
 		await state.setPendingBinding(undefined);
-		await notifyOwner(journal.candidateUserId);
+		await notifyOwner(await resolveCurrentOwner());
 		return true;
 	};
 
@@ -385,12 +388,12 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 					if (deps.setSyncEnabled !== undefined) {
 						await deps.setSyncEnabled(true);
 					}
-					await state.setServerUserId(currentUser.id);
-					await state.setServerUserIdOrigin(server.origin);
 					await state.setKeyPrefix(displayApiKeyPrefix(key));
 					await state.setBoundOrigin(server.origin);
 					await state.setLastError(undefined);
 					if (switchRequired && previousUserId !== undefined) {
+						// Keep the previous owner persisted until the switch transaction commits, so a
+						// corrupted journal after a crash cannot hide a required account switch.
 						await state.setCursorResetPending(true);
 						await deps.storage.switchAccount(
 							previousUserId,
@@ -400,6 +403,8 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 						);
 						switched = true;
 					}
+					await state.setServerUserId(currentUser.id);
+					await state.setServerUserIdOrigin(server.origin);
 					try {
 						await state.setPendingBinding(undefined);
 					} catch {
@@ -442,12 +447,8 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 
 		async unbindApiKey(): Promise<void> {
 			await withGate(async () => {
-				if (state.pendingBinding.status === 'invalid') {
-					// An unreadable journal cannot be recovered, and the user explicitly asked to
-					// remove the binding: drop the unusable journal together with the binding so a
-					// later bind starts clean. Automatic paths stay fail-closed on such a journal.
-					await state.setPendingBinding(undefined);
-				} else {
+				const invalidJournal = state.pendingBinding.status === 'invalid';
+				if (!invalidJournal) {
 					await recoverPendingBindingLocked();
 				}
 				if (deps.setSyncEnabled !== undefined) {
@@ -457,6 +458,12 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 				await state.setBoundOrigin(undefined);
 				await state.setKeyPrefix(undefined);
 				await state.setLastError(undefined);
+				if (invalidJournal) {
+					// The unreadable journal is cleared only after every teardown step succeeded, so
+					// a failed unbind still fails closed on automatic paths instead of opening on a
+					// partially cleaned binding.
+					await state.setPendingBinding(undefined);
+				}
 				await notifyOwner(null);
 			});
 		},
