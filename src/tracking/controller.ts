@@ -1,0 +1,272 @@
+import { randomUUID } from 'crypto';
+import * as fs from 'fs/promises';
+import * as vscode from 'vscode';
+import type { Logger } from '../common/logger';
+import type { OwnerScope, SessionCheckpointInput } from '../storage/models';
+import { classifyDocument, isMeaningfulChange } from './activity';
+import { resolveProject, sanitizeProjectName } from './project';
+import { SessionTracker, type ActivityTarget } from './tracker';
+
+export interface TrackingStorage {
+	saveSessionCheckpoint(input: SessionCheckpointInput, owner: OwnerScope): Promise<unknown>;
+}
+
+/** Starts and stops the idle scheduler; the host injects a manual one in tests. */
+export interface TrackingScheduler {
+	startInterval(callback: () => void, milliseconds: number): void;
+	stopInterval(): void;
+}
+
+export interface TrackingControllerOptions {
+	readonly storage: TrackingStorage;
+	readonly logger: Logger;
+	readonly clock?: () => Date;
+	readonly idleThresholdMs: number | (() => number);
+	readonly checkIntervalMs: number;
+	readonly checkpointIntervalMs: number;
+	readonly platform?: string;
+	readonly ideVersion?: string;
+	readonly ownerProvider?: () => OwnerScope;
+	readonly isWritableFile?: (fsPath: string) => Promise<boolean>;
+	readonly isWindowFocused?: () => boolean;
+	readonly scheduler?: TrackingScheduler;
+}
+
+interface WritableCacheEntry {
+	readonly writable: boolean;
+	readonly checkedAtMs: number;
+}
+
+const WRITABLE_CACHE_TTL_MS = 2_000;
+const WRITABLE_CACHE_MAX_ENTRIES = 256;
+
+function createDefaultScheduler(): TrackingScheduler {
+	let handle: NodeJS.Timeout | undefined;
+	return {
+		startInterval: (callback, milliseconds) => {
+			handle = setInterval(callback, milliseconds);
+		},
+		stopInterval: () => {
+			clearInterval(handle);
+			handle = undefined;
+		},
+	};
+}
+
+/** True when the file system error means the path does not exist. */
+function isMissingFileError(error: unknown): boolean {
+	return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT';
+}
+
+
+/**
+ * VS Code host adapter for the session tracker.
+ *
+ * The controller owns the event listeners, the idle scheduler and the write ordering. Every
+ * event timestamp is captured synchronously when the event arrives, so ordering and durations
+ * reflect the user's actions rather than the completion of asynchronous probes.
+ */
+export class TrackingController {
+	private readonly options: TrackingControllerOptions;
+	private readonly tracker: SessionTracker;
+	private readonly scheduler: TrackingScheduler;
+	private readonly writableCache = new Map<string, WritableCacheEntry>();
+	private readonly reportedUnsupportedSchemes = new Set<string>();
+	private disposables: vscode.Disposable[] = [];
+	private intervalStarted = false;
+	private queue: Promise<void> = Promise.resolve();
+	private started = false;
+	private disposed = false;
+
+	constructor(options: TrackingControllerOptions) {
+		this.options = options;
+		this.scheduler = options.scheduler ?? createDefaultScheduler();
+		this.tracker = new SessionTracker({
+			nextUuid: () => randomUUID(),
+			persist: async (input, owner) => {
+				await options.storage.saveSessionCheckpoint(input, owner);
+			},
+			ownerProvider: options.ownerProvider ?? (() => ({ kind: 'unbound' })),
+			idleThresholdMs: options.idleThresholdMs,
+			checkpointIntervalMs: options.checkpointIntervalMs,
+			platform: options.platform ?? process.platform,
+			ideName: 'VSCode',
+			ideVersion: options.ideVersion ?? vscode.version,
+			logger: {
+				debug: (message) => options.logger.debug(message),
+				warn: (message) => options.logger.warn(message),
+			},
+		});
+	}
+
+	/** Starts listening for editor activity. Calling it twice is a no-op. */
+	start(): void {
+		if (this.started || this.disposed) {
+			return;
+		}
+		this.started = true;
+		this.disposables.push(
+			vscode.workspace.onDidChangeTextDocument((event) => {
+				if (!isMeaningfulChange(event.contentChanges)) {
+					return;
+				}
+				this.handleDocumentActivity(event.document);
+			}),
+			vscode.workspace.onDidSaveTextDocument((document) => {
+				this.handleDocumentActivity(document);
+			}),
+			vscode.window.onDidChangeActiveTextEditor((editor) => {
+				if (editor) {
+					this.handleDocumentActivity(editor.document);
+				}
+			}),
+			vscode.window.onDidChangeTextEditorSelection((event) => {
+				this.handleDocumentActivity(event.textEditor.document);
+			}),
+			vscode.window.onDidChangeWindowState((state) => {
+				if (!state.focused) {
+					const atMs = this.nowMs();
+					this.enqueue(() => this.tracker.handleWindowBlur(atMs));
+				}
+			}),
+		);
+		this.scheduler.startInterval(() => {
+			void this.tickIdle();
+		}, this.options.checkIntervalMs);
+		this.intervalStarted = true;
+	}
+
+	/** True while a session is still being tracked. */
+	hasActiveSession(): boolean {
+		return this.tracker.hasActiveSession();
+	}
+
+	/** Runs the idle check: closes an idle session or writes a checkpoint. */
+	async tickIdle(): Promise<void> {
+		await this.enqueue(() => this.tracker.tickIdle(this.nowMs()));
+	}
+
+	/** Writes the current session and stops tracking. */
+	async flush(): Promise<void> {
+		await this.enqueue(() => this.tracker.flush(this.nowMs()));
+	}
+
+	/** Releases every listener and timer, then writes the current session. */
+	async dispose(): Promise<void> {
+		if (this.disposed) {
+			return;
+		}
+		this.disposed = true;
+		if (this.intervalStarted) {
+			this.scheduler.stopInterval();
+			this.intervalStarted = false;
+		}
+		for (const disposable of this.disposables) {
+			disposable.dispose();
+		}
+		this.disposables = [];
+		await this.flush();
+	}
+
+	private isFocused(): boolean {
+		return this.options.isWindowFocused ? this.options.isWindowFocused() : vscode.window.state.focused;
+	}
+
+	private nowMs(): number {
+		const clock = this.options.clock ?? (() => new Date());
+		return clock().getTime();
+	}
+
+	/** Captures the event time now and queues the work in arrival order. */
+	private handleDocumentActivity(document: vscode.TextDocument): void {
+		if (this.disposed) {
+			return;
+		}
+		const atMs = this.nowMs();
+		const activeDocument = vscode.window.activeTextEditor?.document;
+		if (!this.isFocused() || activeDocument !== document) {
+			return;
+		}
+		const descriptor = {
+			scheme: document.uri.scheme,
+			isUntitled: document.isUntitled,
+			isClosed: document.isClosed,
+			languageId: document.languageId,
+		};
+		if (descriptor.scheme !== 'file' || descriptor.isUntitled) {
+			this.reportUnsupportedScheme(descriptor.scheme);
+			return;
+		}
+		const target = this.resolveTarget(document);
+		this.enqueue(async () => {
+			const writable = await this.isWritable(document.uri.fsPath);
+			if (classifyDocument(descriptor, writable) !== 'trackable') {
+				return;
+			}
+			await this.tracker.recordActivity(target, atMs);
+		});
+	}
+
+	/** Logs once that a workspace scheme cannot be tracked, without naming any path. */
+	private reportUnsupportedScheme(scheme: string): void {
+		if (scheme === 'file' || scheme === 'untitled' || this.reportedUnsupportedSchemes.has(scheme)) {
+			return;
+		}
+		this.reportedUnsupportedSchemes.add(scheme);
+		this.options.logger.debug(`Documents with the '${scheme}' scheme are not tracked.`);
+	}
+
+	private resolveTarget(document: vscode.TextDocument): ActivityTarget {
+		const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+		const resolved = resolveProject(
+			folder ? { key: folder.uri.toString(), name: folder.name } : undefined,
+			document.uri.fsPath,
+		);
+		return {
+			projectKey: resolved.projectKey,
+			projectName: resolved.projectName || 'Unknown',
+			language: document.languageId,
+		};
+	}
+
+	private async isWritable(fsPath: string): Promise<boolean> {
+		if (this.options.isWritableFile) {
+			return this.options.isWritableFile(fsPath);
+		}
+		const now = this.nowMs();
+		const cached = this.writableCache.get(fsPath);
+		if (cached && now - cached.checkedAtMs < WRITABLE_CACHE_TTL_MS) {
+			return cached.writable;
+		}
+		let writable = false;
+		let cacheable = true;
+		try {
+			await fs.access(fsPath, fs.constants.W_OK);
+			writable = true;
+		} catch (error) {
+			writable = false;
+			// A missing file can appear a moment later; do not cache that verdict.
+			cacheable = !isMissingFileError(error);
+		}
+		if (!cacheable) {
+			return false;
+		}
+		if (this.writableCache.size >= WRITABLE_CACHE_MAX_ENTRIES) {
+			const oldest = this.writableCache.keys().next();
+			if (!oldest.done) {
+				this.writableCache.delete(oldest.value);
+			}
+		}
+		this.writableCache.set(fsPath, { writable, checkedAtMs: now });
+		return writable;
+	}
+
+	/** Serializes tracker calls so writes and session boundaries keep their order. */
+	private enqueue(task: () => Promise<void>): Promise<void> {
+		this.queue = this.queue.then(task).catch((error: unknown) => {
+			this.options.logger.warn('Tracking task failed.');
+			this.options.logger.debug(error instanceof Error ? error.name : 'unknown error');
+		});
+		return this.queue;
+	}
+}
