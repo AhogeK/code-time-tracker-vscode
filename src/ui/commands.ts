@@ -20,6 +20,7 @@ export const IMPORT_DATA_COMMAND = 'code-time-tracker-vscode.importData';
 export const BIND_API_KEY_COMMAND = 'code-time-tracker-vscode.bindApiKey';
 export const TEST_CONNECTION_COMMAND = 'code-time-tracker-vscode.testConnection';
 export const UNBIND_API_KEY_COMMAND = 'code-time-tracker-vscode.unbindApiKey';
+export const SYNC_NOW_COMMAND = 'code-time-tracker-vscode.syncNow';
 
 /** All command ids contributed by package.json; kept in manifest order for verification. */
 export const CONTRIBUTED_COMMAND_IDS = [
@@ -33,6 +34,7 @@ export const CONTRIBUTED_COMMAND_IDS = [
 	BIND_API_KEY_COMMAND,
 	TEST_CONNECTION_COMMAND,
 	UNBIND_API_KEY_COMMAND,
+	SYNC_NOW_COMMAND,
 ] as const;
 
 /** Single deterministic query used by the Open Settings command. */
@@ -48,6 +50,7 @@ export interface StatusBarMenuAction {
 		| 'showStatistics'
 		| 'exportData'
 		| 'importData'
+		| 'syncNow'
 		| 'openSettings'
 		| 'showLog';
 	readonly period?: StatusBarPeriod;
@@ -89,6 +92,7 @@ export function buildStatusBarMenuItems(settings: ExtensionSettings): StatusBarM
 		{ id: 'action:showStatistics', label: 'Show Statistics', action: { kind: 'showStatistics' } },
 		{ id: 'action:exportData', label: 'Export Data', action: { kind: 'exportData' } },
 		{ id: 'action:importData', label: 'Import Data', action: { kind: 'importData' } },
+		{ id: 'action:syncNow', label: 'Sync Now', action: { kind: 'syncNow' } },
 		{ id: 'action:openSettings', label: 'Open Settings', action: { kind: 'openSettings' } },
 		{ id: 'action:showLog', label: 'Show Log', action: { kind: 'showLog' } },
 	);
@@ -112,6 +116,7 @@ export interface StatusBarMenuDeps {
 	readonly showStatistics: () => void;
 	readonly exportData: () => Promise<void>;
 	readonly importData: () => Promise<void>;
+	readonly syncNow: () => Promise<void>;
 	readonly showLog: () => void;
 	readonly openSettings: () => Promise<void>;
 	readonly updateSetting: (key: WindowSettingKey, value: StatusBarPeriod | boolean) => Promise<void>;
@@ -156,6 +161,9 @@ export async function runStatusBarMenu(deps: StatusBarMenuDeps): Promise<void> {
 				break;
 			case 'importData':
 				await deps.importData();
+				break;
+			case 'syncNow':
+				await deps.syncNow();
 				break;
 			case 'openSettings':
 				await deps.openSettings();
@@ -239,6 +247,7 @@ export interface CommandActions {
 	readonly refreshStatistics: () => Promise<void> | void;
 	readonly exportData: () => Promise<void> | void;
 	readonly importData: () => Promise<void> | void;
+	readonly syncNow: () => Promise<void> | void;
 	readonly bindApiKey: () => Promise<void> | void;
 	readonly testConnection: () => Promise<void> | void;
 	readonly unbindApiKey: () => Promise<void> | void;
@@ -267,5 +276,6 @@ export function registerCommands(
 		register(BIND_API_KEY_COMMAND, () => actions.bindApiKey()),
 		register(TEST_CONNECTION_COMMAND, () => actions.testConnection()),
 		register(UNBIND_API_KEY_COMMAND, () => actions.unbindApiKey()),
+		register(SYNC_NOW_COMMAND, () => actions.syncNow()),
 	];
 }

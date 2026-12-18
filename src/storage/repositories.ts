@@ -10,6 +10,7 @@ import {
 	type NewSessionInput,
 	type OwnerScope,
 	type SessionCheckpointInput,
+	type SyncedMarkRow,
 	type SyncedSessionInput,
 } from './models';
 import type { StatsRow } from '../stats/models';
@@ -590,6 +591,41 @@ export function markSynced(
 	});
 }
 
+export function markSyncedIfUnchanged(
+	db: DatabaseSync,
+	rows: readonly SyncedMarkRow[],
+	owner: BoundOwnerScope,
+	syncedAt: string,
+): number {
+	requireBatch(rows, 'rows');
+	const normalizedAt = requireTimestamp(syncedAt, 'syncedAt');
+	if (rows.length === 0) {
+		return 0;
+	}
+	const predicate = ownerPredicate(owner);
+	const ownedValue = ownerValue(owner);
+	return withWriteTransaction(db, () => {
+		const statement = db.prepare(
+			`UPDATE coding_sessions
+			 SET is_synced = 1, synced_at = ?, owner_user_id = ?
+			 WHERE session_uuid = ? AND is_deleted = 0 AND sync_version = ? AND last_modified = ?${predicate.sql}`,
+		);
+		let count = 0;
+		for (const row of rows) {
+			const result = statement.run(
+				normalizedAt,
+				ownedValue,
+				row.sessionUuid,
+				row.syncVersion,
+				row.lastModified,
+				...predicate.params,
+			);
+			count += Number(result.changes);
+		}
+		return count;
+	});
+}
+
 export function markDeleted(db: DatabaseSync, sessionUuid: string, owner: BoundOwnerScope): boolean {
 	const predicate = ownerPredicate(owner);
 	return withWriteTransaction(db, () => {
@@ -636,6 +672,8 @@ export function upsertSyncedSessions(
 			ON CONFLICT(session_uuid) DO UPDATE SET
 				project_name = excluded.project_name,
 				language = excluded.language,
+				ide_name = excluded.ide_name,
+				ide_version = excluded.ide_version,
 				start_time = excluded.start_time,
 				end_time = excluded.end_time,
 				last_modified = excluded.last_modified,
@@ -770,13 +808,15 @@ export function switchAccount(
 	});
 }
 
-export function getPullCursor(db: DatabaseSync, deviceId: string): number {
+export function getPullCursor(db: DatabaseSync, deviceId: string, userId?: string): number {
+	const filter = userId === undefined ? '' : ' AND user_id = ?';
+	const params = userId === undefined ? [deviceId] : [deviceId, userId];
 	const rows = db
 		.prepare(
 			`SELECT last_pulled_change_id AS cursor FROM sync_cursor
-			 WHERE device_id = ? ORDER BY last_pulled_change_id DESC, user_id LIMIT 1`,
+			 WHERE device_id = ?${filter} ORDER BY last_pulled_change_id DESC, user_id LIMIT 1`,
 		)
-		.all(deviceId);
+		.all(...params);
 	return rows.length > 0 ? readNumber(rows[0], 'cursor') : 0;
 }
 

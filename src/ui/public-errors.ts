@@ -27,6 +27,7 @@ const PUBLIC_MESSAGES: Readonly<Record<AppErrorCode, string>> = {
 	SYNC_RATE_LIMITED: 'The sync server is rate limiting requests. Wait and try again.',
 	SYNC_NETWORK: 'Could not reach the sync server. Check the server URL and network connection.',
 	SYNC_SERVER: 'The sync server returned an error. Try again later.',
+	SYNC_REQUEST_REJECTED: 'The sync server rejected the sync request. Update the extension if this persists.',
 	UNKNOWN: 'Code Time Tracker could not complete the request.',
 };
 

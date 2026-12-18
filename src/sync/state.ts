@@ -14,7 +14,19 @@ export const SYNC_STATE_KEYS = {
 	lastError: 'codeTimeTracker.sync.lastError',
 	cursorResetPending: 'codeTimeTracker.sync.cursorResetPending',
 	pendingBinding: 'codeTimeTracker.sync.pendingBinding',
+	pendingReplay: 'codeTimeTracker.sync.pendingReplay',
 } as const;
+
+/**
+ * Persistent replay marker for a pull pass that skipped a change because the local row was dirty.
+ * `fromChangeId` is the exclusive replay position: the next change with `changeId > fromChangeId`
+ * is re-delivered.
+ */
+export interface PendingReplay {
+	readonly userId: string;
+	readonly deviceId: string;
+	readonly fromChangeId: number;
+}
 
 export interface SyncLastError {
 	readonly code: AppErrorCode;
@@ -67,6 +79,8 @@ const PENDING_KEYS = [
 	'previousServerUserId',
 	'previousServerUserIdOrigin',
 ] as const;
+
+const PENDING_REPLAY_KEYS = ['userId', 'deviceId', 'fromChangeId'] as const;
 
 const PREVIOUS_STATE_KEYS = [
 	'serverUserId',
@@ -143,6 +157,25 @@ function parseLastError(value: unknown): SyncLastError | undefined {
 		...(traceId === undefined ? {} : { traceId }),
 		staticUserMessage,
 	};
+}
+
+function parsePendingReplay(value: unknown): PendingReplay | undefined {
+	if (!isPlainRecord(value) || !allowedOnly(value, PENDING_REPLAY_KEYS)) {
+		return undefined;
+	}
+	const userId = value.userId;
+	const deviceId = value.deviceId;
+	const fromChangeId = value.fromChangeId;
+	if (
+		!isUuid(userId) ||
+		!isUuid(deviceId) ||
+		typeof fromChangeId !== 'number' ||
+		!Number.isSafeInteger(fromChangeId) ||
+		fromChangeId < 0
+	) {
+		return undefined;
+	}
+	return { userId, deviceId, fromChangeId };
 }
 
 function parsePreviousState(value: unknown): SyncPreviousState | undefined {
@@ -325,6 +358,21 @@ export class SyncStateStore {
 		}
 		const parsed = parsePendingBinding(raw);
 		return parsed === undefined ? { status: 'invalid' } : { status: 'valid', value: parsed };
+	}
+
+	get pendingReplay(): PendingReplay | undefined {
+		return parsePendingReplay(this.memento.get(SYNC_STATE_KEYS.pendingReplay));
+	}
+
+	async setPendingReplay(value: PendingReplay | undefined): Promise<void> {
+		if (value === undefined) {
+			await this.memento.update(SYNC_STATE_KEYS.pendingReplay, undefined);
+			return;
+		}
+		if (parsePendingReplay(value) === undefined) {
+			throw new Error('Invalid pending replay marker.');
+		}
+		await this.memento.update(SYNC_STATE_KEYS.pendingReplay, value);
 	}
 
 	async setPendingBinding(value: PendingBinding | undefined): Promise<void> {

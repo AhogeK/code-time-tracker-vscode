@@ -12,6 +12,17 @@ const KEY_SHAPE_PATTERN = /^cttak_[A-Za-z0-9_-]{8}_[A-Za-z0-9_-]{32}$/;
 const TRACE_ID_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
 const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f]/;
 
+export const SYNC_BINDING_BUSY_MESSAGE = 'A sync binding operation is already in progress.';
+
+/** True only when the binding gate is held by another operation, not for other config errors. */
+export function isSyncBindingBusyError(error: unknown): boolean {
+	return (
+		error instanceof AppError &&
+		error.code === 'CONFIG_INVALID' &&
+		error.message === SYNC_BINDING_BUSY_MESSAGE
+	);
+}
+
 export interface SyncStoragePort {
 	getOrCreateInstallationId(): Promise<string>;
 	switchAccount(
@@ -120,6 +131,8 @@ function staticErrorMessage(code: AppErrorCode): string {
 			return 'Cloud sync cannot be used while a proxy is configured.';
 		case 'SYNC_RECOVERY_REQUIRED':
 			return 'The sync binding state needs recovery.';
+		case 'SYNC_REQUEST_REJECTED':
+			return 'The sync server rejected the sync request.';
 		default:
 			return 'The sync request failed.';
 	}
@@ -309,7 +322,7 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 	const withGate = async <T>(task: () => Promise<T>): Promise<T> => {
 		if (gateHeld) {
 			throw configError(
-				'A sync binding operation is already in progress.',
+				SYNC_BINDING_BUSY_MESSAGE,
 				'Wait for the current operation to finish.',
 			);
 		}
