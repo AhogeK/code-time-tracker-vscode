@@ -29,6 +29,8 @@ suite('Extension Test Suite', () => {
 			'code-time-tracker-vscode.refreshStatistics',
 			'code-time-tracker-vscode.openSettings',
 			'code-time-tracker-vscode.statusBarMenu',
+			'code-time-tracker-vscode.exportData',
+			'code-time-tracker-vscode.importData',
 		]) {
 			assert.ok(commands.includes(command), command);
 		}
@@ -110,6 +112,27 @@ suite('Extension Test Suite', () => {
 			const otherDirectory = path.join(directory, 'other');
 			fs.mkdirSync(otherDirectory);
 			assert.strictEqual(isSeparateFromSharedDatabase(path.join(otherDirectory, 'coding_data.db'), shared), true);
+		} finally {
+			fs.rmSync(directory, { recursive: true, force: true });
+		}
+	});
+
+	test('should treat symlink-dotdot aliases and platform case variants as the same path', () => {
+		const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ctt-alias-guard-'));
+		try {
+			const base = path.join(directory, 'base');
+			const tracked = path.join(base, 'tracked');
+			const nested = path.join(tracked, 'nested');
+			fs.mkdirSync(nested, { recursive: true });
+			const shared = path.join(tracked, 'coding_data.db');
+			fs.writeFileSync(shared, '');
+			const link = path.join(base, 'link');
+			fs.symlinkSync(nested, link);
+			const alias = `${link}${path.sep}..${path.sep}coding_data.db`;
+			assert.strictEqual(isSeparateFromSharedDatabase(alias, shared), false);
+			if (process.platform === 'darwin' || process.platform === 'win32') {
+				assert.strictEqual(isSeparateFromSharedDatabase(shared.toUpperCase(), shared), false);
+			}
 		} finally {
 			fs.rmSync(directory, { recursive: true, force: true });
 		}

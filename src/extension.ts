@@ -1,14 +1,16 @@
-import { realpathSync } from 'fs';
-import * as path from 'path';
 import * as vscode from 'vscode';
 import { getSettings } from './common/config';
 import { AppError } from './common/errors';
 import { createLogger, type Logger } from './common/logger';
-import { currentDatabasePath } from './common/paths';
+import { canonicalizePathForComparison, currentDatabasePath, pathsEqualForComparison } from './common/paths';
 import { mapPlatform } from './common/platform';
+import { createDataTransferService, databaseProtectionPaths } from './import-export/service';
+import { createWorkerTransferRunner } from './import-export/worker-client';
 import type { OwnerScope } from './storage/models';
 import { StorageClient } from './storage/client';
 import { TrackingController } from './tracking/controller';
+import type { DataTransferFlows } from './ui/data-transfer';
+import { createVscodeDataTransferFlows } from './ui/data-transfer-vscode';
 import {
 	openExtensionSettings,
 	registerCommands,
@@ -84,28 +86,12 @@ export function resolveDatabasePathForMode(
  */
 export function isSeparateFromSharedDatabase(candidate: string, shared: string = currentDatabasePath()): boolean {
 	try {
-		return canonicalizePath(candidate) !== canonicalizePath(shared);
+		return !pathsEqualForComparison(
+			canonicalizePathForComparison(candidate),
+			canonicalizePathForComparison(shared),
+		);
 	} catch {
 		return false;
-	}
-}
-
-function canonicalizePath(target: string): string {
-	const resolved = path.resolve(target);
-	const suffix: string[] = [];
-	let current = resolved;
-	while (true) {
-		try {
-			const real = realpathSync(current);
-			return suffix.length === 0 ? real : path.join(real, ...suffix.reverse());
-		} catch {
-			const parent = path.dirname(current);
-			if (parent === current) {
-				return resolved;
-			}
-			suffix.push(path.basename(current));
-			current = parent;
-		}
 	}
 }
 
@@ -142,8 +128,23 @@ export function activate(context: vscode.ExtensionContext): void {
 
 	let statusBar: StatusBarController | undefined;
 	let panel: StatisticsPanelController | undefined;
+	let transferFlows: DataTransferFlows | undefined;
 	const showStorageDisabledError = (): void => {
 		void vscode.window.showErrorMessage(STORAGE_DISABLED_MESSAGE);
+	};
+	const exportData = async (): Promise<void> => {
+		if (transferFlows === undefined) {
+			showStorageDisabledError();
+			return;
+		}
+		await transferFlows.exportData();
+	};
+	const importData = async (): Promise<void> => {
+		if (transferFlows === undefined) {
+			showStorageDisabledError();
+			return;
+		}
+		await transferFlows.importData();
 	};
 	const showStatistics = (): void => {
 		if (panel === undefined) {
@@ -174,6 +175,8 @@ export function activate(context: vscode.ExtensionContext): void {
 			getSettings,
 			refresh: () => refreshStatisticsSurfaces(statusBar, panel, showStorageDisabledError),
 			showStatistics,
+			exportData,
+			importData,
 			showLog,
 			openSettings,
 			updateSetting: (key, value) => updateWindowSetting(key, value),
@@ -188,6 +191,8 @@ export function activate(context: vscode.ExtensionContext): void {
 			showLog,
 			showStatistics,
 			refreshStatistics,
+			exportData,
+			importData,
 			openSettings,
 			showStatusBarMenu,
 		}),
@@ -250,6 +255,28 @@ export function activate(context: vscode.ExtensionContext): void {
 		dispose: () => {
 			statusBarController.dispose();
 		},
+	});
+
+	const transferService = createDataTransferService(
+		client,
+		createWorkerTransferRunner(
+			vscode.Uri.joinPath(context.extensionUri, 'dist', 'data-transfer-worker.js').fsPath,
+		),
+		{
+			owner: ownerProvider,
+			protectedPaths: Array.from(
+				new Set([
+					...databaseProtectionPaths(databasePath),
+					...databaseProtectionPaths(currentDatabasePath()),
+				]),
+			),
+			logger,
+		},
+	);
+	transferFlows = createVscodeDataTransferFlows({
+		service: transferService,
+		refresh: () => refreshStatisticsSurfaces(statusBar, panel, showStorageDisabledError),
+		logger,
 	});
 
 	const initialization = client

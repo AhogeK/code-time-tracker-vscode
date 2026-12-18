@@ -6,6 +6,8 @@ import { AppError } from '../common/errors';
 import { DEFAULT_SETTINGS, type ExtensionSettings } from '../common/settings';
 import {
 	CONTRIBUTED_COMMAND_IDS,
+	EXPORT_DATA_COMMAND,
+	IMPORT_DATA_COMMAND,
 	OPEN_SETTINGS_COMMAND,
 	REFRESH_STATISTICS_COMMAND,
 	SETTINGS_QUERY,
@@ -44,6 +46,8 @@ suite('Commands and status bar menu', () => {
 				'Code Time Tracker: Refresh Statistics',
 				'Code Time Tracker: Open Settings',
 				'Code Time Tracker: Open Status Bar Menu',
+				'Code Time Tracker: Export Data',
+				'Code Time Tracker: Import Data',
 			],
 		);
 	});
@@ -65,7 +69,7 @@ suite('Commands and status bar menu', () => {
 		assert.strictEqual(byId('separator').action, undefined);
 		assert.deepStrictEqual(
 			items.filter((item) => item.action !== undefined && item.id.startsWith('action:')).map((item) => item.label),
-			['Refresh', 'Show Statistics', 'Open Settings', 'Show Log'],
+			['Refresh', 'Show Statistics', 'Export Data', 'Import Data', 'Open Settings', 'Show Log'],
 		);
 
 		const off = buildStatusBarMenuItems(settings({ statusBarPeriod: 'total', statusBarCurrentProjectOnly: false }));
@@ -81,6 +85,8 @@ suite('Commands and status bar menu', () => {
 			kind: 'toggleProjectOnly',
 		});
 		assert.deepStrictEqual(resolveMenuAction('action:refresh', items), { kind: 'refresh' });
+		assert.deepStrictEqual(resolveMenuAction('action:exportData', items), { kind: 'exportData' });
+		assert.deepStrictEqual(resolveMenuAction('action:importData', items), { kind: 'importData' });
 		assert.strictEqual(resolveMenuAction('separator', items), undefined);
 		assert.strictEqual(resolveMenuAction('unknown', items), undefined);
 		assert.strictEqual(resolveMenuAction(undefined, items), undefined);
@@ -96,6 +102,12 @@ suite('Commands and status bar menu', () => {
 				return undefined;
 			},
 			showStatistics: () => calls.push('showStatistics'),
+			exportData: async () => {
+				calls.push('exportData');
+			},
+			importData: async () => {
+				calls.push('importData');
+			},
 			showLog: () => calls.push('showLog'),
 			openSettings: async () => {
 				calls.push('openSettings');
@@ -129,6 +141,10 @@ suite('Commands and status bar menu', () => {
 		);
 		choose('action:showStatistics');
 		await runStatusBarMenu(makeDeps());
+		choose('action:exportData');
+		await runStatusBarMenu(makeDeps());
+		choose('action:importData');
+		await runStatusBarMenu(makeDeps());
 		choose('action:openSettings');
 		await runStatusBarMenu(makeDeps());
 		choose('action:showLog');
@@ -142,6 +158,8 @@ suite('Commands and status bar menu', () => {
 			'refresh',
 			'error:The shared database could not be read.',
 			'showStatistics',
+			'exportData',
+			'importData',
 			'openSettings',
 			'showLog',
 		]);
@@ -153,6 +171,8 @@ suite('Commands and status bar menu', () => {
 			getSettings: () => settings(),
 			refresh: async () => undefined,
 			showStatistics: () => undefined,
+			exportData: async () => undefined,
+			importData: async () => undefined,
 			showLog: () => undefined,
 			openSettings: async () => undefined,
 			updateSetting: async () => {
@@ -225,6 +245,12 @@ suite('Commands and status bar menu', () => {
 				refreshStatistics: async () => {
 					calls.push('refreshStatistics');
 				},
+				exportData: async () => {
+					calls.push('exportData');
+				},
+				importData: async () => {
+					calls.push('importData');
+				},
 				openSettings: async () => {
 					calls.push('openSettings');
 				},
@@ -240,16 +266,20 @@ suite('Commands and status bar menu', () => {
 			},
 		);
 		assert.deepStrictEqual([...registered.keys()], [...CONTRIBUTED_COMMAND_IDS]);
-		assert.strictEqual(result.length, 5);
+		assert.strictEqual(result.length, 7);
 		registered.get(SHOW_LOG_COMMAND)?.({ injected: true }, 'ignored');
 		registered.get(SHOW_STATISTICS_COMMAND)?.({ unexpected: true });
 		registered.get(REFRESH_STATISTICS_COMMAND)?.('arg');
+		registered.get(EXPORT_DATA_COMMAND)?.('ignored');
+		registered.get(IMPORT_DATA_COMMAND)?.({});
 		registered.get(OPEN_SETTINGS_COMMAND)?.({});
 		registered.get(STATUS_BAR_MENU_COMMAND)?.('ignored');
 		assert.deepStrictEqual(calls, [
 			'showLog',
 			'showStatistics',
 			'refreshStatistics',
+			'exportData',
+			'importData',
 			'openSettings',
 			'showStatusBarMenu',
 		]);
