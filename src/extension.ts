@@ -6,15 +6,32 @@ import { AppError } from './common/errors';
 import { createLogger, type Logger } from './common/logger';
 import { currentDatabasePath } from './common/paths';
 import { mapPlatform } from './common/platform';
+import type { OwnerScope } from './storage/models';
 import { StorageClient } from './storage/client';
 import { TrackingController } from './tracking/controller';
+import {
+	openExtensionSettings,
+	registerCommands,
+	runStatusBarMenu,
+	updateWindowSetting,
+} from './ui/commands';
+import { resolveCurrentProjectName } from './ui/current-project';
+import { projectPublicFailure, type PublicFailure } from './ui/public-errors';
+import { StatusBarController } from './ui/status-bar';
+import {
+	STATISTICS_PANEL_TITLE,
+	STATISTICS_PANEL_VIEW_TYPE,
+	StatisticsPanelController,
+	createVscodePanelSurface,
+} from './ui/statistics-panel';
+import { createStatsProvider } from './ui/stats-provider';
 
-export const SHOW_LOG_COMMAND = 'code-time-tracker-vscode.showLog';
 export const OUTPUT_CHANNEL_NAME = 'Code Time Tracker';
 
 const CHECK_INTERVAL_MS = 5_000;
 const CHECKPOINT_INTERVAL_MS = 30_000;
 const DEACTIVATE_BUDGET_MS = 4_000;
+const STORAGE_DISABLED_MESSAGE = 'Code Time Tracker storage is disabled in this test mode.';
 
 /** Test-only database override; never honoured outside the test extension mode. */
 const TEST_DATABASE_PATH_VARIABLE = 'CTT_TEST_DATABASE_PATH';
@@ -29,6 +46,8 @@ interface ExtensionState {
 
 let state: ExtensionState | undefined;
 let activeController: TrackingController | undefined;
+let activeStatusBar: StatusBarController | undefined;
+let activePanel: StatisticsPanelController | undefined;
 let activeDatabasePath: string | undefined;
 let deactivating = false;
 
@@ -90,19 +109,90 @@ function canonicalizePath(target: string): string {
 	}
 }
 
+/**
+ * Refreshes the status bar and any open statistics panel through one shared path. Returns the
+ * public status bar failure for menu callers; shows the storage-disabled message only when
+ * neither surface exists.
+ */
+export async function refreshStatisticsSurfaces(
+	statusBar: Pick<StatusBarController, 'refresh'> | undefined,
+	panel: Pick<StatisticsPanelController, 'refresh'> | undefined,
+	onStorageDisabled: () => void,
+): Promise<PublicFailure | undefined> {
+	if (statusBar === undefined && panel === undefined) {
+		onStorageDisabled();
+		return undefined;
+	}
+	const failure = statusBar === undefined ? undefined : await statusBar.refresh();
+	panel?.refresh();
+	return failure;
+}
+
 export function activate(context: vscode.ExtensionContext): void {
 	deactivating = false;
 	const outputChannel = vscode.window.createOutputChannel(OUTPUT_CHANNEL_NAME, { log: true });
 	const logger = createLogger(outputChannel);
 	context.subscriptions.push(outputChannel);
-	context.subscriptions.push(
-		vscode.commands.registerCommand(SHOW_LOG_COMMAND, () => {
-			outputChannel.show(true);
-		}),
-	);
+	const showLog = (): void => {
+		outputChannel.show(true);
+	};
 
 	const databasePath = resolveDatabasePathForMode(context.extensionMode);
 	activeDatabasePath = databasePath;
+
+	let statusBar: StatusBarController | undefined;
+	let panel: StatisticsPanelController | undefined;
+	const showStorageDisabledError = (): void => {
+		void vscode.window.showErrorMessage(STORAGE_DISABLED_MESSAGE);
+	};
+	const showStatistics = (): void => {
+		if (panel === undefined) {
+			showStorageDisabledError();
+			return;
+		}
+		panel.show();
+	};
+	const refreshStatistics = async (): Promise<void> => {
+		const failure = await refreshStatisticsSurfaces(statusBar, panel, showStorageDisabledError);
+		if (failure !== undefined) {
+			void vscode.window.showErrorMessage(failure.message);
+		}
+	};
+	const openSettings = async (): Promise<void> => {
+		try {
+			await openExtensionSettings();
+		} catch (error: unknown) {
+			void vscode.window.showErrorMessage(projectPublicFailure(error).message);
+		}
+	};
+	const showStatusBarMenu = async (): Promise<void> => {
+		if (statusBar === undefined) {
+			showStorageDisabledError();
+			return;
+		}
+		await runStatusBarMenu({
+			getSettings,
+			refresh: () => refreshStatisticsSurfaces(statusBar, panel, showStorageDisabledError),
+			showStatistics,
+			showLog,
+			openSettings,
+			updateSetting: (key, value) => updateWindowSetting(key, value),
+			pick: (items, options) => vscode.window.showQuickPick(items, options),
+			showError: (message) => {
+				void vscode.window.showErrorMessage(message);
+			},
+		});
+	};
+	context.subscriptions.push(
+		...registerCommands({
+			showLog,
+			showStatistics,
+			refreshStatistics,
+			openSettings,
+			showStatusBarMenu,
+		}),
+	);
+
 	if (!databasePath) {
 		logger.debug('Tracking is disabled in the test extension mode without a dedicated test database.');
 		state = { logger };
@@ -113,6 +203,55 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.Uri.joinPath(context.extensionUri, 'dist', 'storage-worker.js').fsPath,
 		databasePath,
 	);
+	const ownerProvider = (): OwnerScope => ({ kind: 'unbound' });
+	const statsProvider = createStatsProvider(client);
+	const resourcesRoot = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
+	panel = new StatisticsPanelController({
+		createSurface: () => {
+			const webviewPanel = vscode.window.createWebviewPanel(
+				STATISTICS_PANEL_VIEW_TYPE,
+				STATISTICS_PANEL_TITLE,
+				vscode.ViewColumn.Active,
+				{
+					enableScripts: true,
+					localResourceRoots: [resourcesRoot],
+					retainContextWhenHidden: false,
+				},
+			);
+			return createVscodePanelSurface(
+				webviewPanel,
+				vscode.Uri.joinPath(resourcesRoot, 'main.js'),
+				vscode.Uri.joinPath(resourcesRoot, 'main.css'),
+			);
+		},
+		provider: statsProvider,
+		owner: ownerProvider,
+		onDebug: (message) => logger.debug(message),
+	});
+	const panelController = panel;
+	activePanel = panelController;
+	context.subscriptions.push({
+		dispose: () => {
+			panelController.dispose();
+		},
+	});
+
+	statusBar = new StatusBarController({
+		provider: statsProvider,
+		owner: ownerProvider,
+		getSettings,
+		getProjectName: resolveCurrentProjectName,
+		onInfo: (message) => logger.info(message),
+		onWarn: (message) => logger.warn(message),
+	});
+	const statusBarController = statusBar;
+	activeStatusBar = statusBarController;
+	context.subscriptions.push({
+		dispose: () => {
+			statusBarController.dispose();
+		},
+	});
+
 	const initialization = client
 		.initialize()
 		.then(() => {
@@ -159,6 +298,12 @@ export function selectedDatabasePath(): string | undefined {
 export async function deactivate(): Promise<void> {
 	deactivating = true;
 	activeDatabasePath = undefined;
+	const statusBar = activeStatusBar;
+	activeStatusBar = undefined;
+	statusBar?.dispose();
+	const panel = activePanel;
+	activePanel = undefined;
+	panel?.dispose();
 	const current = state;
 	state = undefined;
 	if (!current) {

@@ -13,6 +13,8 @@ export const STORAGE_METHODS = [
 	'listByTimeRange',
 	'listSessionsForExport',
 	'computeStatsSnapshot',
+	'computeStatsSummary',
+	'computeStatsViewSnapshot',
 	'listDirty',
 	'markSynced',
 	'markDeleted',

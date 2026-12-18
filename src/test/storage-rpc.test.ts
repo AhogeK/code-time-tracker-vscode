@@ -232,6 +232,97 @@ suite('Storage RPC client', () => {
 		});
 	});
 
+	test('should compute filtered summary and view snapshot through the worker', async () => {
+		await withTempDatabase(async (databasePath) => {
+			createFixtureDatabase(databasePath);
+			const client = clientFor(databasePath);
+			await client.initialize();
+			try {
+				await client.insertSession(
+					{
+						projectName: 'demo',
+						language: 'typescript',
+						platform: 'darwin',
+						ideName: 'VSCode',
+						ideVersion: '1.151.0',
+						startTime: '2026-01-01T09:00:00',
+						endTime: '2026-01-01T09:30:00',
+					},
+					OWNER_A,
+				);
+				await client.insertSession(
+					{
+						projectName: 'other',
+						language: 'kotlin',
+						platform: 'darwin',
+						ideName: 'VSCode',
+						ideVersion: '1.151.0',
+						startTime: '2026-01-01T10:00:00',
+						endTime: '2026-01-01T10:20:00',
+					},
+					OWNER_A,
+				);
+				const nowMs = Date.UTC(2026, 0, 1, 12, 0, 0);
+				const all = await client.computeStatsSummary(OWNER_A, nowMs);
+				assert.strictEqual(all.total, 3000);
+				assert.strictEqual(all.today, 3000);
+				const demo = await client.computeStatsSummary(OWNER_A, nowMs, 'demo');
+				assert.strictEqual(demo.total, 1800);
+				const none = await client.computeStatsSummary(OWNER_A, nowMs, 'missing');
+				assert.strictEqual(none.total, 0);
+
+				const view = await client.computeStatsViewSnapshot(OWNER_A, nowMs);
+				assert.strictEqual(view.summary.total, 3000);
+				assert.deepStrictEqual(view.projects.map((entry) => entry.name).sort(), ['demo', 'other']);
+				const otherView = await client.computeStatsViewSnapshot(OWNER_A, nowMs, 'other');
+				assert.strictEqual(otherView.summary.total, 1200);
+				assert.deepStrictEqual(otherView.projects, [{ name: 'other', seconds: 1200 }]);
+				assert.deepStrictEqual(otherView.languages, [{ name: 'Kotlin', seconds: 1200 }]);
+				const foreign = await client.computeStatsViewSnapshot(OWNER_B, nowMs, 'demo');
+				assert.strictEqual(foreign.summary.total, 0);
+			} finally {
+				await client.dispose();
+			}
+		});
+	});
+
+	test('should reject malformed filtered stats parameters at the worker boundary', async () => {
+		const badPayloads: unknown[] = [
+			{ owner: { kind: 'unbound' }, nowMs: 1000, projectName: '' },
+			{ owner: { kind: 'unbound' }, nowMs: 1000, projectName: '   ' },
+			{ owner: { kind: 'unbound' }, nowMs: 1000, projectName: 'a\u0000b' },
+			{ owner: { kind: 'unbound' }, nowMs: 1000, projectName: 'x'.repeat(256) },
+			{ owner: { kind: 'unbound' }, nowMs: 1000, projectName: 5 },
+			{ owner: { kind: 'unbound' }, nowMs: 1000, extra: true },
+		];
+		for (let index = 0; index < badPayloads.length; index += 1) {
+			const id = 300 + index;
+			const response = await sendRaw(
+				{ id, method: index % 2 === 0 ? 'computeStatsSummary' : 'computeStatsViewSnapshot', params: badPayloads[index] },
+				id,
+			);
+			assert.ok(
+				typeof response === 'object' && response !== null && 'ok' in response && response.ok === false,
+				`payload ${index} should be rejected`,
+			);
+		}
+	});
+
+	test('should reject malformed stats responses at the client boundary', async () => {
+		const fake = Object.create(StorageClient.prototype) as StorageClient;
+		Object.defineProperty(fake, 'request', {
+			value: async () => ({ invalid: true }),
+		});
+		await assert.rejects(
+			() => fake.computeStatsSummary(OWNER_A, 1000),
+			(error: unknown) => error instanceof AppError && error.code === 'UNKNOWN',
+		);
+		await assert.rejects(
+			() => fake.computeStatsViewSnapshot(OWNER_A, 1000),
+			(error: unknown) => error instanceof AppError && error.code === 'UNKNOWN',
+		);
+	});
+
 	test('should reject malformed stats snapshot parameters at the worker boundary', async () => {
 		const extraKey = await sendRaw(
 			{

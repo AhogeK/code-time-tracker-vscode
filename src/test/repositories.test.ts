@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { openExistingDatabase } from '../storage/database';
 import type { ImportSessionInput, OwnerScope, SessionCheckpointInput, SyncedSessionInput } from '../storage/models';
 import {
+	buildSessionFactsForStatsStatement,
 	findBySessionUuid,
 	findBySessionUuidForOwner,
 	findBySessionUuids,
@@ -603,6 +604,52 @@ suite('Storage repositories', () => {
 			);
 			const factsAll = listSessionFactsForStats(db, UNBOUND);
 			assert.strictEqual(factsAll.length, 3);
+		});
+	});
+
+	test('should filter compact facts by exact project name with bound SQL parameters', async () => {
+		await withDatabase((db) => {
+			const alpha = insertSession(db, { ...sessionInput(at(1), at(2)), projectName: 'alpha' }, OWNER_A);
+			const literal = insertSession(
+				db,
+				{ ...sessionInput(at(2), at(3)), projectName: "x' OR 1=1 --" },
+				OWNER_A,
+			);
+			const wildcard = insertSession(
+				db,
+				{ ...sessionInput(at(3), at(4)), projectName: '50%_done' },
+				OWNER_A,
+			);
+			const otherOwner = insertSession(
+				db,
+				{ ...sessionInput(at(4), at(5)), projectName: 'beta' },
+				OWNER_B,
+			);
+
+			assert.deepStrictEqual(
+				listSessionFactsForStats(db, OWNER_A, 'alpha').map((fact) => fact.sessionUuid),
+				[alpha.sessionUuid],
+			);
+			assert.deepStrictEqual(
+				listSessionFactsForStats(db, OWNER_A, "x' OR 1=1 --").map((fact) => fact.sessionUuid),
+				[literal.sessionUuid],
+			);
+			assert.deepStrictEqual(
+				listSessionFactsForStats(db, OWNER_A, '50%_done').map((fact) => fact.sessionUuid),
+				[wildcard.sessionUuid],
+			);
+			assert.deepStrictEqual(listSessionFactsForStats(db, OWNER_A, '%'), []);
+			assert.deepStrictEqual(listSessionFactsForStats(db, OWNER_A, '_'), []);
+			assert.deepStrictEqual(listSessionFactsForStats(db, OWNER_A, 'beta'), []);
+			assert.deepStrictEqual(
+				listSessionFactsForStats(db, UNBOUND, 'beta').map((fact) => fact.sessionUuid),
+				[otherOwner.sessionUuid],
+			);
+			assert.deepStrictEqual(buildSessionFactsForStatsStatement(OWNER_A, 'alpha').params, [
+				'account-a',
+				'alpha',
+			]);
+			assert.deepStrictEqual(buildSessionFactsForStatsStatement(UNBOUND, 'alpha').params, ['alpha']);
 		});
 	});
 
