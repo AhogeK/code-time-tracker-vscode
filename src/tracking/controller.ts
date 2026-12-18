@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 import type { Logger } from '../common/logger';
 import type { OwnerScope, SessionCheckpointInput } from '../storage/models';
 import { classifyDocument, isMeaningfulChange } from './activity';
-import { resolveProject, sanitizeProjectName } from './project';
+import { resolveProject } from './project';
 import { SessionTracker, type ActivityTarget } from './tracker';
 
 export interface TrackingStorage {
@@ -77,6 +77,7 @@ export class TrackingController {
 	private queue: Promise<void> = Promise.resolve();
 	private started = false;
 	private disposed = false;
+	private tickQueued = false;
 
 	constructor(options: TrackingControllerOptions) {
 		this.options = options;
@@ -143,7 +144,17 @@ export class TrackingController {
 
 	/** Runs the idle check: closes an idle session or writes a checkpoint. */
 	async tickIdle(): Promise<void> {
-		await this.enqueue(() => this.tracker.tickIdle(this.nowMs()));
+		if (this.tickQueued) {
+			return;
+		}
+		this.tickQueued = true;
+		await this.enqueue(async () => {
+			try {
+				await this.tracker.tickIdle(this.nowMs());
+			} finally {
+				this.tickQueued = false;
+			}
+		});
 	}
 
 	/** Writes the current session and stops tracking. */

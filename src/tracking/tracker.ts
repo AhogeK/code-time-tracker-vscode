@@ -46,7 +46,7 @@ type WriteOutcome =
 	| { readonly kind: 'written' }
 	| { readonly kind: 'dropped' }
 	| { readonly kind: 'skipped' }
-	| { readonly kind: 'retry' };
+	| { readonly kind: 'retry'; readonly code: string };
 
 /**
  * Only a locked database and a failed worker call are retried. Every other error code is
@@ -226,10 +226,19 @@ export class SessionTracker {
 	private async retryPendingWrites(): Promise<void> {
 		const pending = [...this.pendingWrites];
 		this.pendingWrites.length = 0;
-		for (const entry of pending) {
+		for (let index = 0; index < pending.length; index += 1) {
+			const entry = pending[index];
 			const outcome = await this.write(entry.session, entry.endTimeMs);
-			if (outcome.kind === 'retry') {
-				this.queuePendingWrite(entry);
+			if (outcome.kind !== 'retry') {
+				continue;
+			}
+			// Keep the remaining order; a locked database will reject every entry the same way.
+			this.queuePendingWrite(entry);
+			if (outcome.code === 'DATABASE_LOCKED') {
+				for (const rest of pending.slice(index + 1)) {
+					this.queuePendingWrite(rest);
+				}
+				return;
 			}
 		}
 	}
@@ -272,7 +281,7 @@ export class SessionTracker {
 					`Could not persist a coding session for project ${session.projectName} (${session.language}); retrying later.`,
 				);
 			}
-			return { kind: 'retry' };
+			return { kind: 'retry', code: errorCode(error) };
 		}
 	}
 }
