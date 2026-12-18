@@ -5,6 +5,25 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-18
+
+### Added
+
+- Activity tracking: a pure session state machine (idle threshold from settings, language and
+  project splits, periodic checkpoints, degenerate-session drop) and a VS Code host adapter that
+  observes document edits, saves, active-editor and selection changes and window blur, gated on a
+  focused window, the active editor document, a local `file` scheme and writability.
+- `saveSessionCheckpoint` storage primitive across the worker RPC boundary: caller-owned session
+  UUID, epoch-millisecond input converted to local-time text by the storage layer, fail-closed
+  owner/installation/tombstone guards, monotonic end time and version bumps only on real change.
+- Startup activation (`onStartupFinished`) and bounded deactivation flush; the automated test
+  mode never opens the shared database without a dedicated test database path.
+
+### Changed
+
+- Error descriptions no longer include stack traces, and the `SESSION_CONFLICT` code marks
+  permanent per-row conflicts.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added
