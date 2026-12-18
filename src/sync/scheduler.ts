@@ -1,6 +1,9 @@
-import { toAppError, type AppError, type AppErrorCode } from '../common/errors';
-import type { Logger } from '../common/logger';
+import { toAppError } from '../common/errors';
+import { errorLogTag, type Logger } from '../common/logger';
 import type { SyncRunResult, SyncSkipReason } from './coordinator';
+import { isTerminalSyncError } from './error-classification';
+
+export { isTerminalSyncError };
 
 export type SyncTriggerSource = 'timer' | 'manual' | 'bind' | 'settings' | 'project';
 
@@ -19,7 +22,7 @@ export interface SyncSchedulerDeps {
 	readonly syncOnce: () => Promise<SyncRunResult>;
 	readonly now?: () => Date;
 	readonly timers?: SyncSchedulerTimers;
-	readonly logger?: Pick<Logger, 'warn' | 'info'>;
+	readonly logger?: Pick<Logger, 'debug' | 'info' | 'warn'>;
 }
 
 export interface SyncScheduler {
@@ -30,22 +33,6 @@ export interface SyncScheduler {
 }
 
 const MAX_BACKOFF_CAP_MS = 60 * 60 * 1000;
-
-const TERMINAL_SYNC_ERROR_CODES: Readonly<Partial<Record<AppErrorCode, true>>> = {
-	SYNC_REQUEST_REJECTED: true,
-	SYNC_AUTH_FAILED: true,
-	SYNC_DEVICE_CONFLICT: true,
-	SYNC_DEVICE_REVOKED: true,
-	SYNC_NOT_BOUND: true,
-	SYNC_INVALID_KEY: true,
-	SYNC_PROXY_UNSUPPORTED: true,
-	SYNC_RECOVERY_REQUIRED: true,
-	SYNC_NOT_CONFIGURED: true,
-};
-
-export function isTerminalSyncError(error: AppError): boolean {
-	return TERMINAL_SYNC_ERROR_CODES[error.code] === true;
-}
 
 function intervalMsFrom(settings: SyncSchedulerSettings): number {
 	const minutes = settings.syncIntervalMinutes;
@@ -125,8 +112,13 @@ export function createSyncScheduler(deps: SyncSchedulerDeps): SyncScheduler {
 			consecutiveFailures += 1;
 			if (isTerminalSyncError(result.error)) {
 				terminalStop = true;
+				deps.logger?.warn('Sync stopped after a terminal error.', errorLogTag(result.error));
 			}
 		}
+	};
+
+	const logSkipped = (reason: SyncSkipReason): void => {
+		deps.logger?.debug(`Sync round skipped (reason=${reason}).`);
 	};
 
 	const armNext = (result: SyncRunResult): void => {
@@ -145,7 +137,11 @@ export function createSyncScheduler(deps: SyncSchedulerDeps): SyncScheduler {
 			arm(base);
 			return;
 		}
-		arm(delayFor(result));
+		const delay = delayFor(result);
+		if (result.outcome === 'failed' && !terminalStop) {
+			deps.logger?.debug(`Sync retry scheduled (delayMs=${delay}).`);
+		}
+		arm(delay);
 	};
 
 	const runOnce = async (): Promise<SyncRunResult> => {
@@ -160,6 +156,9 @@ export function createSyncScheduler(deps: SyncSchedulerDeps): SyncScheduler {
 		const result = await runOnce();
 		if (gen !== generation || disposed) {
 			return;
+		}
+		if (result.outcome === 'skipped') {
+			logSkipped(result.reason);
 		}
 		updateFailureState(result);
 		armNext(result);
@@ -183,6 +182,7 @@ export function createSyncScheduler(deps: SyncSchedulerDeps): SyncScheduler {
 
 	const triggerNow = async (source: SyncTriggerSource): Promise<SyncRunResult> => {
 		if (disposed) {
+			logSkipped('disposed');
 			return skipped('disposed');
 		}
 		if (source === 'manual') {
@@ -193,6 +193,9 @@ export function createSyncScheduler(deps: SyncSchedulerDeps): SyncScheduler {
 		if (disposed) {
 			return result;
 		}
+		if (result.outcome === 'skipped') {
+			logSkipped(result.reason);
+		}
 		updateFailureState(result);
 		if (terminalStop) {
 			generation += 1;
@@ -200,7 +203,11 @@ export function createSyncScheduler(deps: SyncSchedulerDeps): SyncScheduler {
 		} else if (source === 'manual' && !armed) {
 			const settings = deps.getSettings();
 			if (settings.syncEnabled && intervalMsFrom(settings) > 0) {
-				arm(delayFor(result));
+				const delay = delayFor(result);
+				if (result.outcome === 'failed') {
+					deps.logger?.debug(`Sync retry scheduled (delayMs=${delay}).`);
+				}
+				arm(delay);
 			}
 		}
 		return result;
@@ -213,9 +220,13 @@ export function createSyncScheduler(deps: SyncSchedulerDeps): SyncScheduler {
 		reschedule,
 		triggerNow,
 		dispose(): void {
+			if (disposed) {
+				return;
+			}
 			disposed = true;
 			generation += 1;
 			clearTimer();
+			deps.logger?.debug('Sync scheduler disposed.');
 		},
 	};
 }

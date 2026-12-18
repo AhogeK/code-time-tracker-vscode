@@ -1,4 +1,5 @@
 import { AppError } from '../common/errors';
+import { errorLogTag } from '../common/logger';
 import type { OwnerScope, SessionCheckpointInput } from '../storage/models';
 import { formatLocalDateTime } from '../storage/time';
 
@@ -10,7 +11,7 @@ export interface ActivityTarget {
 
 export interface TrackerLogger {
 	debug(message: string): void;
-	warn(message: string): void;
+	warn(message: string, error?: unknown): void;
 }
 
 export interface SessionTrackerOptions {
@@ -158,6 +159,9 @@ export class SessionTracker {
 			// The checkpoint stays due, so the next tick tries again.
 			return;
 		}
+		if (outcome.kind === 'written') {
+			this.logFlushed(current, current.endTimeMs);
+		}
 		// A skipped checkpoint is degenerate (same second) and has nothing to persist.
 		current.lastCheckpointMs = nowMs;
 	}
@@ -192,6 +196,14 @@ export class SessionTracker {
 			lastActivityMs: atMs,
 			lastCheckpointMs: atMs,
 		};
+		this.options.logger.debug(`Coding session started (language=${target.language}).`);
+	}
+
+	private logFlushed(session: ActiveSession, endTimeMs: number): void {
+		const durationSeconds = Math.round((endTimeMs - session.startTimeMs) / 1000);
+		this.options.logger.debug(
+			`Coding session flushed (duration=${durationSeconds}s, language=${session.language}).`,
+		);
 	}
 
 	/**
@@ -203,6 +215,9 @@ export class SessionTracker {
 		const outcome = await this.write(session, endTimeMs);
 		if (this.active === session) {
 			this.active = undefined;
+		}
+		if (outcome.kind === 'written') {
+			this.logFlushed(session, endTimeMs);
 		}
 		if (outcome.kind === 'retry') {
 			this.queuePendingWrite({ session, endTimeMs });
@@ -268,7 +283,8 @@ export class SessionTracker {
 		} catch (error) {
 			if (!isTransientFailure(error)) {
 				this.options.logger.warn(
-					`Dropped a coding session for project ${session.projectName} (${session.language}): permanent storage error.`,
+					'Dropped a coding session after a permanent storage error.',
+					errorLogTag(error),
 				);
 				this.warnedFailures.clear();
 				return { kind: 'dropped' };
@@ -278,7 +294,8 @@ export class SessionTracker {
 			if (!this.warnedFailures.has(key)) {
 				this.warnedFailures.add(key);
 				this.options.logger.warn(
-					`Could not persist a coding session for project ${session.projectName} (${session.language}); retrying later.`,
+					'Could not persist a coding session; retrying later.',
+					errorLogTag(error),
 				);
 			}
 			return { kind: 'retry', code: errorCode(error) };

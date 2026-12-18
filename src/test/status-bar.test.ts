@@ -13,6 +13,7 @@ import {
 	type StatusBarItemLike,
 	type StatusBarScheduler,
 } from '../ui/status-bar';
+import type { SyncStatusSummary } from '../ui/sync-status-model';
 import { STATUS_BAR_LOADING_TEXT, nextBoundaryEpochMs } from '../ui/status-bar-model';
 
 const OWNER: OwnerScope = { kind: 'unbound' };
@@ -91,7 +92,11 @@ interface PendingSummary {
 	readonly reject: (reason?: unknown) => void;
 }
 
-function scenario(settings: Partial<ExtensionSettings> = {}, initialProject?: string) {
+function scenario(
+	settings: Partial<ExtensionSettings> = {},
+	initialProject?: string,
+	getSyncStatus?: () => Promise<SyncStatusSummary | undefined>,
+) {
 	const scheduler = new FakeScheduler();
 	const item = new FakeItem();
 	let current: ExtensionSettings = { ...DEFAULT_SETTINGS, ...settings };
@@ -141,6 +146,7 @@ function scenario(settings: Partial<ExtensionSettings> = {}, initialProject?: st
 		},
 		onInfo: (message) => infos.push(message),
 		onWarn: (message) => warns.push(message),
+		...(getSyncStatus === undefined ? {} : { getSyncStatus }),
 	};
 	return {
 		controller: new StatusBarController(options),
@@ -425,6 +431,146 @@ suite('Status bar controller', () => {
 		assert.strictEqual(nextTask.delayMs, boundaryDelay('today', boundary + 1));
 		sc.pending[1].resolve(summary({ today: 5 }));
 		await flush();
+		sc.controller.dispose();
+	});
+
+	test('should start sync status in parallel with the summary and render its tooltip line', async () => {
+		let resolveSync: ((value: SyncStatusSummary | undefined) => void) | undefined;
+		let syncCalls = 0;
+		const sc = scenario({}, undefined, () => {
+			syncCalls += 1;
+			return new Promise<SyncStatusSummary | undefined>((resolve) => {
+				resolveSync = resolve;
+			});
+		});
+		assert.strictEqual(syncCalls, 1);
+		sc.pending[0].resolve(summary({ today: 61 }));
+		await flush();
+		assert.strictEqual(sc.item.text, STATUS_BAR_LOADING_TEXT);
+		resolveSync?.({
+			kind: 'ok',
+			tooltipLine: 'Sync: up to date',
+			statusLine: 'Sync status: up to date.',
+			deviceState: 'registered',
+		});
+		await flush();
+		await flush();
+		assert.strictEqual(sc.item.text, 'Today: 00:01:01');
+		const tip = tooltipText(sc.item);
+		assert.ok(tip.includes('\nSync: up to date'));
+		assert.ok(!tip.includes('Sync status: up to date.'));
+		sc.controller.dispose();
+	});
+
+	test('should ignore a rejecting or undefined sync status provider', async () => {
+		const rejecting = scenario({}, undefined, async () => {
+			throw new AppError({ code: 'DATABASE_ERROR', message: 'sync status failed' });
+		});
+		rejecting.pending[0].resolve(summary({ today: 7 }));
+		await flush();
+		await flush();
+		assert.strictEqual(rejecting.item.text, 'Today: 00:00:07');
+		assert.strictEqual(rejecting.item.backgroundColor, undefined);
+		assert.ok(!tooltipText(rejecting.item).includes('Sync:'));
+		assert.deepStrictEqual(rejecting.warns, []);
+		assert.deepStrictEqual(rejecting.infos, []);
+		rejecting.controller.dispose();
+
+		const missing = scenario({}, undefined, async () => undefined);
+		missing.pending[0].resolve(summary({ today: 8 }));
+		await flush();
+		await flush();
+		assert.strictEqual(missing.item.text, 'Today: 00:00:08');
+		assert.ok(!tooltipText(missing.item).includes('Sync:'));
+		missing.controller.dispose();
+	});
+
+	test('should ignore a sync status provider that throws synchronously', async () => {
+		const sc = scenario({}, undefined, () => {
+			throw new Error('synchronous sync failure');
+		});
+		sc.pending[0].resolve(summary({ today: 9 }));
+		await flush();
+		await flush();
+		assert.strictEqual(sc.item.text, 'Today: 00:00:09');
+		assert.strictEqual(sc.item.backgroundColor, undefined);
+		assert.ok(!tooltipText(sc.item).includes('Sync:'));
+		assert.deepStrictEqual(sc.warns, []);
+		sc.controller.dispose();
+	});
+
+	test('should omit the sync line from the unavailable state', async () => {
+		const sc = scenario({}, undefined, async () => ({
+			kind: 'ok',
+			tooltipLine: 'Sync: up to date',
+			statusLine: 'Sync status: up to date.',
+			deviceState: 'registered',
+		}));
+		sc.pending[0].reject(
+			new AppError({ code: 'DATABASE_ERROR', message: 'cannot read /tmp/private/coding_data.db' }),
+		);
+		await flush();
+		await flush();
+		assert.strictEqual(sc.item.text, 'Code Time Tracker: unavailable');
+		assert.ok(!tooltipText(sc.item).includes('Sync: up to date'));
+		sc.controller.dispose();
+	});
+
+	test('should discard a sync status result that arrives after disposal', async () => {
+		let resolveSync: ((value: SyncStatusSummary | undefined) => void) | undefined;
+		const sc = scenario({}, undefined, () => {
+			return new Promise<SyncStatusSummary | undefined>((resolve) => {
+				resolveSync = resolve;
+			});
+		});
+		sc.pending[0].resolve(summary({ today: 5 }));
+		await flush();
+		sc.controller.dispose();
+		resolveSync?.({
+			kind: 'ok',
+			tooltipLine: 'Sync: up to date',
+			statusLine: 'Sync status: up to date.',
+			deviceState: 'registered',
+		});
+		await flush();
+		assert.strictEqual(sc.item.text, STATUS_BAR_LOADING_TEXT);
+	});
+
+	test('should discard a sync status result superseded by a newer refresh', async () => {
+		const resolvers: Array<(value: SyncStatusSummary | undefined) => void> = [];
+		const sc = scenario({}, undefined, () => {
+			return new Promise<SyncStatusSummary | undefined>((resolve) => {
+				resolvers.push(resolve);
+			});
+		});
+		sc.pending[0].resolve(summary({ today: 5 }));
+		await flush();
+		sc.setSettings({ statusBarPeriod: 'thisWeek' });
+		sc.triggerSettings();
+		assert.strictEqual(sc.calls.length, 1);
+		resolvers[0]({
+			kind: 'ok',
+			tooltipLine: 'Sync: stale',
+			statusLine: 'Sync status: up to date.',
+			deviceState: 'registered',
+		});
+		await flush();
+		await flush();
+		assert.strictEqual(sc.calls.length, 2);
+		sc.pending[1].resolve(summary({ thisWeek: 120 }));
+		await flush();
+		resolvers[1]({
+			kind: 'ok',
+			tooltipLine: 'Sync: fresh',
+			statusLine: 'Sync status: up to date.',
+			deviceState: 'registered',
+		});
+		await flush();
+		await flush();
+		assert.strictEqual(sc.item.text, 'This Week: 00:02:00');
+		const tip = tooltipText(sc.item);
+		assert.ok(tip.includes('\nSync: fresh'));
+		assert.ok(!tip.includes('Sync: stale'));
 		sc.controller.dispose();
 	});
 

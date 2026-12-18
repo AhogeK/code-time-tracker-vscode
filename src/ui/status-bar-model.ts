@@ -14,6 +14,7 @@ export const STATUS_BAR_PERIOD_LABELS: Readonly<Record<StatusBarPeriod, string>>
 export const STATUS_BAR_LOADING_TEXT = 'Code Time Tracker — loading…';
 export const STATUS_BAR_LOADING_TOOLTIP = 'Loading local statistics…';
 export const STATUS_BAR_UNAVAILABLE_TEXT = 'Code Time Tracker: unavailable';
+const MAX_SYNC_LINE_CHARS = 200;
 
 export interface StatusBarContent {
 	readonly text: string;
@@ -22,11 +23,33 @@ export interface StatusBarContent {
 	readonly noActiveProject: boolean;
 }
 
+function sanitizeSyncLine(value: string | undefined): string | undefined {
+	if (typeof value !== 'string') {
+		return undefined;
+	}
+	const flattened = value
+		.replace(/[\u0000-\u001f\u007f]+/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	if (flattened.length === 0) {
+		return undefined;
+	}
+	const codePoints = Array.from(flattened);
+	return (codePoints.length > MAX_SYNC_LINE_CHARS
+		? codePoints.slice(0, MAX_SYNC_LINE_CHARS).join('')
+		: codePoints.join('')
+	).trim();
+}
+
 /** Builds the status bar label/tooltip; when `currentProjectOnly` has no project the value is 0. */
 export function buildStatusBarContent(
 	period: StatusBarPeriod,
 	summary: SummaryStats,
-	options: { readonly currentProjectOnly: boolean; readonly projectName?: string },
+	options: {
+		readonly currentProjectOnly: boolean;
+		readonly projectName?: string;
+		readonly syncLine?: string;
+	},
 ): StatusBarContent {
 	const label = STATUS_BAR_PERIOD_LABELS[period];
 	const noActiveProject = options.currentProjectOnly && options.projectName === undefined;
@@ -37,7 +60,9 @@ export function buildStatusBarContent(
 			? `Project: ${escapeMarkdownInline(options.projectName)}`
 			: 'Current project only — no active file project.'
 		: 'All projects';
-	const tooltip = `Code Time Tracker — ${label} · ${scope}\nComputed locally from the shared database. Click to change the tracked period.`;
+	const baseTooltip = `Code Time Tracker — ${label} · ${scope}\nComputed locally from the shared database. Click to change the tracked period.`;
+	const syncLine = sanitizeSyncLine(options.syncLine);
+	const tooltip = syncLine === undefined ? baseTooltip : `${baseTooltip}\n${syncLine}`;
 	return { text, tooltip, noActiveProject };
 }
 

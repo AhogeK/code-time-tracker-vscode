@@ -21,6 +21,8 @@ export const BIND_API_KEY_COMMAND = 'code-time-tracker-vscode.bindApiKey';
 export const TEST_CONNECTION_COMMAND = 'code-time-tracker-vscode.testConnection';
 export const UNBIND_API_KEY_COMMAND = 'code-time-tracker-vscode.unbindApiKey';
 export const SYNC_NOW_COMMAND = 'code-time-tracker-vscode.syncNow';
+export const SHOW_SYNC_STATUS_COMMAND = 'code-time-tracker-vscode.showSyncStatus';
+export const COPY_DIAGNOSTICS_COMMAND = 'code-time-tracker-vscode.copyDiagnostics';
 
 /** All command ids contributed by package.json; kept in manifest order for verification. */
 export const CONTRIBUTED_COMMAND_IDS = [
@@ -35,6 +37,8 @@ export const CONTRIBUTED_COMMAND_IDS = [
 	TEST_CONNECTION_COMMAND,
 	UNBIND_API_KEY_COMMAND,
 	SYNC_NOW_COMMAND,
+	SHOW_SYNC_STATUS_COMMAND,
+	COPY_DIAGNOSTICS_COMMAND,
 ] as const;
 
 /** Single deterministic query used by the Open Settings command. */
@@ -51,8 +55,10 @@ export interface StatusBarMenuAction {
 		| 'exportData'
 		| 'importData'
 		| 'syncNow'
+		| 'showSyncStatus'
 		| 'openSettings'
-		| 'showLog';
+		| 'showLog'
+		| 'copyDiagnostics';
 	readonly period?: StatusBarPeriod;
 }
 
@@ -93,8 +99,10 @@ export function buildStatusBarMenuItems(settings: ExtensionSettings): StatusBarM
 		{ id: 'action:exportData', label: 'Export Data', action: { kind: 'exportData' } },
 		{ id: 'action:importData', label: 'Import Data', action: { kind: 'importData' } },
 		{ id: 'action:syncNow', label: 'Sync Now', action: { kind: 'syncNow' } },
+		{ id: 'action:showSyncStatus', label: 'Sync Status', action: { kind: 'showSyncStatus' } },
 		{ id: 'action:openSettings', label: 'Open Settings', action: { kind: 'openSettings' } },
 		{ id: 'action:showLog', label: 'Show Log', action: { kind: 'showLog' } },
+		{ id: 'action:copyDiagnostics', label: 'Copy Diagnostics', action: { kind: 'copyDiagnostics' } },
 	);
 	return items;
 }
@@ -117,7 +125,9 @@ export interface StatusBarMenuDeps {
 	readonly exportData: () => Promise<void>;
 	readonly importData: () => Promise<void>;
 	readonly syncNow: () => Promise<void>;
+	readonly showSyncStatus: () => Promise<void>;
 	readonly showLog: () => void;
+	readonly copyDiagnostics: () => Promise<void>;
 	readonly openSettings: () => Promise<void>;
 	readonly updateSetting: (key: WindowSettingKey, value: StatusBarPeriod | boolean) => Promise<void>;
 	readonly pick: (
@@ -165,11 +175,17 @@ export async function runStatusBarMenu(deps: StatusBarMenuDeps): Promise<void> {
 			case 'syncNow':
 				await deps.syncNow();
 				break;
+			case 'showSyncStatus':
+				await deps.showSyncStatus();
+				break;
 			case 'openSettings':
 				await deps.openSettings();
 				break;
 			case 'showLog':
 				deps.showLog();
+				break;
+			case 'copyDiagnostics':
+				await deps.copyDiagnostics();
 				break;
 		}
 	} catch (error: unknown) {
@@ -251,6 +267,8 @@ export interface CommandActions {
 	readonly bindApiKey: () => Promise<void> | void;
 	readonly testConnection: () => Promise<void> | void;
 	readonly unbindApiKey: () => Promise<void> | void;
+	readonly showSyncStatus: () => Promise<void> | void;
+	readonly copyDiagnostics: () => Promise<void> | void;
 	readonly openSettings: () => Promise<void> | void;
 	readonly showStatusBarMenu: () => Promise<void> | void;
 }
@@ -277,5 +295,7 @@ export function registerCommands(
 		register(TEST_CONNECTION_COMMAND, () => actions.testConnection()),
 		register(UNBIND_API_KEY_COMMAND, () => actions.unbindApiKey()),
 		register(SYNC_NOW_COMMAND, () => actions.syncNow()),
+		register(SHOW_SYNC_STATUS_COMMAND, () => actions.showSyncStatus()),
+		register(COPY_DIAGNOSTICS_COMMAND, () => actions.copyDiagnostics()),
 	];
 }

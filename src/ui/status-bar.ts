@@ -11,6 +11,7 @@ import {
 	nextBoundaryEpochMs,
 } from './status-bar-model';
 import type { StatsProvider } from './stats-provider';
+import type { SyncStatusSummary } from './sync-status-model';
 import { STATUS_BAR_MENU_COMMAND } from './commands';
 
 export const STATUS_REFRESH_INTERVAL_MS = 30_000;
@@ -66,6 +67,7 @@ export interface StatusBarControllerOptions {
 	readonly onInfo?: (message: string) => void;
 	readonly onWarn?: (message: string) => void;
 	readonly commandId?: string;
+	readonly getSyncStatus?: () => Promise<SyncStatusSummary | undefined>;
 }
 
 /**
@@ -209,14 +211,22 @@ export class StatusBarController {
 		const projectName = settings.statusBarCurrentProjectOnly
 			? this.options.getProjectName()
 			: undefined;
+		let syncPromise: Promise<SyncStatusSummary | undefined>;
+		try {
+			syncPromise = Promise.resolve(this.options.getSyncStatus?.()).catch(() => undefined);
+		} catch {
+			syncPromise = Promise.resolve(undefined);
+		}
 		try {
 			const summary = await this.options.provider.summary(this.options.owner(), projectName);
+			const sync = await syncPromise;
 			if (this.disposed || generation !== this.generation) {
 				return { applied: false, failure: undefined };
 			}
 			const content = buildStatusBarContent(settings.statusBarPeriod, summary, {
 				currentProjectOnly: settings.statusBarCurrentProjectOnly,
 				projectName,
+				...(sync === undefined ? {} : { syncLine: sync.tooltipLine }),
 			});
 			this.item.text = content.text;
 			this.item.tooltip = toTooltip(content.tooltip);
