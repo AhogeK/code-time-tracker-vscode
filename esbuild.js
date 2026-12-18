@@ -23,36 +23,47 @@ const esbuildProblemMatcherPlugin = {
 	},
 };
 
+const sharedOptions = {
+	bundle: true,
+	minify: production,
+	sourcemap: !production,
+	sourcesContent: false,
+	logLevel: 'silent',
+	plugins: [esbuildProblemMatcherPlugin],
+};
+
 async function main() {
-	const ctx = await esbuild.context({
+	const nodeContext = await esbuild.context({
+		...sharedOptions,
 		entryPoints: {
 			extension: 'src/extension.ts',
-			'storage-worker': 'src/storage/worker.ts'
+			'storage-worker': 'src/storage/worker.ts',
 		},
-		bundle: true,
 		format: 'cjs',
-		minify: production,
-		sourcemap: !production,
-		sourcesContent: false,
 		platform: 'node',
 		outdir: 'dist',
 		entryNames: '[name]',
 		external: ['vscode'],
-		logLevel: 'silent',
-		plugins: [
-			/* add to the end of plugins array */
-			esbuildProblemMatcherPlugin,
-		],
+	});
+	const webviewContext = await esbuild.context({
+		...sharedOptions,
+		entryPoints: {
+			main: 'src/webview/main.ts',
+		},
+		format: 'iife',
+		platform: 'browser',
+		outdir: 'dist/webview',
+		entryNames: '[name]',
 	});
 	if (watch) {
-		await ctx.watch();
+		await Promise.all([nodeContext.watch(), webviewContext.watch()]);
 	} else {
-		await ctx.rebuild();
-		await ctx.dispose();
+		await Promise.all([nodeContext.rebuild(), webviewContext.rebuild()]);
+		await Promise.all([nodeContext.dispose(), webviewContext.dispose()]);
 	}
 }
 
-main().catch(e => {
+main().catch((e) => {
 	console.error(e);
 	process.exit(1);
 });

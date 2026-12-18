@@ -18,6 +18,22 @@
       {
         "command": "code-time-tracker-vscode.showLog",
         "title": "Code Time Tracker: Show Log"
+      },
+      {
+        "command": "code-time-tracker-vscode.showStatistics",
+        "title": "Code Time Tracker: Show Statistics"
+      },
+      {
+        "command": "code-time-tracker-vscode.refreshStatistics",
+        "title": "Code Time Tracker: Refresh Statistics"
+      },
+      {
+        "command": "code-time-tracker-vscode.openSettings",
+        "title": "Code Time Tracker: Open Settings"
+      },
+      {
+        "command": "code-time-tracker-vscode.statusBarMenu",
+        "title": "Code Time Tracker: Open Status Bar Menu"
       }
     ],
     "configuration": {
@@ -90,7 +106,7 @@
     "compile-tests": "tsc -p . --outDir out",
     "watch-tests": "tsc -p . -w --outDir out",
     "pretest": "pnpm run compile-tests && pnpm run compile && pnpm run lint",
-    "check-types": "tsc --noEmit",
+    "check-types": "tsc --noEmit && tsc -p tsconfig.webview.json --noEmit",
     "lint": "eslint src",
     "test": "vscode-test",
     "check-worktree": "bash scripts/check-worktree.sh",

@@ -3,6 +3,7 @@ import { parentPort } from 'worker_threads';
 import { AppError } from '../common/errors';
 import {
 	parseComputeStatsSnapshotParams,
+	parseComputeStatsViewParams,
 	parseCursorTimestampParams,
 	parseDeviceParams,
 	parseEmptyParams,
@@ -28,7 +29,8 @@ import {
 	type StorageRequest,
 	type StorageResponse,
 } from './protocol';
-import { computeStatsSnapshot } from '../stats/statistics';
+import { computeStatsSnapshot, computeSummary, parseSessionFacts } from '../stats/statistics';
+import { toViewSnapshot } from '../stats/view-snapshot';
 import { openCompatibleDatabase } from './database';
 import {
 	clearCursor,
@@ -120,6 +122,16 @@ function dispatch(request: StorageRequest): unknown {
 		case 'computeStatsSnapshot': {
 			const parsed = parseComputeStatsSnapshotParams(params);
 			return computeStatsSnapshot(listSessionFactsForStats(requireDatabase(), parsed.owner), parsed.nowMs);
+		}
+		case 'computeStatsSummary': {
+			const parsed = parseComputeStatsViewParams(params);
+			const rows = listSessionFactsForStats(requireDatabase(), parsed.owner, parsed.projectName);
+			return computeSummary(parseSessionFacts(rows, parsed.nowMs), parsed.nowMs);
+		}
+		case 'computeStatsViewSnapshot': {
+			const parsed = parseComputeStatsViewParams(params);
+			const rows = listSessionFactsForStats(requireDatabase(), parsed.owner, parsed.projectName);
+			return toViewSnapshot(computeStatsSnapshot(rows, parsed.nowMs));
 		}
 		case 'listDirty': {
 			const parsed = parseListDirtyParams(params);

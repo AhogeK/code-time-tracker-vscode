@@ -1,0 +1,153 @@
+import { formatCompactDuration, formatPercent } from '../common/duration';
+import type {
+	DailyPoint,
+	DistributionEntry,
+	HourlyPoint,
+	StreakStats,
+	WeekHourPoint,
+} from '../stats/models';
+
+export const DAYS_PER_WEEK = 7;
+export const HOURS_PER_DAY = 24;
+export const WEEK_HOUR_CELL_COUNT = DAYS_PER_WEEK * HOURS_PER_DAY;
+
+export const TIME_OF_DAY_ORDER: readonly string[] = ['Night', 'Morning', 'Daytime', 'Evening'];
+export const TIME_OF_DAY_RANGES: Readonly<Record<string, string>> = {
+	Night: '00:00–05:59',
+	Morning: '06:00–11:59',
+	Daytime: '12:00–17:59',
+	Evening: '18:00–23:59',
+};
+
+export const WEEKDAY_LABELS: readonly string[] = [
+	'Monday',
+	'Tuesday',
+	'Wednesday',
+	'Thursday',
+	'Friday',
+	'Saturday',
+	'Sunday',
+];
+
+export interface WeekHourCell {
+	readonly dayOfWeek: number;
+	readonly hour: number;
+	readonly averageSeconds: number;
+	readonly label: string;
+}
+
+/** Synthesizes all 168 weekday-hour cells (Mon–Sun × 00–23) with missing cells as zero. */
+export function buildWeekHourGrid(points: readonly WeekHourPoint[]): WeekHourCell[] {
+	const secondsByKey = new Map<string, number>();
+	for (const point of points) {
+		secondsByKey.set(`${point.dayOfWeek}:${point.hour}`, point.averageSeconds);
+	}
+	const cells: WeekHourCell[] = [];
+	for (let dayOfWeek = 1; dayOfWeek <= DAYS_PER_WEEK; dayOfWeek += 1) {
+		for (let hour = 0; hour < HOURS_PER_DAY; hour += 1) {
+			const averageSeconds = secondsByKey.get(`${dayOfWeek}:${hour}`) ?? 0;
+			const label = `${WEEKDAY_LABELS[dayOfWeek - 1]} ${String(hour).padStart(2, '0')}:00 - ${formatCompactDuration(averageSeconds)}`;
+			cells.push({ dayOfWeek, hour, averageSeconds, label });
+		}
+	}
+	return cells;
+}
+
+export interface TimeOfDayBar {
+	readonly name: string;
+	readonly rangeLabel: string;
+	readonly seconds: number;
+	readonly durationLabel: string;
+	readonly percentLabel: string;
+}
+
+/** Always returns the four time-of-day buckets in Night/Morning/Daytime/Evening order. */
+export function buildTimeOfDayBars(entries: readonly DistributionEntry[]): TimeOfDayBar[] {
+	const byName = new Map<string, number>();
+	for (const entry of entries) {
+		byName.set(entry.name, (byName.get(entry.name) ?? 0) + entry.seconds);
+	}
+	const total = TIME_OF_DAY_ORDER.reduce((sum, name) => sum + (byName.get(name) ?? 0), 0);
+	return TIME_OF_DAY_ORDER.map((name) => {
+		const seconds = byName.get(name) ?? 0;
+		return {
+			name,
+			rangeLabel: TIME_OF_DAY_RANGES[name],
+			seconds,
+			durationLabel: formatCompactDuration(seconds),
+			percentLabel: formatPercent(seconds, total),
+		};
+	});
+}
+
+export interface DistributionBar {
+	readonly name: string;
+	readonly seconds: number;
+	readonly durationLabel: string;
+	readonly percentLabel: string;
+}
+
+/** Formats distribution entries (names are rendered as literal text by the webview). */
+export function buildDistributionBars(entries: readonly DistributionEntry[]): DistributionBar[] {
+	const total = entries.reduce((sum, entry) => sum + entry.seconds, 0);
+	return entries.map((entry) => ({
+		name: entry.name,
+		seconds: entry.seconds,
+		durationLabel: formatCompactDuration(entry.seconds),
+		percentLabel: formatPercent(entry.seconds, total),
+	}));
+}
+
+export interface DailyBar {
+	readonly date: string;
+	readonly seconds: number;
+	readonly durationLabel: string;
+	/** 0..100 relative to the largest value in the series (0 when the series is empty). */
+	readonly heightPercent: number;
+}
+
+/** Builds bar labels and relative heights (0–100) for a daily series. */
+export function buildDailyBars(points: readonly DailyPoint[]): DailyBar[] {
+	const maxSeconds = points.reduce((max, point) => (point.seconds > max ? point.seconds : max), 0);
+	return points.map((point) => ({
+		date: point.date,
+		seconds: point.seconds,
+		durationLabel: formatCompactDuration(point.seconds),
+		heightPercent: maxSeconds > 0 ? Math.round((point.seconds / maxSeconds) * 1000) / 10 : 0,
+	}));
+}
+
+export interface HourlyBar {
+	readonly hour: number;
+	readonly averageSeconds: number;
+	readonly durationLabel: string;
+	readonly heightPercent: number;
+}
+
+/** Always returns 24 hourly bars ordered 0..23 with relative heights. */
+export function buildHourlyBars(hours: readonly HourlyPoint[]): HourlyBar[] {
+	const byHour = new Map<number, number>();
+	for (const point of hours) {
+		byHour.set(point.hour, point.averageSeconds);
+	}
+	const values: number[] = [];
+	for (let hour = 0; hour < HOURS_PER_DAY; hour += 1) {
+		values.push(byHour.get(hour) ?? 0);
+	}
+	const maxSeconds = values.reduce((max, value) => (value > max ? value : max), 0);
+	return values.map((averageSeconds, hour) => ({
+		hour,
+		averageSeconds,
+		durationLabel: formatCompactDuration(averageSeconds),
+		heightPercent: maxSeconds > 0 ? Math.round((averageSeconds / maxSeconds) * 1000) / 10 : 0,
+	}));
+}
+
+function daysLabel(count: number): string {
+	return count === 1 ? '1 day' : `${count} days`;
+}
+
+/** Yearly activity subtext including total active days (activeDays covers the 366-day window). */
+export function buildYearlySummaryText(activeDays: number, streaks: StreakStats): string {
+	return `Total Active Days: ${activeDays} · Max Streak: ${daysLabel(streaks.max)} · Current Streak: ${daysLabel(streaks.current)}`;
+}
