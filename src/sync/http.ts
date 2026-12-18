@@ -11,8 +11,9 @@ const SERVER_CODE_PATTERN = /^[A-Z0-9_]{1,64}$/;
 const PATH_PATTERN = /^\/api\/[A-Za-z0-9/_-]+$/;
 /** Upper bound for a sync response body; the server never needs more than this for P6 endpoints. */
 const MAX_RESPONSE_BYTES = 1_048_576;
-/** `retryAfter` body values must be ISO-8601 instants; lenient date formats are rejected. */
-const ISO_INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+/** `retryAfter` body values must be real ISO-8601 instants; lenient or impossible dates are rejected. */
+const ISO_INSTANT_PATTERN =
+	/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/;
 const PROXY_ENVIRONMENT_KEYS = [
 	'HTTP_PROXY',
 	'HTTPS_PROXY',
@@ -252,12 +253,46 @@ function parseDelayFromHeader(raw: string | null): number | undefined {
 	return Number.isFinite(milliseconds) ? milliseconds : undefined;
 }
 
-function parseDelayFromBody(retryAfter: string | undefined, nowMs: number): number | undefined {
-	if (retryAfter === undefined || !ISO_INSTANT_PATTERN.test(retryAfter)) {
+/** Parses a strictly shaped ISO-8601 instant; impossible calendar dates are rejected. */
+function parseIsoInstant(value: string): number | undefined {
+	const match = ISO_INSTANT_PATTERN.exec(value);
+	if (match === null) {
 		return undefined;
 	}
-	const timestamp = Date.parse(retryAfter);
-	if (!Number.isFinite(timestamp)) {
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	const hour = Number(match[4]);
+	const minute = Number(match[5]);
+	const second = Number(match[6]);
+	if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+		return undefined;
+	}
+	const probe = new Date(Date.UTC(year, month - 1, day));
+	if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
+		return undefined;
+	}
+	let offsetMinutes = 0;
+	const zone = match[8];
+	if (zone !== 'Z') {
+		const sign = zone.startsWith('-') ? -1 : 1;
+		const offsetHours = Number(zone.slice(1, 3));
+		const offsetRemaining = Number(zone.slice(4, 6));
+		if (offsetHours > 23 || offsetRemaining > 59) {
+			return undefined;
+		}
+		offsetMinutes = sign * (offsetHours * 60 + offsetRemaining);
+	}
+	const milliseconds = match[7] === undefined ? 0 : Number(match[7].slice(0, 3).padEnd(3, '0'));
+	return Date.UTC(year, month - 1, day, hour, minute, second, milliseconds) - offsetMinutes * 60_000;
+}
+
+function parseDelayFromBody(retryAfter: string | undefined, nowMs: number): number | undefined {
+	if (retryAfter === undefined) {
+		return undefined;
+	}
+	const timestamp = parseIsoInstant(retryAfter);
+	if (timestamp === undefined) {
 		return undefined;
 	}
 	const delay = timestamp - nowMs;
