@@ -14,8 +14,13 @@ if [[ -n "$(git ls-files .plans)" ]]; then
 	exit 1
 fi
 
-if [[ "$(git branch --show-current)" == "master" ]] && git ls-files | grep -qE '^(AGENTS\.md|SKILL_GRAPH\.md|memory-bank/|\.agents/|\.omp/)'; then
-	echo "Privacy gate failed: AI files must not be tracked on master." >&2
+# Branches that do not descend from develop deliver to master; they must not track AI files.
+# (check-worktree.sh keeps the primary worktree on develop and rejects master, so the old
+# branch-name check for master was unreachable.)
+if [[ "$(git branch --show-current)" != "develop" ]] &&
+	! git merge-base --is-ancestor origin/develop HEAD 2>/dev/null &&
+	git ls-files | grep -qE '^(AGENTS\.md|SKILL_GRAPH\.md|memory-bank/|\.agents/|\.omp/)'; then
+	echo "Privacy gate failed: AI files must not be tracked on master delivery branches." >&2
 	exit 1
 fi
 
