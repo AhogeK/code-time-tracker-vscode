@@ -43,8 +43,15 @@
 - 查询：`findBySessionUuid` 未过滤（仅 P7 applier）；`findBySessionUuidForOwner` 给 UI/统计；
   `findBySessionUuids` 批量未过滤（P7 分页）；`listSessionsForExport` 独立未过滤（P5 专用）。
 - 写入：新本地会话 owner=bound userId 或 NULL；pull upsert/import 盖对应 owner；`markSynced` 盖 owner。
+- **写路径 owner 谓词与读路径不同（fail-closed）**：`saveSessionCheckpoint` 更新行时，bound 只许
+  `owner_user_id IS NULL OR = userId`，unbound 只许 `owner_user_id IS NULL`（unbound 不得改写已被账号占有的行）；
+  同时要求 `user_id = installationId`（异安装 id 的导入行不可被覆盖）。读路径 unbound 不过滤，写路径 unbound 限无主。
 
 ## P6. 同步写入有 clean/owner 守卫
+
+- `saveSessionCheckpoint` 供 P2 活跃会话使用：按调用方 `sessionUuid`（小写归一）更新或插入；时间以
+  epoch 毫秒传入并由存储层 `formatLocalDateTime` 转本地秒文本；`last_modified` 取写入时刻；
+  `end_time` 单调不回退；内容未变不递增 `sync_version`；重标脏清 `synced_at`；bound 作用域无主行会被认领。
 
 - `markDeleted` 只作用于 `is_deleted = 0 AND is_synced = 1`（+ bound owner 谓词）；dirty 或他人行保留。
 - `markSynced` 只作用于 `is_deleted = 0` + bound owner 谓词（NULL 或当前账号）。

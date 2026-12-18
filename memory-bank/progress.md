@@ -14,7 +14,7 @@
 | **AGENTS 架构对齐（章节式约束 + 统一流水线 + worktree/agent 边界）** | ✅ 完成（`2e5f5da` / `b09c569`） | 0.1.1 |
 | **P0 工程底座（配置/密钥/日志/共享库契约/本地门）** | ✅ 完成（PR #1，v0.2.0） | 0.2.0 |
 | **P1 共享 SQLite 存储层（worker/RPC/仓储/游标/导入导出原语）** | ✅ 完成（PR #2，v0.3.0） | 0.3.0 |
-| 本地追踪核心（活动监听 + 空闲检测 + 会话切分） | ⏳ 未开始（P2） | — |
+| **P2 活动采集与追踪（事件门控 + 空闲检测 + 会话切分 + checkpoint）** | ✅ 完成（PR #3，v0.4.1） | 0.4.1 |
 | SQLite 对接（与插件端同一个库） | ✅ 完成（P1） | 0.3.0 |
 | 统计与状态栏 | ⏳ 未开始 | — |
 | 云同步（ctt-server 对接） | ⏳ 未开始 | — |
@@ -157,9 +157,26 @@ P10 的表格列头写作「谁做归一化」，却同时覆盖语言、时长�
 - 提交：`d8349b8`（代码）→ `6a1603b`（版本 0.3.0）→ 本记忆提交；worktree/branch 已清理。
 - 新领域 `domains/local-storage/` 沉淀存储层契约与做法。
 
+### P2 活动采集与追踪（2026-12-18，第 12 轮）
+
+- 落地 `src/tracking/`（纯状态机 `tracker.ts` + 宿主适配 `controller.ts` + `activity.ts`/`project.ts`）、
+  `src/common/platform.ts`；存储新增 `saveSessionCheckpoint` 原语（RPC 校验/协议/client/worker/仓储）；
+  `extension.ts` 接 `onStartupFinished` 激活、模式感知数据库路径（Test 默认不建 client）、有界 deactivate；
+  新增 `SESSION_CONFLICT` 错误码，`describeError` 再不输出堆栈。
+- 语义：单条收口规则 `end = min(now, lastActivity + threshold)`；秒精度退化丢弃；30 s checkpoint 共用
+  `sessionUuid`；瞬时失败（`DATABASE_LOCKED`/`DATABASE_ERROR`/`UNKNOWN`）重试、永久冲突丢弃；
+  待写队列上限 64 并计数溢出；锁库提前结束重试回合；空闲 tick 合并。
+- 评审：逻辑设计 + 安全设计各两轮（首轮 CHANGES REQUESTED，修复后 APPROVE）；实现 review 两轮同结论；
+  复评修复见 `3eec352`。
+- 验证：真实宿主 153 passing；`bash scripts/preflight.sh --test` exit 0；隐私扫描通过。
+- 边界：硬崩溃最多丢一个 checkpoint 间隔（30 s）尾部；无窗口级鼠标事件（选区变化近似）；远端/虚拟工作区
+  不追踪；P2 owner 作用域 unbound（写路径 fail-closed）。
+- 提交：`b9ec2f3`（代码）→ `0ed391a`（0.4.0）→ `3eec352`（复评修复）→ `b5758af`（0.4.1）→ 本记忆提交；
+  PR #3 rebase 合并，worktree/branch 已清理。新领域 `domains/tracking/` 五件套。
+
 ## 进行中
 
-- **P2 活动采集、空闲检测与会话切分**：待开始（见主计划 P2 与 `.omp/plans/`）。
+- **P3 本地统计聚合**：待开始（见主计划 P3 与 `.omp/plans/`）。
 
 ## Backlog
 

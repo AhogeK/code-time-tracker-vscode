@@ -168,6 +168,17 @@ entries:
     read_when: '实现或调试共享 SQLite 存储层、仓储与 worker RPC 时'
     source_of_truth: 'src/storage/** 源码 + 独立评审记录'
 
+  - id: 'domain.tracking'
+    path: 'memory-bank/domains/tracking/'
+    answers:
+      - '活动怎么定义、哪些事件算活动'
+      - '空闲阈值与收口规则是什么'
+      - 'checkpoint 与崩溃丢失上界'
+      - '测试模式为何不碰共享库'
+      - '为什么编辑后没有记录行'
+    read_when: '实现或调试 VS Code 活动采集、会话切分、生命周期与测试隔离时'
+    source_of_truth: 'src/tracking/** 源码 + 独立评审记录'
+
   - id: 'skills'
     path: 'SKILL_GRAPH.md'
     answers:

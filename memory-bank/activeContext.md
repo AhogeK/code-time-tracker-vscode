@@ -6,12 +6,12 @@
 
 ## Current Status
 
-- **阶段**：P0 工程底座（v0.2.0）与 P1 共享 SQLite 存储层（v0.3.0）已完成并合并；**下一步 P2 活动采集与追踪**
-- **版本**：`0.3.0`（`package.json`；`CHANGELOG`、`README` Status 已同步）
+- **阶段**：P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）已完成并合并；**下一步 P3 本地统计聚合**
+- **版本**：`0.4.1`（`package.json`；`CHANGELOG`、`README` Status 已同步）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：`bash scripts/preflight.sh --test`（worktree guard + compile + 隐私扫描 + 真实宿主测试）
-  exit 0；真实 VS Code Extension Host 测试 98 passing（VS Code 1.151.0）。
-- **最近合并**：PR #2（`d8349b8` 存储代码 → `6a1603b` 版本 `0.3.0`）；PR #1（`74c0875` → `6b3470d`，v0.2.0）。
+  exit 0；真实 VS Code Extension Host 测试 153 passing（VS Code 1.151.0）。
+- **最近合并**：PR #3（`b9ec2f3` 追踪代码 → `0ed391a` 版本 `0.4.0` → `3eec352` 复评修复 → `b5758af` 版本 `0.4.1`）；PR #2（`d8349b8` → `6a1603b`，v0.3.0）；PR #1（`74c0875` → `6b3470d`，v0.2.0）。
 
 ## 领域索引
 
@@ -21,6 +21,7 @@
 | [`sync-client`](./domains/sync-client/meta.md) | 实现/调试同步引擎：pull/push、游标、LWW、设备注册、账号隔离（**写路径**） |
 | [`server-api`](./domains/server-api/meta.md) | 调用服务端：认证、信封、错误码、分页/重试、统计读接口 |
 | [`local-storage`](./domains/local-storage/meta.md) | 共享 SQLite：worker RPC、仓储/事务/锁、owner 隔离、游标、导入导出原语 |
+| [`tracking`](./domains/tracking/meta.md) | VS Code 活动采集：事件门控、空闲/切换收口、checkpoint、测试隔离 |
 
 ## 已决的架构基线
 
@@ -52,6 +53,22 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-18] P2 活动采集与追踪完成（v0.4.1，PR #3）
+
+- 设计经逻辑 + 安全两轮 CHANGES REQUESTED 后修完；实现经同两名 reviewer 复评 APPROVE（第二轮少数 minor 已闭环）。
+- 落地 `src/tracking/{tracker,controller,activity,project}.ts`、`src/common/platform.ts`；存储层新增
+  `saveSessionCheckpoint` 原语（RPC 校验/协议/client/worker/仓储全链路）；`extension.ts` 接
+  `onStartupFinished` 激活、模式感知数据库路径、背景初始化与有界 deactivate；新增错误码
+  `SESSION_CONFLICT` 与 `describeError` 去栈脱敏。
+- 关键语义：单条收口规则 `end = min(now, lastActivity + threshold)`；秒精度退化会话丢弃；30 s checkpoint
+  共用同一 `sessionUuid`；瞬时失败（`DATABASE_LOCKED`/`DATABASE_ERROR`/`UNKNOWN`）重试、永久冲突丢弃；
+  待写队列上限 64 并计数溢出；锁库时提前结束重试回合；空闲 tick 合并。
+- 验证：真实宿主 153 passing；`bash scripts/preflight.sh --test` exit 0；隐私扫描通过。
+- 边界：硬崩溃最多丢最后一个 checkpoint 间隔（30 s）尾部；无窗口级鼠标事件（选区变化近似滚动/点击）；
+  远端/虚拟工作区不追踪；owner 作用域在 P2 为 unbound（fail-closed 只能改本安装创建且无主的行）。
+- 提交：`b9ec2f3`（代码）→ `0ed391a`（0.4.0）→ `3eec352`（复评修复）→ `b5758af`（0.4.1）→ 本记忆提交；
+  PR #3 rebase 合并，worktree/branch 已清理。新领域 `domains/tracking/` 五件套 + `index.yaml` 路由。
 
 ## [2026-12-18] P0 工程底座完成（v0.2.0，PR #1）
 
@@ -113,7 +130,6 @@
 
 ## 待办线索
 
-- **下一步 P2 活动采集、空闲检测与会话切分**：VS Code 事件监听、fake-clock 状态机、空闲阈值（默认 60s）、
-  生命周期 flush、宿主实机验收；使用 P1 `StorageClient`（worker 化存储）。
+- **下一步 P3 本地统计聚合**：唯一 `mergeIntervals`/切片不变量、ISO 周一、本机时区、owner 过滤契约（见主计划 P3）。
 - **P0/P1 遗留观察项**：代理支持在 P6 决策（明确支持或报错，不静默绕过）；`DEVICE_001` 需求待服务端能力。
 - **技能索引**：任何时候新增/删除技能后，按 §7 重跑校验命令。

@@ -4,9 +4,10 @@
 
 ## 当前状态
 
-P0 工程底座（v0.2.0）与 P1 共享 SQLite 存储层（v0.3.0）已落地并合并：`src/extension.ts` 为薄入口，
-`src/common/`（配置/密钥/日志/错误/路径）、`src/storage/`（worker 连接 + RPC + 仓储 + 只读 schema 契约）、
-`src/sync/server-url.ts`、本地门脚本均已实现并有测试。**追踪、统计、UI、同步引擎仍待实现**——
+P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）与 P2 活动采集与追踪（v0.4.1）已落地并合并：
+`src/extension.ts` 为薄入口，`src/common/`（配置/密钥/日志/错误/路径/平台）、`src/storage/`（worker 连接 + RPC + 仓储 +
+只读 schema 契约）、`src/tracking/`（纯状态机 + 宿主适配）、`src/sync/server-url.ts`、本地门脚本均已实现并有测试。
+**统计、UI、同步引擎仍待实现**——
 下方宿主 API 模式是本仓库确立的强制约定（AGENTS.md §4）；尚未落地的部分在 `domains/` 与
 `techContext.md`「P0/P1 已决 / 尚需细化」中跟踪，不要在未实现前预写模式。
 
@@ -25,6 +26,21 @@ P0 工程底座（v0.2.0）与 P1 共享 SQLite 存储层（v0.3.0）已落地�
   由 P1 的 storage worker 独占（见下）。
 - **本地门**：`pnpm run preflight` = worktree guard + compile + 隐私扫描（失败只报位置，不回显内容）；
   `pnpm run check-worktree` 单独检查主工作树分支；`--test` 在链接 worktree 内自动从主工作树 cwd 启动宿主测试。
+
+### P2 已落地的追踪模式
+
+- **纯状态机与宿主适配分离**：`src/tracking/tracker.ts` 不 import `vscode`（时间戳由调用方传入）；
+  `src/tracking/controller.ts` 才注册宿主事件/定时器。业务状态机可被 fake-clock 直接单测。
+- **门控即活动定义**：事件源只在「窗口聚焦 + 文档是活动编辑器文档 + `uri.scheme === 'file'` +
+  非 untitled/closed + 文件可写」时计为活动；所有时间戳在事件回调顶部同步捕获，异步探测与写入
+  进单一串行队列。
+- **单条收口规则**：空闲 tick、失焦、flush、deactivate 都按 `end = min(now, lastActivity + threshold)`
+  收口；30 s checkpoint 与最终写入共用 `sessionUuid`；秒精度退化会话直接丢弃。
+- **持久化失败分类**：瞬时（`DATABASE_LOCKED`/`DATABASE_ERROR`/`UNKNOWN`）重试，永久（`SESSION_CONFLICT`/
+  `CONFIG_INVALID`/`IMPORT_INVALID`）丢弃；待写队列有界（64）并计数溢出。
+- **测试隔离 fail-closed**：`ExtensionMode.Test` 无专用 `CTT_TEST_DATABASE_PATH`（或规范化后等于共享库）
+  时不创建 `StorageClient`；`Production` 忽略环境变量；`Development` 可显式覆盖。
+- 细节见 [`domains/tracking/`](domains/tracking/meta.md)；持久化契约见 `domains/local-storage/`。
 
 ### P1 已落地的存储模式
 
@@ -47,7 +63,7 @@ deactivate()        → 快速落盘已积累数据，立即返回（不等待�
 - 入口 `src/extension.ts`（`main: ./dist/extension.js`）保持**精简**：只做装配，业务逻辑进独立模块
 - 应用级状态由模块级单例持有；**禁止**把逻辑堆在 `activate()` 里
 - 命令 ID 与 `package.json` 的 `contributes.commands` **必须逐字一致**
-  （当前为 `code-time-tracker-vscode.helloWorld`；新增命令沿用 `code-time-tracker-vscode.<verb>`）
+  （当前为 `code-time-tracker-vscode.showLog`；新增命令沿用 `code-time-tracker-vscode.<verb>`）
 
 ## Disposable 所有权
 

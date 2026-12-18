@@ -94,6 +94,7 @@ grep 代码，会把同名不同义的概念混在一起，方案从第一步就
 | [`sync-client`](./sync-client/meta.md) | 与 ctt-server 的同步引擎（**写路径**）：设备注册、pull/push、游标、LWW 冲突、批量原子性、幂等重试 | `sync-client/meta.md` |
 | [`server-api`](./server-api/meta.md) | 服务端调用面（**读路径 + 通用约定**）：认证、响应与错误信封、错误码、限流与重试、统计端点消费 | `server-api/meta.md` |
 | [`local-storage`](./local-storage/meta.md) | 共享 SQLite 存储层：worker 连接/RPC、仓储、事务与锁、owner 隔离、游标、导入导出原语 | `local-storage/meta.md` |
+| [`tracking`](./tracking/meta.md) | VS Code 活动采集与追踪：事件门控、空闲/切换收口、checkpoint 与失败分类、测试隔离 | `tracking/meta.md` |
 
 **为什么是 4 个而不是照搬 ctt-server 的 4 个**：本仓库是**客户端**。ctt-server 把
 `auth-lifecycle` 与 `api-contract` 分开，因为它同时**实现**认证流程与**产出** API 契约；

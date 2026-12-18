@@ -207,6 +207,23 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 | 游标 | 读写键 `(installationId, deviceId)`、读取/清理按 `device_id`；默认 MAX 单调；`overwrite` 删除同 device 其他行；`getLastSyncAt` 回退 `last_push_at` |
 | 导入/同步原语 | `upsertSyncedSessions` 逐条跳过无效/守卫冲突并返回 `{applied,skipped}`；`importSessions` 任一非法整批拒绝（`{inserted,skipped}`）；`app_user` 单事务 + 重读杜绝并发竞态 |
 
+## P2 已决（2026-12-18，两轮评审 + 真实宿主验证）
+
+> 来源：`src/tracking/**`、`src/extension.ts` 实现与测试 ｜ 最后确认：2026-12-18 ｜ 详细领域文件见
+> [`domains/tracking/`](domains/tracking/meta.md)。
+
+| 议题 | 决定 |
+|---|---|
+| 激活 | `activationEvents` 增加 `onStartupFinished`；`activate()` 不 await 存储初始化，初始化失败只记一次 actionable 日志并禁用追踪 |
+| 事件源 | 文档编辑（非空变化）、保存、活动编辑器切换、选区变化、窗口焦点变化；全部门控于聚焦窗口 + 活动编辑器文档 + `file` scheme + 可写 |
+| 收口规则 | 空闲 tick / 失焦 / flush / deactivate 统一 `end = min(now, lastActivity + threshold)`；默认阈值 60 s 实时读设置；检查周期 5 s |
+| 退化会话 | 秒精度下 start==end 直接丢弃（不写不重试）；存储层同样拒绝 |
+| checkpoint | 30 s 周期；调用方持有 `sessionUuid`，存储按 UUID 更新同一行；时间传 epoch 毫秒由存储层转本地秒文本；`last_modified` 写为写入时刻；end 单调 |
+| 失败处理 | 瞬时（`DATABASE_LOCKED`/`DATABASE_ERROR`/`UNKNOWN`）重试并限流日志；永久（`SESSION_CONFLICT`/`CONFIG_INVALID`/`IMPORT_INVALID`）丢弃；队列上限 64 并计数溢出；锁库提前结束重试回合 |
+| 测试隔离 | Test 模式仅在 `CTT_TEST_DATABASE_PATH` 且规范化路径 != 共享库时创建 client；Production 忽略环境变量；Development 可 `CTT_DATABASE_PATH` |
+| 生命周期 | 控制器与所有 Disposable 入 `context.subscriptions`；`deactivate()` 对初始化/收口/dispose 各 4 s 预算；`dispose()` 幂等 |
+| 平台名 | `darwin→macOS` / `win32→Windows` / `linux→Linux`；`ideName=VSCode`，`ideVersion=vscode.version` |
+
 ## 依赖变更记录
 
 - P0：**零新增运行时依赖**。使用宿主内置 `node:sqlite` 与 `fetch`；`better-sqlite3`（Electron ABI/打包风险）、
@@ -214,3 +231,4 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 - 用户偏好（2026-12-18）：依赖优先采用当前 LTS/稳定版本，避免陈旧依赖。
 - P1：**零新增依赖**；`worker_threads`、`node:sqlite`、内置 esbuild 第二入口。
 - 证据：`bash scripts/preflight.sh --test`（真实宿主 98 passing）、`.omp/acceptance/p1-storage/`（本地不提交）。
+- P2：**零新增依赖**（`randomUUID`、`fs/promises`、`worker_threads` 均为内置）；证据 `bash scripts/preflight.sh --test`（真实宿主 153 passing）、`.omp/acceptance/p2-tracking/`。

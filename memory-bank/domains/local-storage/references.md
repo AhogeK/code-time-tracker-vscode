@@ -24,6 +24,7 @@
 | `initialize()` / `dispose()` | `void` |
 | `getOrCreateInstallationId()` | `string`（UUID） |
 | `insertSession(input, owner)` | `CodingSessionRecord` |
+| `saveSessionCheckpoint(input, owner)` | `CodingSessionRecord`（P2 会话 checkpoint，同 UUID 更新） |
 | `findBySessionUuid(uuid)` / `findBySessionUuidForOwner(uuid, owner)` | `CodingSessionRecord \| null` |
 | `findBySessionUuids(uuids)` | `CodingSessionRecord[]` |
 | `listByTimeRange(start, end, owner)` | `CodingSessionRecord[]`（半开重叠，active） |
