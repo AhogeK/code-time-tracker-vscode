@@ -7,7 +7,7 @@ suite('Public error projection', () => {
 		const failure = projectPublicFailure(
 			new AppError({
 				code: 'DATABASE_NOT_FOUND',
-				message: 'missing /tmp/private/coding_data.db?token=fake-token-value',
+				message: 'missing /tmp/private/coding_data.db?token=leaked-token',
 				hint: 'see http://192.0.2.10/admin',
 			}),
 		);
@@ -17,7 +17,7 @@ suite('Public error projection', () => {
 			'The shared Code Time Tracker database was not found. Open the JetBrains plugin once to create it.',
 		);
 		assert.ok(!failure.message.includes('/tmp/private'));
-		assert.ok(!failure.message.includes('fake-token-value'));
+		assert.ok(!failure.message.includes('leaked-token'));
 		assert.ok(!failure.message.includes('http'));
 	});
 
