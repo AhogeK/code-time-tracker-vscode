@@ -14,9 +14,9 @@ Part of the **Code Time Tracker** family — a VS Code extension sharing the
 > (configuration, logging, redaction, shared-database contract, local gates), a
 > worker-thread-owned storage layer for the shared SQLite database, automatic activity tracking,
 > local statistics computation, and the VS Code status bar and statistics webview (summary,
-> heatmaps, distributions and accessible data tables); import/export and cloud sync are not
-> implemented yet. Follow the milestones below, or watch the repository for the first functional
-> release.
+> heatmaps, distributions and accessible data tables for the activity charts); import/export and
+> cloud sync are not implemented yet. Follow the milestones below, or watch the repository for the
+> first functional release.
 
 ## Why this exists
 
