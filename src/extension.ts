@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'fs';
+import { realpathSync } from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { getSettings } from './common/config';
@@ -73,7 +73,21 @@ export function isSeparateFromSharedDatabase(candidate: string, shared: string =
 
 function canonicalizePath(target: string): string {
 	const resolved = path.resolve(target);
-	return existsSync(resolved) ? realpathSync(resolved) : resolved;
+	const suffix: string[] = [];
+	let current = resolved;
+	while (true) {
+		try {
+			const real = realpathSync(current);
+			return suffix.length === 0 ? real : path.join(real, ...suffix.reverse());
+		} catch {
+			const parent = path.dirname(current);
+			if (parent === current) {
+				return resolved;
+			}
+			suffix.push(path.basename(current));
+			current = parent;
+		}
+	}
 }
 
 export function activate(context: vscode.ExtensionContext): void {
