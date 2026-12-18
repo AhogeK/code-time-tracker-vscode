@@ -9,6 +9,8 @@ interface TrackerHarness {
 	readonly tracker: SessionTracker;
 	readonly inputs: SessionCheckpointInput[];
 	readonly warnings: string[];
+	readonly warningTags: unknown[];
+	readonly debugLogs: string[];
 	readonly uuids: string[];
 }
 
@@ -20,6 +22,8 @@ function harness(options: {
 }): TrackerHarness {
 	const inputs: SessionCheckpointInput[] = [];
 	const warnings: string[] = [];
+	const warningTags: unknown[] = [];
+	const debugLogs: string[] = [];
 	const uuids: string[] = [];
 	let counter = 0;
 	const tracker = new SessionTracker({
@@ -43,11 +47,14 @@ function harness(options: {
 		ideName: 'VSCode',
 		ideVersion: '1.151.0',
 		logger: {
-			debug: () => undefined,
-			warn: (message: string) => warnings.push(message),
+			debug: (message: string) => debugLogs.push(message),
+			warn: (message: string, error?: unknown) => {
+				warnings.push(message);
+				warningTags.push(error);
+			},
 		},
 	});
-	return { tracker, inputs, warnings, uuids };
+	return { tracker, inputs, warnings, warningTags, debugLogs, uuids };
 }
 
 const TYPESCRIPT = { projectKey: 'file:///work/repo', projectName: 'repo', language: 'typescript' };
@@ -231,7 +238,7 @@ suite('Session tracker state machine', () => {
 
 	test('should drop the session after a permanent storage conflict', async () => {
 		let now = 1_000_000;
-		const { tracker, inputs, warnings } = harness({
+		const { tracker, inputs, warnings, warningTags } = harness({
 			now: () => now,
 			failWith: () => new AppError({ code: 'SESSION_CONFLICT', message: 'Session belongs to another account.' }),
 		});
@@ -241,7 +248,8 @@ suite('Session tracker state machine', () => {
 		assert.strictEqual(inputs.length, 0);
 		assert.strictEqual(tracker.pendingWriteCount(), 0);
 		assert.strictEqual(tracker.hasActiveSession(), false);
-		assert.strictEqual(warnings.length, 1);
+		assert.deepStrictEqual(warnings, ['Dropped a coding session after a permanent storage error.']);
+		assert.deepStrictEqual(warningTags, ['SESSION_CONFLICT']);
 	});
 
 	test('should keep later sessions when an earlier queued write keeps failing', async () => {
@@ -268,7 +276,7 @@ suite('Session tracker state machine', () => {
 
 	test('should bound the queue of pending writes', async () => {
 		let now = 1_000_000;
-		const { tracker } = harness({
+		const { tracker, warnings } = harness({
 			now: () => now,
 			failWith: () => new AppError({ code: 'DATABASE_LOCKED', message: 'Shared database stayed locked.' }),
 		});
@@ -279,6 +287,8 @@ suite('Session tracker state machine', () => {
 		}
 		assert.ok(tracker.pendingWriteCount() <= 64);
 		assert.ok(tracker.droppedPendingWriteCount() > 0);
+		assert.ok(warnings.includes('Dropped the oldest pending coding session because too many writes were queued.'));
+		assert.ok(warnings.every((warning) => !warning.includes('repo')));
 	});
 
 	test('should queue the session and retry after a transient persistence failure', async () => {
@@ -303,7 +313,7 @@ suite('Session tracker state machine', () => {
 
 	test('should drop the session after a permanent persistence failure', async () => {
 		let now = 1_000_000;
-		const { tracker, inputs, warnings } = harness({
+		const { tracker, inputs, warnings, warningTags } = harness({
 			now: () => now,
 			failWith: () => new AppError({ code: 'SESSION_CONFLICT', message: 'Session belongs to another account.' }),
 		});
@@ -312,6 +322,141 @@ suite('Session tracker state machine', () => {
 		await tracker.flush(now);
 		assert.strictEqual(inputs.length, 0);
 		assert.strictEqual(tracker.hasActiveSession(), false);
-		assert.strictEqual(warnings.length, 1);
+		assert.deepStrictEqual(warnings, ['Dropped a coding session after a permanent storage error.']);
+		assert.deepStrictEqual(warningTags, ['SESSION_CONFLICT']);
+	});
+
+	test('should debug-log session start and final flush with rounded duration', async () => {
+		let now = 1_000_000;
+		const { tracker, debugLogs } = harness({ now: () => now });
+		await tracker.recordActivity(TYPESCRIPT, now);
+		assert.deepStrictEqual(debugLogs, ['Coding session started (language=typescript).']);
+		now += 2_600;
+		await tracker.recordActivity(TYPESCRIPT, now);
+		await tracker.flush(now);
+		assert.deepStrictEqual(debugLogs, [
+			'Coding session started (language=typescript).',
+			'Coding session flushed (duration=3s, language=typescript).',
+		]);
+		assert.ok(debugLogs.every((line) => !line.includes(TYPESCRIPT.projectName)));
+	});
+
+	test('should debug-log checkpoint and final flushes separately', async () => {
+		let now = 1_000_000;
+		const { tracker, debugLogs } = harness({ now: () => now });
+		await tracker.recordActivity(TYPESCRIPT, now);
+		now += 2_000;
+		await tracker.recordActivity(TYPESCRIPT, now);
+		now += 31_000;
+		await tracker.tickIdle(now);
+		now += 1_000;
+		await tracker.flush(now);
+		assert.deepStrictEqual(debugLogs, [
+			'Coding session started (language=typescript).',
+			'Coding session flushed (duration=2s, language=typescript).',
+			'Coding session flushed (duration=34s, language=typescript).',
+		]);
+	});
+
+	test('should debug-log a new session start when the language changes', async () => {
+		let now = 1_000_000;
+		const { tracker, debugLogs } = harness({ now: () => now });
+		await tracker.recordActivity(TYPESCRIPT, now);
+		now += 4_000;
+		await tracker.recordActivity(JAVA, now);
+		now += 3_000;
+		await tracker.flush(now);
+		assert.deepStrictEqual(debugLogs, [
+			'Coding session started (language=typescript).',
+			'Coding session flushed (duration=4s, language=typescript).',
+			'Coding session started (language=java).',
+			'Coding session flushed (duration=3s, language=java).',
+		]);
+	});
+
+	test('should not log a flush when the write was skipped or retried', async () => {
+		let now = 1_000_000;
+		let failure: AppError | undefined = new AppError({
+			code: 'DATABASE_LOCKED',
+			message: 'Shared database stayed locked.',
+		});
+		const { tracker, debugLogs, warnings, warningTags } = harness({
+			now: () => now,
+			failWith: () => failure,
+		});
+		await tracker.recordActivity(TYPESCRIPT, now);
+		await tracker.recordActivity(TYPESCRIPT, now + 300);
+		await tracker.flush(now + 300);
+		assert.deepStrictEqual(debugLogs, ['Coding session started (language=typescript).']);
+		assert.deepStrictEqual(warnings, []);
+		assert.deepStrictEqual(warningTags, []);
+		failure = undefined;
+		// A fresh active session that succeeds logs its flush.
+		now += 2_000;
+		await tracker.recordActivity(TYPESCRIPT, now);
+		now += 2_000;
+		await tracker.flush(now);
+		assert.deepStrictEqual(debugLogs, [
+			'Coding session started (language=typescript).',
+			'Coding session started (language=typescript).',
+			'Coding session flushed (duration=2s, language=typescript).',
+		]);
+	});
+
+	test('should warn once per transient error code with fixed text and safe tags only', async () => {
+		let now = 1_000_000;
+		let failureCode: 'DATABASE_LOCKED' | 'DATABASE_ERROR' | undefined = 'DATABASE_LOCKED';
+		const { tracker, warnings, warningTags, debugLogs } = harness({
+			now: () => now,
+			failWith: () =>
+				failureCode === undefined
+					? undefined
+					: new AppError({
+							code: failureCode,
+							message: `private detail ${TYPESCRIPT.projectName} /tmp/secret`,
+						}),
+		});
+		await tracker.recordActivity(TYPESCRIPT, now);
+		now += 2_000;
+		await tracker.flush(now);
+		assert.deepStrictEqual(warnings, ['Could not persist a coding session; retrying later.']);
+		assert.deepStrictEqual(warningTags, ['DATABASE_LOCKED']);
+
+		failureCode = 'DATABASE_ERROR';
+		await tracker.flush(now);
+		assert.deepStrictEqual(warnings, [
+			'Could not persist a coding session; retrying later.',
+			'Could not persist a coding session; retrying later.',
+		]);
+		assert.deepStrictEqual(warningTags, ['DATABASE_LOCKED', 'DATABASE_ERROR']);
+
+		failureCode = undefined;
+		await tracker.tickIdle(now);
+		now += 2_000;
+		await tracker.recordActivity(TYPESCRIPT, now);
+		now += 2_000;
+		failureCode = 'DATABASE_LOCKED';
+		await tracker.flush(now);
+		assert.strictEqual(warnings.length, 3);
+		assert.strictEqual(warningTags[2], 'DATABASE_LOCKED');
+		assert.ok(warningTags.every((tag) => typeof tag === 'string' && !tag.includes('private detail')));
+		const allLogs = [...warnings, ...debugLogs].join('\n');
+		assert.ok(!allLogs.includes(TYPESCRIPT.projectName));
+		assert.ok(!allLogs.includes('/tmp/secret'));
+	});
+
+	test('should use the Error name tag for non-AppError permanent failures', async () => {
+		let now = 1_000_000;
+		const { tracker, warnings, warningTags } = harness({
+			now: () => now,
+			failWith: () => {
+				throw new TypeError('raw detail with project repo');
+			},
+		});
+		await tracker.recordActivity(TYPESCRIPT, now);
+		now += 2_000;
+		await tracker.flush(now);
+		assert.deepStrictEqual(warnings, ['Dropped a coding session after a permanent storage error.']);
+		assert.deepStrictEqual(warningTags, ['TypeError']);
 	});
 });

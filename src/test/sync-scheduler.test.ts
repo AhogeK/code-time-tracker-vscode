@@ -68,13 +68,14 @@ async function settle(): Promise<void> {
 	await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
-function failed(code: AppErrorCode, retryAfterMs?: number): SyncRunResult {
+function failed(code: AppErrorCode, retryAfterMs?: number, traceId?: string): SyncRunResult {
 	return {
 		outcome: 'failed',
 		error: new AppError({
 			code,
 			message: 'synthetic failure',
 			...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+			...(traceId === undefined ? {} : { traceId }),
 		}),
 	};
 }
@@ -94,14 +95,31 @@ function makeScheduler(
 		}
 		return await (results as () => Promise<SyncRunResult>)();
 	};
+	const logs = {
+		debugs: [] as string[],
+		infos: [] as string[],
+		warns: [] as Array<{ message: string; detail?: unknown }>,
+	};
 	const scheduler = createSyncScheduler({
 		getSettings: () => currentSettings,
 		syncOnce,
 		timers: fake.timers,
+		logger: {
+			debug: (message) => {
+				logs.debugs.push(message);
+			},
+			info: (message) => {
+				logs.infos.push(message);
+			},
+			warn: (message, detail) => {
+				logs.warns.push(detail === undefined ? { message } : { message, detail });
+			},
+		},
 	});
 	return {
 		scheduler,
 		fake,
+		logs,
 		get calls() {
 			return calls;
 		},
@@ -358,6 +376,81 @@ suite('Sync scheduler', () => {
 		assert.strictEqual(harness.calls, 0);
 		harness.scheduler.reschedule();
 		assert.strictEqual(harness.fake.active().length, 0);
+	});
+
+	test('should log skipped timer rounds with their reason', async () => {
+		for (const reason of ['busy', 'disabled', 'unbound'] as const) {
+			const harness = makeScheduler({ syncEnabled: true, syncIntervalMinutes: 5 }, [
+				{ outcome: 'skipped', reason },
+			]);
+			harness.scheduler.start();
+			harness.fake.fire(harness.fake.active()[0]);
+			await settle();
+			assert.deepStrictEqual(harness.logs.debugs, [`Sync round skipped (reason=${reason}).`], reason);
+			assert.deepStrictEqual(harness.logs.infos, []);
+			assert.deepStrictEqual(harness.logs.warns, []);
+		}
+	});
+
+	test('should log retry scheduling after non-terminal failures', async () => {
+		const harness = makeScheduler({ syncEnabled: true, syncIntervalMinutes: 5 }, [
+			failed('SYNC_NETWORK'),
+			failed('SYNC_NETWORK'),
+		]);
+		harness.scheduler.start();
+		harness.fake.fire(harness.fake.active()[0]);
+		await settle();
+		assert.deepStrictEqual(harness.logs.debugs, ['Sync retry scheduled (delayMs=300000).']);
+		assert.deepStrictEqual(harness.logs.warns, []);
+		harness.fake.fire(harness.fake.active()[0]);
+		await settle();
+		assert.deepStrictEqual(harness.logs.debugs, [
+			'Sync retry scheduled (delayMs=300000).',
+			'Sync retry scheduled (delayMs=600000).',
+		]);
+	});
+
+	test('should log retry scheduling and arm a timer after an unarmed manual failure', async () => {
+		const harness = makeScheduler({ syncEnabled: true, syncIntervalMinutes: 5 }, [
+			failed('SYNC_NETWORK'),
+		]);
+		const result = await harness.scheduler.triggerNow('manual');
+		assert.strictEqual(result.outcome, 'failed');
+		assert.deepStrictEqual(harness.logs.debugs, ['Sync retry scheduled (delayMs=300000).']);
+		assert.deepStrictEqual(harness.logs.warns, []);
+		assert.strictEqual(harness.fake.active().length, 1);
+		assert.strictEqual(harness.fake.active()[0].delayMs, 300000);
+	});
+
+	test('should log a terminal stop with a safe error tag and no retry', async () => {
+		const harness = makeScheduler({ syncEnabled: true, syncIntervalMinutes: 5 }, [
+			failed('SYNC_AUTH_FAILED', undefined, 'trace-terminal-1'),
+		]);
+		harness.scheduler.start();
+		harness.fake.fire(harness.fake.active()[0]);
+		await settle();
+		assert.strictEqual(harness.fake.active().length, 0);
+		assert.deepStrictEqual(harness.logs.debugs, []);
+		assert.deepStrictEqual(harness.logs.warns, [
+			{ message: 'Sync stopped after a terminal error.', detail: 'SYNC_AUTH_FAILED traceId=trace-terminal-1' },
+		]);
+	});
+
+	test('should log disposal and disposed manual skips', async () => {
+		const harness = makeScheduler({ syncEnabled: true, syncIntervalMinutes: 5 }, [
+			{ outcome: 'completed' },
+		]);
+		harness.scheduler.start();
+		harness.scheduler.dispose();
+		harness.scheduler.dispose();
+		const result = await harness.scheduler.triggerNow('manual');
+		assert.deepStrictEqual(result, { outcome: 'skipped', reason: 'disposed' });
+		assert.strictEqual(harness.calls, 0);
+		assert.deepStrictEqual(harness.logs.debugs, [
+			'Sync scheduler disposed.',
+			'Sync round skipped (reason=disposed).',
+		]);
+		assert.deepStrictEqual(harness.logs.warns, []);
 	});
 
 	test('should accept timer handles without unref', async () => {

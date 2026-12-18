@@ -62,6 +62,34 @@ suite('Status bar model', () => {
 		assert.strictEqual(project.noActiveProject, false);
 	});
 
+	test('should append a sanitized single-line sync status to the tooltip', () => {
+		const plain = buildStatusBarContent('today', SUMMARY, { currentProjectOnly: false });
+		const synced = buildStatusBarContent('today', SUMMARY, {
+			currentProjectOnly: false,
+			syncLine: 'Sync: up to date',
+		});
+		assert.strictEqual(synced.tooltip, `${plain.tooltip}\nSync: up to date`);
+
+		const hostile = buildStatusBarContent('today', SUMMARY, {
+			currentProjectOnly: false,
+			syncLine: `  Sync: up\r\n to date\u0000\u0007 ${'x'.repeat(300)}  `,
+		});
+		const lines = hostile.tooltip.split('\n');
+		assert.strictEqual(lines.length, plain.tooltip.split('\n').length + 1);
+		const syncLine = lines[lines.length - 1];
+		assert.ok(syncLine.startsWith('Sync: up to date'));
+		assert.strictEqual(Array.from(syncLine).length, 200);
+		assert.ok(!/[\u0000-\u001f\u007f]/.test(syncLine));
+
+		for (const syncLineValue of ['', '   ', '\n\t\r', '\u0000\u0007']) {
+			const empty = buildStatusBarContent('today', SUMMARY, {
+				currentProjectOnly: false,
+				syncLine: syncLineValue,
+			});
+			assert.strictEqual(empty.tooltip, plain.tooltip);
+		}
+	});
+
 	test('should show zero without fallback when current-project-only has no project', () => {
 		const content = buildStatusBarContent('thisWeek', SUMMARY, { currentProjectOnly: true });
 		assert.strictEqual(content.text, 'This Week: 00:00:00');

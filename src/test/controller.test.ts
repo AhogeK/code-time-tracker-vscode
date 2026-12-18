@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { AppError } from '../common/errors';
 import { StorageClient } from '../storage/client';
 import type { CodingSessionRecord } from '../storage/models';
 import { TrackingController, type TrackingScheduler } from '../tracking/controller';
@@ -17,6 +18,8 @@ interface Harness {
 	readonly now: () => number;
 	readonly advance: (milliseconds: number) => void;
 	readonly warnings: string[];
+	readonly warningTags: unknown[];
+	readonly debugLogs: string[];
 }
 
 /** Manual scheduler so the host test never races a real interval timer. */
@@ -29,7 +32,10 @@ function manualScheduler(): TrackingScheduler {
 
 async function withHarness(
 	run: (harness: Harness) => Promise<void>,
-	options: { readonly idleThresholdMs?: number } = {},
+	options: {
+		readonly idleThresholdMs?: number;
+		readonly failPersist?: () => AppError | undefined;
+	} = {},
 ): Promise<void> {
 	const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ctt-p2-tracking-'));
 	const databasePath = path.join(directory, 'coding_data.db');
@@ -38,15 +44,26 @@ async function withHarness(
 	await client.initialize();
 	let clock = Date.now();
 	const warnings: string[] = [];
+	const warningTags: unknown[] = [];
+	const debugLogs: string[] = [];
 	const controller = new TrackingController({
 		storage: {
-			saveSessionCheckpoint: async (input, owner) => client.saveSessionCheckpoint(input, owner),
+			saveSessionCheckpoint: async (input, owner) => {
+				const failure = options.failPersist?.();
+				if (failure) {
+					throw failure;
+				}
+				return client.saveSessionCheckpoint(input, owner);
+			},
 		},
 		logger: {
 			trace: () => undefined,
-			debug: () => undefined,
+			debug: (message: string) => debugLogs.push(message),
 			info: () => undefined,
-			warn: (message: string) => warnings.push(message),
+			warn: (message: string, error?: unknown) => {
+				warnings.push(message);
+				warningTags.push(error);
+			},
 			error: (message: string) => warnings.push(message),
 		},
 		clock: () => new Date(clock),
@@ -68,6 +85,8 @@ async function withHarness(
 				clock += milliseconds;
 			},
 			warnings,
+			warningTags,
+			debugLogs,
 		});
 	} finally {
 		await controller.dispose();
@@ -105,7 +124,42 @@ suite('Tracking controller in the extension host', () => {
 			assert.strictEqual(rows[0].platform, 'macOS');
 			assert.ok(rows[0].endTime > rows[0].startTime);
 			assert.strictEqual(rows[0].projectName, path.basename(harness.directory));
+			assert.ok(harness.debugLogs.includes('Coding session started (language=typescript).'));
+			assert.ok(
+				harness.debugLogs.some((line) =>
+					/^Coding session flushed \(duration=\d+s, language=typescript\)\.$/.test(line),
+				),
+			);
+			const combinedLogs = [...harness.debugLogs, ...harness.warnings].join('\n');
+			assert.ok(!combinedLogs.includes(path.basename(harness.directory)));
+			assert.ok(!combinedLogs.includes(harness.directory));
 		});
+	});
+
+	test('should warn without project names or paths and pass only the error tag', async () => {
+		await withHarness(
+			async (harness) => {
+				const filePath = path.join(harness.directory, 'main.ts');
+				fs.writeFileSync(filePath, 'const value = 1;\n', 'utf8');
+				const document = await vscode.workspace.openTextDocument(filePath);
+				await vscode.window.showTextDocument(document);
+				harness.controller.start();
+				await editActiveDocument('const other = 2;\n');
+				harness.advance(2_000);
+				await harness.controller.flush();
+				assert.deepStrictEqual(harness.warnings, [
+					'Dropped a coding session after a permanent storage error.',
+				]);
+				assert.deepStrictEqual(harness.warningTags, ['SESSION_CONFLICT']);
+				const combinedLogs = [...harness.debugLogs, ...harness.warnings].join('\n');
+				assert.ok(!combinedLogs.includes(path.basename(harness.directory)));
+				assert.ok(!combinedLogs.includes(harness.directory));
+				assert.ok(!combinedLogs.includes('raw private detail'));
+			},
+			{
+				failPersist: () => new AppError({ code: 'SESSION_CONFLICT', message: 'raw private detail' }),
+			},
+		);
 	});
 
 	test('should not record untitled documents', async () => {
