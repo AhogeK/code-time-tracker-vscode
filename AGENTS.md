@@ -186,6 +186,14 @@
   再决定 `yabai -m window <id> --toggle float`（或让测试窗口不受 yabai 管理）并显式设置/确认合适的
   正常宽高，确认浮动与尺寸后才截图/交互；不得假设启动后的默认尺寸或忽略 yabai 平铺。结束后按记录的
   PID 与窗口 id 清理并复查，绝不触碰操作者自己的窗口。
+- **远端 Mac 测试（可选桥接，先确认存在）**：本机私有配置 `~/.config/agent-remote-bridge/config`
+  保存第二台 Mac 的 SSH 目标（不写入公开文档/memory），工具在
+  `~/.local/share/agent-remote-bridge/mac-bridge`；远端 GUI helper `AgentRemoteBridge` 仅监听
+  127.0.0.1:47823，经 SSH 调用。**每次使用前先运行 `mac-bridge check` 确认机器可达且
+  `accessibilityTrusted` 与 `screenCaptureTrusted` 均为 true**；不可达时视为操作者可能已把该 Mac
+  带出/关闭，立即停止并 `ask` 操作者，不得扫描/唤醒/假设在线或静默改用本机。远端验收只用独立
+  `--user-data-dir`/`--extensions-dir`/临时 DB，绝不触碰该机已有 Code/窗口；记录并只清理本机启动的
+  远端 PID/窗口。权限缺失、提示需要人工点击或步骤需要操作者确认时直接 `ask`。
 - **测试隐私占位符**：单元/宿主测试中的假路径、假凭据必须避开本地隐私门模式（家目录绝对路径、
   长 API key/token 前缀、JWT、长 `Bearer`、邮箱、`-100...` 长数字等），且断言必须检查
   实际注入的同一个值；新增测试不得让 `scripts/preflight.sh` 隐私扫描失败。
