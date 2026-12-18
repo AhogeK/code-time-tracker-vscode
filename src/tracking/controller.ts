@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import * as fs from 'fs/promises';
 import * as vscode from 'vscode';
-import type { Logger } from '../common/logger';
+import { errorLogTag, type Logger } from '../common/logger';
 import type { OwnerScope, SessionCheckpointInput } from '../storage/models';
 import { classifyDocument, isMeaningfulChange } from './activity';
 import { resolveProject } from './project';
@@ -95,7 +95,7 @@ export class TrackingController {
 			ideVersion: options.ideVersion ?? vscode.version,
 			logger: {
 				debug: (message) => options.logger.debug(message),
-				warn: (message) => options.logger.warn(message),
+				warn: (message, error) => options.logger.warn(message, error),
 			},
 		});
 	}
@@ -276,7 +276,7 @@ export class TrackingController {
 	private enqueue(task: () => Promise<void>): Promise<void> {
 		this.queue = this.queue.then(task).catch((error: unknown) => {
 			this.options.logger.warn('Tracking task failed.');
-			this.options.logger.debug(error instanceof Error ? error.name : 'unknown error');
+			this.options.logger.debug(errorLogTag(error));
 		});
 		return this.queue;
 	}

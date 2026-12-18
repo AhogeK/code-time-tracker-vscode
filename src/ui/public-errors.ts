@@ -33,6 +33,11 @@ const PUBLIC_MESSAGES: Readonly<Record<AppErrorCode, string>> = {
 
 const KNOWN_CODES: ReadonlySet<string> = new Set(APP_ERROR_CODES);
 
+/** Returns the fixed public message for a known error code, or the generic message otherwise. */
+export function publicMessageForCode(code: AppErrorCode): string {
+	return KNOWN_CODES.has(code) ? PUBLIC_MESSAGES[code] : PUBLIC_MESSAGES.UNKNOWN;
+}
+
 /**
  * Projects any thrown value to an allowlisted public failure. Raw error messages, hints, stack
  * traces, paths, URLs and tokens are never forwarded; diagnostics stay in the redacted log channel.

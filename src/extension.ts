@@ -1,8 +1,9 @@
 import * as os from 'os';
 import * as vscode from 'vscode';
 import { getSettings } from './common/config';
+import type { DiagnosticsInput, DiagnosticsStorageState } from './common/diagnostics';
 import { AppError } from './common/errors';
-import { createLogger, type Logger } from './common/logger';
+import { createLogBuffer, createLogger, type Logger } from './common/logger';
 import { canonicalizePathForComparison, currentDatabasePath, pathsEqualForComparison } from './common/paths';
 import { mapPlatform } from './common/platform';
 import { ApiKeyStore } from './common/secrets';
@@ -13,13 +14,18 @@ import type { OwnerScope } from './storage/models';
 import { StorageClient } from './storage/client';
 import { TrackingController } from './tracking/controller';
 import { createSyncApi } from './sync/api';
-import { createSyncBindingService } from './sync/binding';
+import { createSyncBindingService, type SyncBindingService } from './sync/binding';
 import { createSyncCoordinator, type SyncRunResult } from './sync/coordinator';
 import { buildDeviceMetadata } from './sync/device';
 import { proxyConfigurationIssue } from './sync/http';
 import { createSyncScheduler, type SyncScheduler } from './sync/scheduler';
 import { SyncStateStore } from './sync/state';
 import { createSyncAutomation, type SyncAutomation } from './sync/wiring';
+import {
+	buildDiagnosticsSyncState,
+	buildSyncStatusInput,
+	createObservabilityCommands,
+} from './ui/observability-commands';
 import { createSyncCommandFlows, type SyncCommandFlows } from './ui/sync-commands';
 import type { DataTransferFlows } from './ui/data-transfer';
 import { createVscodeDataTransferFlows } from './ui/data-transfer-vscode';
@@ -32,6 +38,7 @@ import {
 import { resolveCurrentProjectName } from './ui/current-project';
 import { projectPublicFailure, type PublicFailure } from './ui/public-errors';
 import { StatusBarController } from './ui/status-bar';
+import { describeSyncStatus, type SyncStatusSummary } from './ui/sync-status-model';
 import {
 	STATISTICS_PANEL_TITLE,
 	STATISTICS_PANEL_VIEW_TYPE,
@@ -130,7 +137,8 @@ export async function refreshStatisticsSurfaces(
 export function activate(context: vscode.ExtensionContext): void {
 	deactivating = false;
 	const outputChannel = vscode.window.createOutputChannel(OUTPUT_CHANNEL_NAME, { log: true });
-	const logger = createLogger(outputChannel);
+	const logBuffer = createLogBuffer();
+	const logger = createLogger(outputChannel, { buffer: logBuffer });
 	context.subscriptions.push(outputChannel);
 	const showLog = (): void => {
 		outputChannel.show(true);
@@ -138,6 +146,60 @@ export function activate(context: vscode.ExtensionContext): void {
 
 	const databasePath = resolveDatabasePathForMode(context.extensionMode);
 	activeDatabasePath = databasePath;
+	let storageStatus: DiagnosticsStorageState = { status: 'disabled' };
+	const syncState = new SyncStateStore({
+		get: (key) => context.globalState.get(key),
+		update: (key, value) => context.globalState.update(key, value),
+	});
+	const packageVersion =
+		typeof context.extension.packageJSON?.version === 'string' ? context.extension.packageJSON.version : '0.0.0';
+	let binding: SyncBindingService | undefined;
+	let syncBindingReady = false;
+	const collectDiagnostics = async (): Promise<DiagnosticsInput> => {
+		const settings = getSettings();
+		const activeBinding = syncBindingReady ? binding : undefined;
+		const status = activeBinding === undefined ? undefined : await activeBinding.getStatus();
+		return {
+			extensionVersion: packageVersion,
+			vscodeVersion: vscode.version,
+			osDescription: `${process.platform} ${os.release()}`,
+			storage: storageStatus,
+			sync: buildDiagnosticsSyncState({
+				syncEnabled: settings.syncEnabled,
+				serverConfigured: settings.serverUrl.trim().length > 0,
+				...(status === undefined ? {} : { status }),
+				cursorResetPending: syncState.cursorResetPending,
+				pendingBinding: syncState.pendingBinding.status,
+				pendingReplay: syncState.pendingReplay !== undefined,
+			}),
+			logRecords: logBuffer.snapshot(),
+		};
+	};
+	const getSyncStatus = async (): Promise<SyncStatusSummary | undefined> => {
+		const activeBinding = syncBindingReady ? binding : undefined;
+		if (activeBinding === undefined) {
+			return undefined;
+		}
+		const settings = getSettings();
+		const status = await activeBinding.getStatus();
+		return describeSyncStatus(buildSyncStatusInput(settings.syncEnabled, status));
+	};
+	const observability = createObservabilityCommands({
+		collectDiagnostics,
+		getSyncStatus,
+		copy: async (text) => {
+			await vscode.env.clipboard.writeText(text);
+		},
+		showInfo: (message) => {
+			void vscode.window.showInformationMessage(message);
+		},
+		showError: (message) => {
+			void vscode.window.showErrorMessage(message);
+		},
+		logger,
+	});
+	const showSyncStatus = observability.showSyncStatus;
+	const copyDiagnostics = observability.copyDiagnostics;
 
 	let statusBar: StatusBarController | undefined;
 	let panel: StatisticsPanelController | undefined;
@@ -223,7 +285,9 @@ export function activate(context: vscode.ExtensionContext): void {
 			exportData,
 			importData,
 			syncNow,
+			showSyncStatus,
 			showLog,
+			copyDiagnostics,
 			openSettings,
 			updateSetting: (key, value) => updateWindowSetting(key, value),
 			pick: (items, options) => vscode.window.showQuickPick(items, options),
@@ -243,6 +307,8 @@ export function activate(context: vscode.ExtensionContext): void {
 			bindApiKey,
 			testConnection,
 			unbindApiKey,
+			showSyncStatus,
+			copyDiagnostics,
 			openSettings,
 			showStatusBarMenu,
 		}),
@@ -258,19 +324,13 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.Uri.joinPath(context.extensionUri, 'dist', 'storage-worker.js').fsPath,
 		databasePath,
 	);
+	storageStatus = { status: 'initializing' };
 	let syncOwnerUserId: string | undefined;
-	let syncBindingReady = false;
 	const ownerProvider = (): OwnerScope =>
 		syncOwnerUserId === undefined ? { kind: 'unbound' } : { kind: 'bound', userId: syncOwnerUserId };
-	const packageVersion =
-		typeof context.extension.packageJSON?.version === 'string' ? context.extension.packageJSON.version : '0.0.0';
 	const getHttpProxy = (): unknown => vscode.workspace.getConfiguration('http').get('proxy');
 	const getProxyIssue = (): string | undefined => proxyConfigurationIssue(getHttpProxy(), process.env);
-	const syncState = new SyncStateStore({
-		get: (key) => context.globalState.get(key),
-		update: (key, value) => context.globalState.update(key, value),
-	});
-	const binding = createSyncBindingService({
+	const syncBinding = createSyncBindingService({
 		keyStore: new ApiKeyStore(context.secrets),
 		state: syncState,
 		storage: client,
@@ -303,8 +363,9 @@ export function activate(context: vscode.ExtensionContext): void {
 		publicErrorMessage: (error) => projectPublicFailure(error).message,
 		logger,
 	});
+	binding = syncBinding;
 	syncFlows = createSyncCommandFlows({
-		getBinding: () => (syncBindingReady ? binding : undefined),
+		getBinding: () => (syncBindingReady ? syncBinding : undefined),
 		inputApiKey: async () =>
 			await vscode.window.showInputBox({
 				title: 'Code Time Tracker: Bind API Key',
@@ -375,6 +436,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		owner: ownerProvider,
 		getSettings,
 		getProjectName: resolveCurrentProjectName,
+		getSyncStatus,
 		onInfo: (message) => logger.info(message),
 		onWarn: (message) => logger.warn(message),
 	});
@@ -411,8 +473,9 @@ export function activate(context: vscode.ExtensionContext): void {
 	const initialization = client
 		.initialize()
 		.then(async () => {
+			storageStatus = { status: 'ready' };
 			try {
-				await binding.initialize();
+				await syncBinding.initialize();
 			} catch (error: unknown) {
 				logger.warn('Sync binding recovery is unavailable.', error instanceof AppError ? error.code : 'unknown');
 			}
@@ -445,7 +508,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			const coordinator = createSyncCoordinator({
 				getSettings,
 				getServerUrl: () => getSettings().serverUrl,
-				binding,
+				binding: syncBinding,
 				state: syncState,
 				storage: client,
 				platform: mapPlatform(process.platform),
@@ -456,7 +519,13 @@ export function activate(context: vscode.ExtensionContext): void {
 			});
 			const syncScheduler = createSyncScheduler({
 				getSettings,
-				syncOnce: () => coordinator.syncOnce(),
+				syncOnce: async () => {
+					const result = await coordinator.syncOnce();
+					if (result.outcome === 'completed' || result.outcome === 'failed') {
+						void statusBar?.refresh();
+					}
+					return result;
+				},
 				logger,
 			});
 			scheduler = syncScheduler;
@@ -487,6 +556,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			logger.info('Tracking is active.');
 		})
 		.catch((error: unknown) => {
+			storageStatus = error instanceof AppError ? { status: 'failed', code: error.code } : { status: 'failed' };
 			logger.warn(`Tracking is disabled because the shared database could not be opened (${describeStorageFailure(error)}).`);
 			state = { logger, client };
 		});

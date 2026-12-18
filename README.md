@@ -10,15 +10,18 @@ Part of the **Code Time Tracker** family — a VS Code extension sharing the
 [ctt-web](https://github.com/AhogeK/ctt-web) dashboard with the
 [JetBrains plugin](https://github.com/AhogeK/code-time-tracker).
 
-> **Status: early development.** At `v0.9.0` the extension has its engineering foundation
+> **Status: early development.** At `v0.10.0` the extension has its engineering foundation
 > (configuration, logging, redaction, shared-database contract, local gates), a
 > worker-thread-owned storage layer for the shared SQLite database, automatic activity tracking,
 > local statistics computation, the VS Code status bar and statistics webview (summary,
 > heatmaps, distributions and accessible data tables for the activity charts),
-> JetBrains-plugin-compatible JSON import/export, and cloud sync (API key binding, connection
+> JetBrains-plugin-compatible JSON import/export, cloud sync (API key binding, connection
 > test, device registration, pull/push convergence with a converged server verdict, a scheduled
 > 5-minute sync with backoff, and manual **Sync Now** from the command palette or status bar
-> menu). Follow the milestones below, or watch the repository for the first functional release.
+> menu), and observability (redacted output-channel logs with trace IDs, sync status in the
+> status-bar tooltip, **Show Sync Status**, and **Copy Diagnostics** for a local, redacted
+> diagnostics report). Follow the milestones below, or watch the repository for the first
+> functional release.
 
 ## Why this exists
 

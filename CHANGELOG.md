@@ -5,6 +5,31 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-19
+
+### Added
+
+- Structured observability logs for session start/flush, sync round lifecycle (pages, push batches,
+  completion), retries and failures; errors log only a validated error code and safe server `traceId`.
+- A bounded in-memory log ring buffer (200 redacted records, 600 characters each) feeding the
+  diagnostics report.
+- **Code Time Tracker: Show Sync Status** and **Code Time Tracker: Copy Diagnostics** commands, also
+  in the status bar menu; diagnostics copy a local, allowlisted report (versions, storage status,
+  sync state, last error with trace ID, recent redacted logs) with no API key, key prefix, server
+  URL, account/device/session IDs, session content or file paths.
+- Sync status line in the status-bar tooltip: disabled / not configured / up to date / retrying after
+  an error / action required, with the last sync time and device state; the tooltip refreshes after
+  manual and background sync rounds.
+- Stronger log redaction: full http(s) URLs, labeled identifiers, and bare UUIDs are masked (a
+  standalone `traceId=<uuid>` stays readable), while project names were removed from tracking logs.
+
+### Changed
+
+- Sync status and diagnostic error messages are always derived from the fixed public message table
+  (`publicMessageForCode`) instead of persisted text.
+- Manual `Sync Now` no longer triggers a second status-bar refresh; the sync round completion is the
+  single refresh point for manual and background rounds.
+
 ## [0.9.0] - 2026-12-19
 
 ### Added
