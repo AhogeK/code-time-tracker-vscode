@@ -10,6 +10,7 @@ import {
 	parseFindBySessionUuidForOwnerParams,
 	parseFindBySessionUuidParams,
 	parseFindBySessionUuidsParams,
+	parseGetPullCursorParams,
 	parseImportSessionsParams,
 	parseInitializeParams,
 	parseInsertSessionParams,
@@ -17,6 +18,7 @@ import {
 	parseListDirtyParams,
 	parseListSessionsForExportParams,
 	parseMarkDeletedParams,
+	parseMarkSyncedIfUnchangedParams,
 	parseMarkSyncedParams,
 	parseSaveSessionCheckpointParams,
 	parseSetPullCursorParams,
@@ -49,6 +51,7 @@ import {
 	listSessionsForExport,
 	markDeleted,
 	markSynced,
+	markSyncedIfUnchanged,
 	saveSessionCheckpoint,
 	setLastSyncAt,
 	setPullCursor,
@@ -141,6 +144,10 @@ function dispatch(request: StorageRequest): unknown {
 			const parsed = parseMarkSyncedParams(params);
 			return markSynced(requireDatabase(), parsed.sessionUuids, parsed.owner, parsed.syncedAt);
 		}
+		case 'markSyncedIfUnchanged': {
+			const parsed = parseMarkSyncedIfUnchangedParams(params);
+			return markSyncedIfUnchanged(requireDatabase(), parsed.rows, parsed.owner, parsed.syncedAt);
+		}
 		case 'markDeleted': {
 			const parsed = parseMarkDeletedParams(params);
 			return markDeleted(requireDatabase(), parsed.sessionUuid, parsed.owner);
@@ -164,8 +171,8 @@ function dispatch(request: StorageRequest): unknown {
 			);
 		}
 		case 'getPullCursor': {
-			const parsed = parseDeviceParams(params, request.method);
-			return getPullCursor(requireDatabase(), parsed.deviceId);
+			const parsed = parseGetPullCursorParams(params);
+			return getPullCursor(requireDatabase(), parsed.deviceId, parsed.userId);
 		}
 		case 'setPullCursor': {
 			const parsed = parseSetPullCursorParams(params);

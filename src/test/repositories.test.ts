@@ -9,6 +9,7 @@ import {
 	findBySessionUuidForOwner,
 	findBySessionUuids,
 	getOrCreateInstallationId,
+	getPullCursor,
 	importSessions,
 	insertSession,
 	listByTimeRange,
@@ -17,7 +18,9 @@ import {
 	listSessionsForExport,
 	markDeleted,
 	markSynced,
+	markSyncedIfUnchanged,
 	saveSessionCheckpoint,
+	setPullCursor,
 	switchAccount,
 	upsertSyncedSessions,
 } from '../storage/repositories';
@@ -664,6 +667,143 @@ suite('Storage repositories', () => {
 			assert.strictEqual(listSessionsForExport(db).length, 2);
 			assert.strictEqual(listSessionsForExport(db, at(2), at(3)).length, 1);
 			assert.strictEqual(listSessionsForExport(db, at(4), at(5)).length, 0);
+		});
+	});
+
+	test('should update ide fields on synced upsert while preserving origin fields', async () => {
+		await withDatabase((db) => {
+			const cleanLocal = insertSession(db, sessionInput(at(3), at(4)), OWNER_B);
+			markSynced(db, [cleanLocal.sessionUuid], OWNER_B, at(4));
+			const before = findBySessionUuid(db, cleanLocal.sessionUuid);
+			const result = upsertSyncedSessions(
+				db,
+				[
+					{
+						...syncedInput(cleanLocal.sessionUuid, at(3), at(4, 30)),
+						projectName: 'renamed',
+						ideName: 'IntelliJ IDEA',
+						ideVersion: '2026.2',
+					},
+				],
+				'account-b',
+			);
+			assert.deepStrictEqual(result, { applied: 1, skipped: 0 });
+			const after = findBySessionUuid(db, cleanLocal.sessionUuid);
+			assert.strictEqual(after?.projectName, 'renamed');
+			assert.strictEqual(after?.ideName, 'IntelliJ IDEA');
+			assert.strictEqual(after?.ideVersion, '2026.2');
+			assert.strictEqual(after?.platform, before?.platform);
+			assert.strictEqual(after?.userId, before?.userId);
+			assert.strictEqual(after?.ownerUserId, 'account-b');
+		});
+	});
+
+	test('should mark only unchanged clean rows owned by the scope', async () => {
+		await withDatabase((db) => {
+			const own = insertSession(db, sessionInput(at(1), at(2)), OWNER_A);
+			const other = insertSession(db, sessionInput(at(2), at(3)), OWNER_B);
+			const unowned = insertSession(db, sessionInput(at(3), at(4)), UNBOUND);
+			const deleted = insertSession(db, sessionInput(at(4), at(5)), OWNER_A);
+			markSynced(db, [deleted.sessionUuid], OWNER_A, at(5));
+			markDeleted(db, deleted.sessionUuid, OWNER_A);
+
+			assert.strictEqual(
+				markSyncedIfUnchanged(
+					db,
+					[{ sessionUuid: own.sessionUuid, syncVersion: 5, lastModified: own.lastModified }],
+					OWNER_A,
+					at(6),
+				),
+				0,
+			);
+			assert.strictEqual(findBySessionUuid(db, own.sessionUuid)?.isSynced, false);
+			assert.strictEqual(
+				markSyncedIfUnchanged(
+					db,
+					[{ sessionUuid: own.sessionUuid, syncVersion: own.syncVersion, lastModified: at(1) }],
+					OWNER_A,
+					at(6),
+				),
+				0,
+			);
+			assert.strictEqual(
+				markSyncedIfUnchanged(
+					db,
+					[{ sessionUuid: own.sessionUuid, syncVersion: own.syncVersion, lastModified: own.lastModified }],
+					OWNER_A,
+					'2026-01-01T10:00:00.900',
+				),
+				1,
+			);
+			const marked = findBySessionUuid(db, own.sessionUuid);
+			assert.strictEqual(marked?.isSynced, true);
+			assert.strictEqual(marked?.syncedAt, '2026-01-01T10:00:00');
+			assert.strictEqual(marked?.ownerUserId, 'account-a');
+
+			assert.strictEqual(
+				markSyncedIfUnchanged(
+					db,
+					[{ sessionUuid: other.sessionUuid, syncVersion: other.syncVersion, lastModified: other.lastModified }],
+					OWNER_A,
+					at(7),
+				),
+				0,
+			);
+			assert.strictEqual(findBySessionUuid(db, other.sessionUuid)?.isSynced, false);
+			assert.strictEqual(
+				markSyncedIfUnchanged(
+					db,
+					[{ sessionUuid: unowned.sessionUuid, syncVersion: unowned.syncVersion, lastModified: unowned.lastModified }],
+					OWNER_A,
+					at(7),
+				),
+				1,
+			);
+			assert.strictEqual(findBySessionUuid(db, unowned.sessionUuid)?.ownerUserId, 'account-a');
+			assert.strictEqual(
+				markSyncedIfUnchanged(
+					db,
+					[{ sessionUuid: deleted.sessionUuid, syncVersion: 0, lastModified: deleted.lastModified }],
+					OWNER_A,
+					at(8),
+				),
+				0,
+			);
+
+			const secondDirty = insertSession(db, sessionInput(at(5), at(6)), OWNER_A);
+			const mixed = markSyncedIfUnchanged(
+				db,
+				[
+					{ sessionUuid: secondDirty.sessionUuid, syncVersion: 0, lastModified: secondDirty.lastModified },
+					{ sessionUuid: other.sessionUuid, syncVersion: other.syncVersion, lastModified: other.lastModified },
+				],
+				OWNER_A,
+				at(8),
+			);
+			assert.strictEqual(mixed, 1);
+			assert.strictEqual(findBySessionUuid(db, secondDirty.sessionUuid)?.isSynced, true);
+			assert.strictEqual(markSyncedIfUnchanged(db, [], OWNER_A, at(8)), 0);
+			assert.throws(() => markSyncedIfUnchanged(db, [], OWNER_A, 'bad'), /Invalid syncedAt timestamp/);
+		});
+	});
+
+	test('should filter pull cursors by optional user id and overwrite all device rows', async () => {
+		await withDatabase((db) => {
+			const userA = '8f3f2c2e-9f0a-4f2a-9a0f-2f3f4c8d1e11';
+			const userB = '4a4f5c1d-2b3e-4d5f-8a6b-7c8d9e0f1a2b';
+			const userC = '9b9c8d7e-6f5a-4b4c-8d3e-2f1a0b9c8d7e';
+			const device = '11111111-1111-4111-8111-111111111111';
+			setPullCursor(db, userA, device, 7, at(10));
+			setPullCursor(db, userB, device, 3, at(10));
+			assert.strictEqual(getPullCursor(db, device), 7);
+			assert.strictEqual(getPullCursor(db, device, userA), 7);
+			assert.strictEqual(getPullCursor(db, device, userB), 3);
+			assert.strictEqual(getPullCursor(db, device, userC), 0);
+
+			setPullCursor(db, userB, device, 2, at(11), true);
+			assert.strictEqual(getPullCursor(db, device), 2);
+			assert.strictEqual(getPullCursor(db, device, userA), 0);
+			assert.strictEqual(getPullCursor(db, device, userB), 2);
 		});
 	});
 });

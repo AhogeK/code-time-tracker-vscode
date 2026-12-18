@@ -1,5 +1,6 @@
 import * as assert from 'assert';
 import { AppError } from '../common/errors';
+import type { SyncRunResult } from '../sync/coordinator';
 import { createSyncCommandFlows, type SyncCommandFlowsDeps } from '../ui/sync-commands';
 
 interface Harness {
@@ -7,6 +8,7 @@ interface Harness {
 	readonly errors: string[];
 	readonly warnings: string[];
 	readonly logs: string[];
+	readonly warnCodes: string[];
 	readonly refreshed: number;
 }
 
@@ -18,6 +20,7 @@ function makeHarness(overrides: Partial<SyncCommandFlowsDeps> = {}): {
 	const errors: string[] = [];
 	const warnings: string[] = [];
 	const logs: string[] = [];
+	const warnCodes: string[] = [];
 	let refreshed = 0;
 	const deps: SyncCommandFlowsDeps = {
 		getBinding: () => undefined,
@@ -32,10 +35,14 @@ function makeHarness(overrides: Partial<SyncCommandFlowsDeps> = {}): {
 		refresh: async () => {
 			refreshed += 1;
 		},
+		runSyncNow: async (): Promise<SyncRunResult> => ({ outcome: 'completed' }),
 		unavailableMessage: 'Code Time Tracker storage is disabled in this test mode.',
 		logger: {
-			warn: (message) => {
+			warn: (message, code) => {
 				logs.push(message);
+				if (typeof code === 'string') {
+					warnCodes.push(code);
+				}
 			},
 		},
 		...overrides,
@@ -47,6 +54,7 @@ function makeHarness(overrides: Partial<SyncCommandFlowsDeps> = {}): {
 			errors,
 			warnings,
 			logs,
+			warnCodes,
 			get refreshed() {
 				return refreshed;
 			},
@@ -127,6 +135,67 @@ suite('Sync command flows', () => {
 		await createSyncCommandFlows(confirmed.deps).unbindApiKey();
 		assert.deepStrictEqual(confirmed.harness.infos, ['API key removed.']);
 		assert.strictEqual(confirmed.harness.refreshed, 1);
+	});
+
+	test('should report sync completion as info', async () => {
+		const { deps, harness } = makeHarness({ runSyncNow: async () => ({ outcome: 'completed' }) });
+		await createSyncCommandFlows(deps).syncNow();
+		assert.deepStrictEqual(harness.infos, ['Sync completed.']);
+		assert.deepStrictEqual(harness.errors, []);
+		assert.deepStrictEqual(harness.logs, []);
+	});
+
+	test('should report a fixed public failure and safe code when sync fails', async () => {
+		const { deps, harness } = makeHarness({
+			runSyncNow: async () => ({
+				outcome: 'failed',
+				error: new AppError({
+					code: 'SYNC_AUTH_FAILED',
+					message: 'raw /tmp/private detail',
+					hint: 'secret hint',
+				}),
+			}),
+		});
+		await createSyncCommandFlows(deps).syncNow();
+		assert.deepStrictEqual(harness.infos, []);
+		assert.deepStrictEqual(harness.errors, [
+			'The sync API key is invalid, expired, revoked, or missing the required scope. Create a new key and bind it.',
+		]);
+		assert.deepStrictEqual(harness.logs, ['Sync failed.']);
+		assert.deepStrictEqual(harness.warnCodes, ['SYNC_AUTH_FAILED']);
+		assert.ok(!JSON.stringify(harness).includes('/tmp/private'));
+	});
+
+	test('should report skipped sync outcomes with fixed messages', async () => {
+		const cases: Array<{ result: SyncRunResult; info?: string; error?: string }> = [
+			{ result: { outcome: 'skipped', reason: 'busy' }, info: 'A sync is already in progress.' },
+			{ result: { outcome: 'skipped', reason: 'disabled' }, info: 'Cloud sync is disabled.' },
+			{ result: { outcome: 'skipped', reason: 'disposed' }, info: 'Cloud sync is disabled.' },
+			{
+				result: { outcome: 'skipped', reason: 'unbound' },
+				error: 'Cloud sync is not configured. Set the server URL and bind an API key.',
+			},
+		];
+		for (const entry of cases) {
+			const { deps, harness } = makeHarness({ runSyncNow: async () => entry.result });
+			await createSyncCommandFlows(deps).syncNow();
+			assert.deepStrictEqual(harness.infos, entry.info === undefined ? [] : [entry.info]);
+			assert.deepStrictEqual(harness.errors, entry.error === undefined ? [] : [entry.error]);
+			assert.deepStrictEqual(harness.logs, []);
+		}
+	});
+
+	test('should convert a thrown sync failure into fixed public text', async () => {
+		const { deps, harness } = makeHarness({
+			runSyncNow: async () => {
+				throw new Error('raw /tmp/path token=leaked-token');
+			},
+		});
+		await createSyncCommandFlows(deps).syncNow();
+		assert.deepStrictEqual(harness.errors, ['Code Time Tracker could not complete the request.']);
+		assert.deepStrictEqual(harness.logs, ['Sync failed.']);
+		assert.deepStrictEqual(harness.warnCodes, ['UNKNOWN']);
+		assert.ok(!JSON.stringify(harness).includes('/tmp/path'));
 	});
 
 	test('should show the storage-disabled message when the binding is unavailable', async () => {

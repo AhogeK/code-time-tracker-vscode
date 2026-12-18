@@ -34,6 +34,16 @@ suite('Public error projection', () => {
 		assert.strictEqual(projectPublicFailure(undefined).code, 'UNKNOWN');
 	});
 
+	test('should map a rejected sync request to fixed text', () => {
+		const failure = projectPublicFailure(
+			new AppError({ code: 'SYNC_REQUEST_REJECTED', message: 'raw /tmp/private rejection' }),
+		);
+		assert.deepStrictEqual(failure, {
+			code: 'SYNC_REQUEST_REJECTED',
+			message: 'The sync server rejected the sync request. Update the extension if this persists.',
+		});
+	});
+
 	test('should provide a bounded fixed message for every declared error code', () => {
 		for (const code of APP_ERROR_CODES) {
 			const failure = projectPublicFailure(new AppError({ code, message: 'internal /tmp/path' }));

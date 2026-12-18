@@ -73,6 +73,12 @@ function makeHarness(options: { storage?: SyncStoragePort } = {}) {
 			}
 			return { id: request.deviceId };
 		},
+		async pull() {
+			throw new Error('unexpected pull');
+		},
+		async push() {
+			throw new Error('unexpected push');
+		},
 	};
 	const service = createSyncBindingService({
 		keyStore,
