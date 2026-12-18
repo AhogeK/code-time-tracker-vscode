@@ -79,7 +79,8 @@
 - **同步与恢复**：同步只用 `git merge --ff-only` / `git pull --ff-only`；禁止 `git reset --hard`、
   `git checkout .`、`git clean -fd`、`git stash drop` 等不可恢复操作，必须在用户确认后才可恢复。
 - **master 只收非 AI 内容**：`AGENTS.md`、`SKILL_GRAPH.md`、`memory-bank/`、`.agents/`、`.omp/`
-  及 AI 记忆提交禁止进入 master。master 同步按里程碑或明确发布阶段执行，不按每个提交/每个小修提前同步；
+  及 AI 记忆提交禁止进入 master。**每个可独立验收的阶段合并 `develop` 后立即开 master 交付 PR**
+  （只 cherry-pick 非 AI 的产品/版本/文档提交，rebase 合并），不积压多个阶段再同步，也不发布前伪造 tag；
   从 develop 逐个 cherry-pick 非 AI 提交或走经评审的非 AI-only PR，严禁整分支合并，严禁误 pick 旧提交。
   合并前核对 `git ls-files` 无 AI 文件并跑本地门；推送后回到 `develop` 并清理临时分支/worktree。
 - **PR 评审收敛**：开 PR 前同步基线一次；review finding 按根因汇总，一轮修完只跑一次本地门、只 push 一次；
@@ -180,6 +181,12 @@
   `SKILL_GRAPH.md` 每周或阶段收口对账一次，无变化明确写明。
 - **子任务只读**：审查/调查/explore/scout 严格只读，禁 `--fix`、格式化写盘、写文件；验证只用只读检查
   （`tsc --noEmit`、不带 `--fix` 的 lint）。实现与评审角色分离，写集不重叠；共享文件由主 agent 指定 owner。
+- **真实宿主验收（本机含 yabai）**：Extension Development Host 用独立 profile/数据库；窗口被 yabai
+  管理会固定布局时，先按本进程 PID 找到窗口 id 并 `yabai -m window <id> --toggle float`（或使测试
+  VS Code 不受管理）再截图/交互；结束后按记录的 PID 清理，绝不触碰操作者自己的窗口。
+- **测试隐私占位符**：单元/宿主测试中的假路径、假凭据必须避开本地隐私门模式（家目录绝对路径、
+  长 API key/token 前缀、JWT、长 `Bearer`、邮箱、`-100...` 长数字等），且断言必须检查
+  实际注入的同一个值；新增测试不得让 `scripts/preflight.sh` 隐私扫描失败。
 - **资源清理**：只清理本次启动的资源。后台服务静默启动、日志单独输出；结束停止 `pnpm run watch`、
   Extension Development Host、`vscode-test` 宿主与自建进程；不得启动/退出/重启 Docker Desktop 或守护进程，
   需要 Docker 时先读状态，未运行则按 §3 停下询问。测试容器只清理本次创建的容器/镜像/网络。

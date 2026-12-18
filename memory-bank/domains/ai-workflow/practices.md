@@ -78,6 +78,7 @@ done
 | 宿主测试 | `pnpm run test`（真实下载并驱动 VS Code）；链接 worktree 从主仓库 cwd 用 `--config .worktrees/<name>/.vscode-test.mjs` |
 | 本地门禁 | `pnpm run preflight` = worktree guard + compile + 隐私扫描；`bash scripts/preflight.sh --test` 再跑宿主测试 |
 | 扩展实机行为 | VS Code 中 `F5` → Extension Development Host，手动执行命令并观察 |
+| 本机 yabai 宿主验收 | 启动隔离 profile 的 Extension Development Host 后，按本进程 PID 查 `yabai -m query --windows` 取窗口 id，先 `yabai -m window <id> --toggle float`（确认浮动）再截图/缩放/交互；不要把操作者自己的 VS Code 窗口纳入测试，结束按 PID 清理 |
 | 扩展日志 | Output 面板选中扩展的输出通道（`LogOutputChannel`） |
 
 **提交前必跑**：`pnpm run preflight`（内含 `pnpm run compile`）。仅类型通过不够 —— lint 会拦住未使用的变量与风格漂移。
@@ -104,6 +105,9 @@ grep -n "onDidChangeTextDocument" node_modules/@types/vscode/index.d.ts
 - 宿主交互 → `@vscode/test-cli` / `@vscode/test-electron`
 - 文件名与被测源文件同名；描述用 `shouldX whenY`
 - 断言用 Node `assert`（`assert.strictEqual` / `assert.deepStrictEqual`）
+- 隐私门会扫描 tracked+untracked 新文件的变更行：测试假路径/假凭据避开家目录绝对路径、长 API
+  key/token 前缀、JWT、`Bearer <长串>`、邮箱、`-100<长数字>` 等模式；注入值与断言检查值必须是同一个
+  占位符（否则是空断言）。每次提交前用 `bash scripts/preflight.sh --test` 复核。
 
 **删掉通不过 P3 判定表的测试**：断言源码文本、断言「函数被调用过」、
 断言某个默认值等于某常量 —— 这些测试锁住实现细节，重构时全是假失败。

@@ -16,8 +16,9 @@
 | **P1 共享 SQLite 存储层（worker/RPC/仓储/游标/导入导出原语）** | ✅ 完成（PR #2，v0.3.0） | 0.3.0 |
 | **P2 活动采集与追踪（事件门控 + 空闲检测 + 会话切分 + checkpoint）** | ✅ 完成（PR #3，v0.4.1） | 0.4.1 |
 | **P3 本地统计聚合（墙钟时间、8 类视图、语言展示归一、worker 快照 RPC）** | ✅ 完成（PR #4，v0.5.1） | 0.5.1 |
+| **P4 状态栏、命令与统计视图（状态栏/菜单/Webview/快照 RPC/可访问性/实机验收）** | ✅ 完成（PR #11 + master PR #12，v0.6.0） | 0.6.0 |
 | SQLite 对接（与插件端同一个库） | ✅ 完成（P1） | 0.3.0 |
-| 统计与状态栏 | 🚧 统计完成（P3，v0.5.1）；状态栏/Webview 待 P4 | — |
+| 统计与状态栏 | ✅ 完成（P3 统计 + P4 UI，v0.6.0） | 0.6.0 |
 | 云同步（ctt-server 对接） | ⏳ 未开始 | — |
 
 ## 已完成
@@ -81,6 +82,23 @@
 - 提交：`b9ec2f3`（代码）→ `0ed391a`（0.4.0）→ `3eec352`（复评修复）→ `b5758af`（0.4.1）→ 本记忆提交；
   PR #3 rebase 合并，worktree/branch 已清理。新领域 `domains/tracking/` 五件套。
 
+### P4 状态栏、命令与统计视图（2026-12-18，第 14 轮）
+
+- 落地状态栏、命令/静态菜单、统计 Webview、公开错误投影与展示转义；新增 `computeStatsSummary`/
+  `computeStatsViewSnapshot` RPC、有界 `toViewSnapshot` 与严格 parser；`src/ui/**`、`src/webview/**`、
+  `src/common/duration.ts`、`src/stats/view-snapshot.ts`、`tsconfig.webview.json` 与 webview eslint 守卫。
+- 语义：状态栏 5 周期 + 当前项目模式、真实 epoch 边界/30 s 定时器、单飞 + generation + waiter 合同；
+  Webview 单例 + CSP/nonce + 精确键 fail-closed 协议 + DOM API-only 渲染；view snapshot 分布裁剪 12 项
+  总和守恒、<48 KiB 断言、1969 年份边界；tooltip `escapeMarkdownInline`；公开错误固定文案；命令/菜单/
+  settings 白名单；`export/import/syncNow` 延后 P5/P7。
+- 评审：逻辑/标准/安全三路独立两轮，最终全部 APPROVE；PR #11/#12 复核 APPROVE；真实宿主验收
+  `.omp/acceptance/p4-ui/acceptance.md` 20 张截图（yabai 浮动、深浅主题、200% zoom、窄布局、键盘数据表、
+  缺 DB 错误/Retry/空状态恢复）。
+- 验证：`pnpm run compile` 通过；`bash scripts/preflight.sh --test` 隐私扫描通过 + 285 host tests passing。
+- 提交：`9d77e3c`（代码）→ `05fa98b`（复评修复）→ `06a3101`（v0.6.0）→ `2e7ef36`（README）；PR #11 合并
+  develop，PR #12 master 交付 `fe6b081`→`da25b19`→`ca21728`→`133e0e9`；新领域 `domains/ui/` 五件套。
+- 规则：AGENTS §5 增 yabai 宿主验收/隐私测试占位符；§2 增阶段合并 develop 后立即开 master 交付 PR。
+
 ### P3 本地统计聚合（2026-12-18，第 13 轮）
 
 - 落地 `src/stats/{time-range,intervals,models,statistics,vscode-language-display}.ts`、
@@ -101,7 +119,7 @@
 
 ## 进行中
 
-- **P4 状态栏、命令与统计视图**：待开始（见主计划 P4 与 `.omp/plans/`）。
+- **P5 导入/导出与数据保全**：待开始（见主计划 P5 与 `.omp/plans/`）。
 
 ## Backlog
 

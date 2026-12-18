@@ -1,0 +1,69 @@
+# ui — references
+
+> 来源：P4 源码（`src/ui/**`、`src/webview/**`、`src/stats/view-snapshot.ts`、`src/common/duration.ts`）+ 测试文件
+> 最后确认：2026-12-18 ｜ 适用范围：文件、常量、协议、命令与测试速查 ｜ 状态：**已核实**
+
+## 文件映射
+
+| 文件 | 职责 |
+|---|---|
+| `src/ui/status-bar.ts` | `StatusBarController`：`refresh`/`dispose`/generation/waiter、周期边界与 30 s timer、编辑器 debounce、`STATUS_REFRESH_INTERVAL_MS=30_000`、`MAX_TIMER_DELAY_MS=2_147_483_647`、`EDITOR_DEBOUNCE_MS=250` |
+| `src/ui/status-bar-model.ts` | `STATUS_BAR_PERIOD_LABELS`、`buildStatusBarContent`、`buildUnavailableStatus`、`nextBoundaryEpochMs`、`settingsUpdateTarget`、loading/unavailable 固定文本 |
+| `src/ui/commands.ts` | `CONTRIBUTED_COMMAND_IDS`（5 个）、`buildStatusBarMenuItems`、`resolveMenuAction`、`runStatusBarMenu`、`updateWindowSetting`、`openExtensionSettings`、`registerCommands` |
+| `src/ui/current-project.ts` | `projectNameForDocument`、`resolveProjectNameForEditor`、`resolveCurrentProjectName` |
+| `src/ui/stats-provider.ts` | `StatsProvider`/`createStatsProvider`：`initialize()` + `summary`/`viewSnapshot`，RPC 用 `toWallClockMs`，`generatedAtMs` 真实 epoch |
+| `src/ui/statistics-html.ts` | `buildStatisticsHtml`、`escapeHtml`：严格 CSP/nonce 模板 |
+| `src/ui/statistics-panel.ts` | `StatisticsPanelController`、`createVscodePanelSurface`、`STATISTICS_PANEL_VIEW_TYPE='codeTimeTracker.statistics'` |
+| `src/ui/public-errors.ts` | `projectPublicFailure`；`AppErrorCode` 固定文案表（≤160 字符） |
+| `src/webview/main.ts` | `acquireVsCodeApi` 握手，`ready`/`refresh` 发送与 loading/snapshot/error 应用 |
+| `src/webview/protocol.ts` | `WebviewRequestMessage`、`ExtensionToWebviewMessage`、`parseWebviewMessage`、`parseExtensionMessage`、`MAX_ERROR_MESSAGE_LENGTH=300` |
+| `src/webview/render.ts` | `createApp`、`renderLoading`、`renderError`、`renderSnapshot`、八类视图 DOM/SVG 渲染（无 innerHTML） |
+| `src/webview/render-model.ts` | 纯图表数据/标签/百分比/周小时与时段零填充辅助 |
+| `src/webview/styles.css` | 主题变量、语义布局、折行与窄宽度规则、reduced-motion |
+| `src/stats/view-snapshot.ts` | `MAX_DISTRIBUTION_ENTRIES=12`、`MAX_STREAK_DAYS`、`toViewSnapshot`、`parseSummaryStats`、`parseStatsSnapshot` |
+| `src/common/duration.ts` | `formatClockDuration`、`formatCompactDuration`、`formatPercent`、`escapeMarkdownInline` |
+
+## 命令与设置
+
+- 命令：`code-time-tracker-vscode.showLog`、`.showStatistics`、`.refreshStatistics`、`.openSettings`、
+  `.statusBarMenu`（顺序与 `package.json` `contributes.commands` 一致）。
+- 延迟项（不在 P4 注册）：`export`、`import`、`syncNow`，随 P5/P7 落地并在 P10 记录；同步菜单项同。
+- 设置键：`statusBarPeriod`（`total|today|thisWeek|thisMonth|thisYear`，默认 `today`）、
+  `statusBarCurrentProjectOnly`（boolean，默认 `false`）；`updateWindowSetting` 仅允许这两个键，
+  workspace 已有覆盖才写 Workspace，否则 Global。
+- 菜单静态项 id：`period:<period>`、`toggle:currentProjectOnly`、`separator`、`action:refresh`、
+  `action:showStatistics`、`action:openSettings`、`action:showLog`。
+
+## 协议与常量
+
+- Webview → 扩展：`{type:'ready'}` | `{type:'refresh'}`（精确键）。
+- 扩展 → Webview：`{type:'loading'}` |
+  `{type:'snapshot', snapshot: StatsSnapshot, generatedAtMs: number}` |
+  `{type:'error', code: AppErrorCode | 'UNKNOWN', message: string}`。
+- CSP：`default-src 'none'; base-uri 'none'; form-action 'none'; style-src ${cspSource}; script-src 'nonce-${nonce}';`
+- 快照：`toViewSnapshot` 只裁剪 `languages`/`projects` 至 12 项（`Other` 聚合剩余秒数）；严格 parser 拒绝
+  未知/原型键、非 plain object、非法数字/数组长度/日期/名称；`MIN_WALL_CLOCK_MS`=0 时允许 1969 年日期。
+- 边界：状态栏周期边界用真实 epoch；统计 RPC `nowMs` 用 `toWallClockMs(new Date())`；`generatedAtMs`
+  用真实 `Date.now()`。
+
+## 测试文件
+
+| 文件 | 覆盖 |
+|---|---|
+| `src/test/duration.test.ts` | 时长/百分比/`escapeMarkdownInline` 转义与 80 code point 截断 |
+| `src/test/status-bar-model.test.ts` | 标签/tooltip/零值/no-project/public failure、周期边界与 DST 子进程、settings target |
+| `src/test/status-bar.test.ts` | 初始 loading→值、菜单触发/设置重订阅、editor debounce、单飞/rerun、generation stale、applied failure waiter、unavailable/恢复/日志节流、长边界分块、dispose |
+| `src/test/commands.test.ts` | 命令表与 package.json 对齐、静态菜单/未知选择、settings 白名单/target、打开设置查询、命令注册与参数忽略 |
+| `src/test/current-project.test.ts` | 非 file/untitled 拒绝、workspace/目录项目名、无 editor |
+| `src/test/stats-provider.test.ts` | initialize 先行、墙钟 nowMs、真实 epoch generatedAt、初始化失败传播 |
+| `src/test/statistics-html.test.ts` | CSP 精确指令、nonce 唯一、无远程/inline/unsafe、属性转义 |
+| `src/test/statistics-panel.test.ts` | 单例/reveal/handshake、generation/stale、单飞队列、错误公开文案、dispose/用户关闭重开、随机 nonce |
+| `src/test/protocol.test.ts` | webview/extension 消息精确键、原型键、错误长度/控制字符、快照解析拒绝 |
+| `src/test/view-snapshot.test.ts` | 分布裁剪/Other 合并/总和守恒、严格 parser、最小墙钟边界往返、≤48 KiB |
+| `src/test/extension.test.ts` | 注册命令、隔离 DB、`refreshStatisticsSurfaces` 双 surface/disabled 路径 |
+| `src/test/render-model.test.ts` | 图表建模/零填充/标签/百分比 |
+
+## 设计/验收（本地不提交）
+
+- `.omp/design/p4-ui/decisions.md`（D1–D8）
+- `.omp/acceptance/p4-ui/acceptance.md` + `shots/`

@@ -78,7 +78,7 @@ VS Code 扩展：自动追踪编码时间并提供统计分析。与 `../code-ti
 - [x] 2026-09-14：仓库初始化（GitHub + master/develop 分支）
 - [x] AI 协作架构（AGENTS.md + memory-bank + SKILL_GRAPH.md）—— 状态与明细见 `progress.md`
 - [x] 非 AI 项目内容（README / CONTRIBUTING / Code of Conduct / SECURITY / LICENSE）
-- [ ] 本地追踪核心（活动监听 + 空闲检测 + 会话切分）
-- [ ] SQLite 对接（与插件端同一个库；**只读 schema，不迁移**）
-- [ ] 统计与状态栏
-- [ ] 云同步（依赖上述全部）
+- [x] 本地追踪核心（活动监听 + 空闲检测 + 会话切分）
+- [x] SQLite 对接（与插件端同一个库；**只读 schema，不迁移**）
+- [x] 统计与状态栏
+- [ ] 云同步（依赖上述全部；P5/P6/P7 待做）

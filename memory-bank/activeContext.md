@@ -6,12 +6,11 @@
 
 ## Current Status
 
-- **阶段**：P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）、P3 本地统计聚合（v0.5.1）已完成并合并；**下一步 P4 状态栏、命令与统计视图**
-- **版本**：`0.5.1`（`package.json`；`CHANGELOG`、`README` Status 已同步）
-- **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
-- **验证**：`bash scripts/preflight.sh --test`（worktree guard + compile + 隐私扫描 + 真实宿主测试）
-  exit 0；真实 VS Code Extension Host 测试 211 passing（VS Code 1.151.0）。
-- **最近合并**：PR #4（`0c1b7c3` 统计代码 → `face078` 版本 `0.5.0` → `706b54f` 复评修复 → `1242453` 版本 `0.5.1`）；PR #3（`b9ec2f3` → `0ed391a` → `3eec352` → `b5758af`，v0.4.1）。
+- **阶段**：P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）、P3 本地统计聚合（v0.5.1）、P4 状态栏/命令/统计视图（v0.6.0）已完成并合并；**下一步 P5 导入/导出与数据保全**
+- **版本**：`0.6.0`（`package.json`；`CHANGELOG`、`README` Status 已同步）
+- **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件，已同步至 v0.6.0）
+- **验证**：`pnpm run compile` 通过；`bash scripts/preflight.sh --test`（worktree guard + compile + 隐私扫描 + 真实宿主测试）exit 0；真实 VS Code Extension Host 测试 **285 passing**（VS Code 1.151.0）。
+- **最近合并**：PR #11（P4 → `develop`：`9d77e3c` 代码 → `05fa98b` 复评修复 → `06a3101` 版本 `0.6.0` → `2e7ef36` README 澄清）；PR #12（P4 → `master`：`fe6b081` → `da25b19` → `ca21728` → `133e0e9`）；PR #10（P3 → `master`）。
 
 ## 领域索引
 
@@ -23,6 +22,7 @@
 | [`local-storage`](./domains/local-storage/meta.md) | 共享 SQLite：worker RPC、仓储/事务/锁、owner 隔离、游标、导入导出原语 |
 | [`tracking`](./domains/tracking/meta.md) | VS Code 活动采集：事件门控、空闲/切换收口、checkpoint、测试隔离 |
 | [`stats`](./domains/stats/meta.md) | 本地统计聚合：墙钟 ms、merge/accumulate/average 口径、语言展示归一、快照 RPC |
+| [`ui`](./domains/ui/meta.md) | 状态栏/命令/统计 Webview：CSP/nonce、消息协议、有界快照、公开错误、a11y 与宿主验收 |
 
 ## 已决的架构基线
 
@@ -54,6 +54,30 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-18] P4 状态栏、命令与统计视图完成（v0.6.0，PR #11 / #12）
+
+- 落地 `src/ui/{status-bar,status-bar-model,commands,current-project,stats-provider,statistics-html,statistics-panel,public-errors}.ts`、
+  `src/webview/{main,protocol,render,render-model,styles.css}`、`src/common/duration.ts`、`src/stats/view-snapshot.ts`；
+  存储新增 `computeStatsSummary` / `computeStatsViewSnapshot`（可选 `projectName` 严格校验 + SQL 绑定精确过滤），
+  raw `computeStatsSnapshot` 契约保持不变。
+- 语义：状态栏 5 周期 + Current Project Only + 真实 epoch 边界/30 s 定时器 + 单飞/generation/waiter 合同
+  （stale 结果不写 UI/不记日志，所有 refresh 调用者拿到最终 applied failure）；RPC `nowMs` 用墙钟、
+  面板 `generatedAtMs` 用真实 epoch；面板单例 + 严格 CSP/nonce + fail-closed 消息 + DOM API-only 渲染 +
+  分布裁剪 12 项总和守恒（<48 KiB）+ 严格 parser（含 1969 年份边界）；公开错误固定文案、tooltip
+  `escapeMarkdownInline`；命令/菜单静态查找、settings 写入目标白名单；`export`/`import`/`syncNow`
+  延后 P5/P7 不注册占位（P10 记录）。
+- 评审：设计 D1–D8 与实现经逻辑/标准/安全三路独立评审两轮，最终全部 APPROVE；真实宿主验收见
+  `.omp/acceptance/p4-ui/acceptance.md`（20 张截图，隔离 profile + fixture DB，yabai 窗口浮动；错误/空/Retry
+  恢复、深浅主题、200% zoom、窄布局、键盘数据表）。
+- 验证：`pnpm run compile` 通过；`bash scripts/preflight.sh --test` 隐私扫描通过 + **285 host tests passing**；
+  `git worktree`/分支清理；master 交付仅含非 AI P4 提交。
+- 提交：`9d77e3c`（代码）→ `05fa98b`（复评修复）→ `06a3101`（版本 `0.6.0`）→ `2e7ef36`（README 措辞）；
+  master 交付 `fe6b081` → `da25b19` → `ca21728` → `133e0e9`。新领域 `domains/ui/` 五件套 + `index.yaml`。
+- 自进化：AGENTS §5 增补本机 yabai 宿主验收与测试隐私占位符规则；§2 增补阶段合并 develop 后立即开
+  master 交付 PR；`ai-workflow/practices` 与 `stats` 领域同步 P4 契约。
+- 边界：`watch:tsc` 仍只检查 host tsconfig；`render.ts` 无自动化 DOM 测试（由真实宿主验收 + eslint 守卫覆盖）；
+  `export/import/syncNow` 延后 P5/P7。
 
 ## [2026-12-18] P3 本地统计聚合完成（v0.5.1，PR #4）
 
@@ -152,6 +176,7 @@
 
 ## 待办线索
 
-- **下一步 P4 状态栏、命令与统计视图**：消费 P3 的 `computeStatsSnapshot` RPC 与 P2 追踪状态（见主计划 P4）。
+- **下一步 P5 导入/导出与数据保全**：按主计划 P5 实现插件兼容 JSON 导出/导入、去重、事务与命令/UI；同步入口
+  与同步引擎分别在 P6/P7；`watch:tsc` 扩展 webview tsconfig 属 P9 质量收口。
 - **P0/P1 遗留观察项**：代理支持在 P6 决策（明确支持或报错，不静默绕过）；`DEVICE_001` 需求待服务端能力。
 - **技能索引**：任何时候新增/删除技能后，按 §7 重跑校验命令。

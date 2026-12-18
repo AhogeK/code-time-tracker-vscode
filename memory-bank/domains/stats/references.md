@@ -12,11 +12,12 @@
 | `src/stats/intervals.ts` | `mergeIntervals`、`calculateMergedDurationMs`、`clipIntervals`、`splitByLocalDay`、`splitByHour`、`DaySegment`/`HourSegment` |
 | `src/stats/models.ts` | `StatsRow`、`SessionFact`、`SummaryStats`、`DailyPoint`、`YearlyActivityStats`、`RecentActivityStats`、`StreakStats`、`WeekHourStats`、`HourlyStats`、`DistributionEntry`、`StatsSnapshot` |
 | `src/stats/statistics.ts` | `parseSessionFacts`、`computeSummary`、`computeDailyActivity`、`computeStreaks`、`computeYearlyActivity`、`computeRecentActivity`、`computeWeekHourDistribution`、`computeHourlyDistribution`、`computeLanguageDistribution`、`computeProjectDistribution`、`computeTimeOfDayDistribution`、`computeStatsSnapshot` |
+| `src/stats/view-snapshot.ts` | `MAX_DISTRIBUTION_ENTRIES=12`、`toViewSnapshot`、`parseSummaryStats`、`parseStatsSnapshot`（严格 fail-closed） |
 | `src/stats/vscode-language-display.ts` | `VSCODE_LANGUAGE_DISPLAY_MAP`、`normalizeDisplayLanguage`（仅 unknown 生效） |
 | `src/language/language-vocabulary.ts` | `LanguageVocabularyNormalizer`：`lookup`/`normalize`/`danglingAliases`/`loadVocabulary` |
-| `src/storage/repositories.ts` | `buildSessionFactsForStatsStatement(owner)`、`listSessionFactsForStats(db, owner)` |
-| `src/storage/params.ts` | `parseComputeStatsSnapshotParams`（`{owner, nowMs}` 严格校验） |
-| `src/storage/client.ts` | `StorageClient.computeStatsSnapshot(owner, nowMs): Promise<StatsSnapshot>` |
+| `src/storage/repositories.ts` | `buildSessionFactsForStatsStatement(owner, projectName?)`、`listSessionFactsForStats(db, owner, projectName?)` |
+| `src/storage/params.ts` | `parseComputeStatsSnapshotParams`（`{owner, nowMs}`）、`parseComputeStatsViewParams`（`{owner, nowMs, projectName?}`，projectName 1..255 非控制字符） |
+| `src/storage/client.ts` | `computeStatsSnapshot(owner, nowMs): StatsSnapshot`；P4：`computeStatsSummary(...): SummaryStats`、`computeStatsViewSnapshot(...): StatsSnapshot`（响应经严格 parser 校验） |
 
 ## 常量
 
@@ -34,11 +35,14 @@
 
 ## RPC 契约
 
-- 方法：`computeStatsSnapshot`；参数 `{ owner: OwnerScope; nowMs: number }`；返回 `StatsSnapshot`
-  = `{ summary, yearlyActivity, recentActivity, weekHour, hourly, languages, projects, timeOfDay }`。
-- 校验：仅上述两个键；`owner` 走 `parseOwnerScope`；`nowMs` 为整数且在
-  `MIN_WALL_CLOCK_MS..MAX_WALL_CLOCK_MS`。
-- worker 内：`listSessionFactsForStats(requireDatabase(), owner)` → `computeStatsSnapshot(rows, nowMs)`。
+- 方法：`computeStatsSnapshot`（P3 raw，参数 `{ owner, nowMs }`，返回完整 `StatsSnapshot`）；
+  P4 新增 `computeStatsSummary`（返回 `SummaryStats` 6 字段）与 `computeStatsViewSnapshot`
+  （返回 `toViewSnapshot(StatsSnapshot)` 有界视图），二者参数 `{ owner, nowMs, projectName? }`。
+- 校验：仅允许上述键；`owner` 走 `parseOwnerScope`；`nowMs` 整数且在
+  `MIN_WALL_CLOCK_MS..MAX_WALL_CLOCK_MS`；`projectName` 可选，字符串 1..255、trim 后非空、无 C0/DEL
+  控制字符，精确相等匹配。
+- worker 内：`listSessionFactsForStats(requireDatabase(), owner, projectName)` →
+  `computeStatsSnapshot(rows, nowMs)`（summary 复用 `computeSummary`；view 经 `toViewSnapshot`）。
 
 ## 参考实现（只读）
 
@@ -58,4 +62,5 @@
 | `src/test/vscode-language-matrix.ts` | 78 个 VS Code 1.151.0 内置 ID 固定审计矩阵（63 hit / 12 non-language / 3 unmapped） |
 | `src/test/stats-performance.test.ts` | 100k 合成行、EXPLAIN（`buildSessionFactsForStatsStatement`）、snapshot RPC 断言与 5 s 上限 |
 | `src/test/repositories.test.ts` | `listSessionFactsForStats` owner 矩阵（顺序无关）+ deleted 排除 |
-| `src/test/storage-rpc.test.ts` | `computeStatsSnapshot` RPC 往返、owner 隔离、非法/越界参数拒绝 |
+| `src/test/storage-rpc.test.ts` | `computeStatsSnapshot` 与 filtered `computeStatsSummary`/`computeStatsViewSnapshot` RPC 往返、owner 隔离、非法/越界/projectName 参数拒绝 |
+| `src/test/view-snapshot.test.ts` | 分布裁剪/Other 合并/总和守恒、严格 parser 拒绝矩阵、`MIN_WALL_CLOCK_MS` 1969 日期往返、最大基数 <48 KiB |

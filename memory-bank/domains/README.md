@@ -96,9 +96,10 @@ grep 代码，会把同名不同义的概念混在一起，方案从第一步就
 | [`local-storage`](./local-storage/meta.md) | 共享 SQLite 存储层：worker 连接/RPC、仓储、事务与锁、owner 隔离、游标、导入导出原语 | `local-storage/meta.md` |
 | [`tracking`](./tracking/meta.md) | VS Code 活动采集与追踪：事件门控、空闲/切换收口、checkpoint 与失败分类、测试隔离 | `tracking/meta.md` |
 | [`stats`](./stats/meta.md) | 本地统计聚合：naive 本地墙钟、merge/accumulate/average 口径、weekHour 整周算术、语言展示归一与快照 RPC | `stats/meta.md` |
+| [`ui`](./ui/meta.md) | VS Code 状态栏、命令/菜单、统计 Webview（CSP/nonce/协议）、公开错误与 tooltip 转义、可访问性与真实验收配方 | `ui/meta.md` |
 
 **领域数量的演进**：起点 4 个（`ai-workflow`/`sync-client`/`server-api`/`local-storage`），
-P2 增加 `tracking`、P3 增加 `stats`，现为 6 个。本仓库是**客户端**：ctt-server 把
+P2 增加 `tracking`、P3 增加 `stats`、P4 增加 `ui`，现为 7 个。本仓库是**客户端**：ctt-server 把
 `auth-lifecycle` 与 `api-contract` 分开，因为它同时**实现**认证流程与**产出** API 契约；
 本仓库只**消费**两者，拆开会把「怎么调用服务端」切成两半、大量互相引用。故合并入 `server-api`。
 `local-storage` 是 P1 落地的共享本地库（与插件共用文件）的专属契约与做法。

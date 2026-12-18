@@ -68,3 +68,10 @@
   language, sessionUuid)` 纯层确定性排序）并计算全部视图；宿主不克隆全量行、不跑重计算。
 - 校验：未知键/原型键拒绝，`owner` 走 `parseOwnerScope`，`nowMs` 必须为支持范围内的整数；
   worker 错误经脱敏/有界序列化，不泄漏内部细节。
+- P4 消费接口：`computeStatsSummary(owner, nowMs, projectName?)` 只为状态栏返回 summary（不序列化分布）；
+  `computeStatsViewSnapshot` 返回 `toViewSnapshot(...)` 有界视图（languages/projects 裁剪到 12 项并合并
+  `Other`，总和守恒）；`projectName` 经 1..255 非控制字符校验并参数绑定为 SQL `AND project_name = ?`。
+  raw `computeStatsSnapshot` 契约保持不变。
+- 严格响应校验：`parseSummaryStats`/`parseStatsSnapshot` 逐层重建 fresh DTO，拒绝原型键/未知键/额外键/
+  非安全整数/错长度；日期校验接受合法 4 位公历年（1..9999，含 `MIN_WALL_CLOCK_MS` 产生的 1969 年
+  溢出日期），使最小 `nowMs` 的 yearly 视图可往返。

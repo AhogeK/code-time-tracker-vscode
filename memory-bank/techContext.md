@@ -12,7 +12,7 @@
 | 运行时 | Node（开发机 v24.21.0） | `node --version` |
 | 包管理 | pnpm `12.4.1`（`~/Library/pnpm/bin/pnpm`） | `pnpm --version` |
 | 打包 | esbuild `^0.28.1`（`esbuild.js`，CJS，输出 `dist/extension.js`） | `esbuild.js` |
-| 类型检查 | `tsc --noEmit`（`tsconfig.json`，`module: Node16`、`target: ES2022`、`strict: true`） | `tsconfig.json` |
+| 类型检查 | `tsc --noEmit`（`tsconfig.json`，host；`tsconfig.webview.json`，DOM/ES2022 + `types: []`） | `tsconfig.json` / `tsconfig.webview.json` |
 | Lint | ESLint `^10.5.0` + `typescript-eslint ^8.61.1`（`eslint.config.mjs`，flat config） | `eslint.config.mjs` |
 | 测试 | Mocha（由 `@vscode/test-cli` 提供，当前 11.8.0）+ `@vscode/test-cli ^0.0.15` + `@vscode/test-electron ^3`；类型声明 `@types/mocha ^10.0.10` | `package.json` / `pnpm-lock.yaml` |
 | 本地数据库 | **SQLite**，文件 `~/.config/code-time-tracker/coding_data.db` —— 与 `../code-time-tracker` **同一个文件**；接入方式：宿主内置 `node:sqlite`（见「P0 已决」） | 用户决策 2026-09-14 + `PathUtils.kt` 核实 |
@@ -21,13 +21,18 @@
 
 ```
 src/
-├── extension.ts          # activate / deactivate 薄入口（showLog 命令）
-├── common/               # paths / errors / redact / logger / settings / config / secrets
-├── language/             # vocabulary.json（v2 逐字节副本）
+├── extension.ts          # activate/deactivate + 装配（状态栏/命令/面板/追踪）
+├── common/               # paths/errors/redact/logger/settings/config/secrets/platform/duration/local-date-time
+├── language/             # vocabulary.json（v2 逐字节副本）+ language-vocabulary.ts
+├── ui/                   # status-bar/commands/current-project/statistics-panel/stats-provider/
+│                         #   statistics-html/public-errors/status-bar-model
+├── webview/              # main/protocol/render/render-model/styles.css（DOM 侧 IIFE）
+├── tracking/             # activity/tracker/controller/project
+├── stats/                # time-range/intervals/models/statistics/view-snapshot/vscode-language-display
 ├── storage/              # worker/client/protocol/params/repositories + schema-contract/database/time/models
-├── sync/                 # server-url（HTTP 边界后续扩展）
+├── sync/                 # server-url（同步引擎 P6/P7 后扩展）
 ├── test/                 # 同名 Mocha 测试 + 宿主集成测试
-dist/                     # esbuild 产物（gitignore）
+dist/                     # esbuild 产物（extension/worker/webview）（gitignore）
 out/                      # 测试编译产物（gitignore）
 scripts/                  # check-worktree.sh / preflight.sh（本地门）
 ```
@@ -41,7 +46,7 @@ scripts/                  # check-worktree.sh / preflight.sh（本地门）
 |---|---|
 | `pnpm install` | 安装依赖 |
 | `pnpm run compile` | 类型检查 + lint + esbuild 打包（提交前必跑） |
-| `pnpm run check-types` | 仅 `tsc --noEmit` |
+| `pnpm run check-types` | `tsc --noEmit`（host）+ `tsc -p tsconfig.webview.json --noEmit`（webview DOM） |
 | `pnpm run lint` | 仅 `eslint src` |
 | `pnpm run watch` | 并行 watch（esbuild + tsc），F5 调试用 |
 | `pnpm run package` | 生产构建（`--production`，minify） |
@@ -55,9 +60,9 @@ scripts/                  # check-worktree.sh / preflight.sh（本地门）
 
 ## 版本信息
 
-- `version`：`0.3.0`（`package.json` 单一来源）
-- `CHANGELOG.md` 同步维护（`0.3.0` 已登记）
-- `README.md` 的版本标识在 Status 段（当前 `v0.3.0`）——**变更版本号时同步此处**（§6）
+- `version`：`0.6.0`（`package.json` 单一来源）
+- `CHANGELOG.md` 同步维护（`0.6.0` 已登记）
+- `README.md` 的版本标识在 Status 段（当前 `v0.6.0`）——**变更版本号时同步此处**（§6）
 - 版本规则见 AGENTS.md §6
 
 ## 关键事实（验证过的）
@@ -65,7 +70,8 @@ scripts/                  # check-worktree.sh / preflight.sh（本地门）
 - `esbuild.js` 把 `vscode` 标为 `external`，`platform: node`，输出 CJS——
   与该扩展宿主加载方式一致，改动需谨慎
 - `tsconfig.json` 的 `rootDir: src`；测试编译走 `tsc -p . --outDir out`
-- `esbuild.js` 双入口：`dist/extension.js` + `dist/storage-worker.js`；worker 不 import `vscode`
+- `esbuild.js` 三类入口：node CJS `dist/extension.js` + `dist/storage-worker.js`；browser IIFE
+  `dist/webview/main.js`（CSS 同步输出 `dist/webview/main.css`）；worker/webview 不 import `vscode`
 - 宿主测试前需同时 `pnpm run compile`（worker 包）与 `pnpm run compile-tests`（测试 out）
 - 链接 worktree 跑 `bash scripts/preflight.sh --test` 时会从主工作树 cwd 启动 `vscode-test`（macOS socket 路径上限）
 - `.vscodeignore` 已排除 `src/**`、`**/*.ts`、`**/*.map`、`.omp/**`、`scripts/**` 与 AI 文档——发布包只含 `dist/` 与元数据
@@ -171,7 +177,8 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 
 **尚需细化（P2+）**：
 
-- 本地统计层已落地（P3，见 `domains/stats/`）；仍待：P4 UI/状态栏、P5 导入导出服务、P6/P7 同步
+- 本地统计层（P3，见 `domains/stats/`）与 UI/状态栏/Webview（P4，见 `domains/ui/`）已落地；
+  仍待：P5 导入导出服务、P6/P7 同步、P8 诊断、P9 打包发布
 
 ## P0 已决（2026-12-18，实测 + 独立评审 APPROVE）
 
@@ -223,6 +230,21 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 | 生命周期 | 控制器与所有 Disposable 入 `context.subscriptions`；`deactivate()` 对初始化/收口/dispose 各 4 s 预算；`dispose()` 幂等 |
 | 平台名 | `darwin→macOS` / `win32→Windows` / `linux→Linux`；`ideName=VSCode`，`ideVersion=vscode.version` |
 
+## P4 已决（2026-12-18，三路独立评审 + 真实宿主验收）
+
+> 来源：`src/ui/**`、`src/webview/**`、`src/stats/view-snapshot.ts` 实现与测试 ｜ 最后确认：2026-12-18 ｜
+> 详细领域文件见 [`domains/ui/`](domains/ui/meta.md)。
+
+| 议题 | 决定 |
+|---|---|
+| 状态栏 | 五个周期 + Current Project Only；单飞 + waiter 合同 + generation 丢弃 stale；周期边界用真实 epoch、RPC `nowMs` 用墙钟 ms；启动/设置/编辑器 debounce/边界/30 s/命令/菜单触发；dispose 清理 item/timers/listeners |
+| 统计读取 | 新 RPC `computeStatsSummary(owner, nowMs, projectName?)` 与 `computeStatsViewSnapshot(...)`；`projectName` 严格 1..255 非控制字符、SQL 绑定精确过滤；面板经 `toViewSnapshot` 裁剪（分布 ≤12、`Other` 合并、总和守恒）并用严格 parser 校验 |
+| Webview | 单例 `WebviewPanel`、每面板 128-bit base64url nonce、严格 CSP（`default-src 'none'`、仅本地 `dist/webview`）、精确键 fail-closed 消息；DOM API-only 渲染 + eslint 守卫；loading/empty/error/Retry 状态与键盘焦点 |
+| 命令/菜单 | 5 个命令与 manifest 逐字对齐；静态菜单 id/action；settings 更新只允许 `statusBarPeriod`/`statusBarCurrentProjectOnly`，仅已有 workspace 覆盖时写 workspace，否则 Global；test 模式无数据库仅固定 disabled 文案 |
+| 公开错误/tooltip | UI 永不转发原始 error/path/token；`projectPublicFailure` 固定英文文案（≤160）；tooltip 项目名走 `escapeMarkdownInline`（80 code point 上限），`MarkdownString.supportHtml=false/isTrusted=false` |
+| 可访问性/布局 | 来源仅 `--vscode-*` 主题色；table `th scope=col/row`、周小时 cell `role=img`+`aria-label`、details 数据表、reduced-motion；grid `minmax(min(Xrem,100%),1fr)`、bar row 可换行、局部 overflow-x |
+| 延后项 | `export` / `import` / `syncNow` 命令与状态栏同步入口延后到 P5/P7（不注册占位命令，主计划 P10 记录） |
+
 ## 依赖变更记录
 
 - P0：**零新增运行时依赖**。使用宿主内置 `node:sqlite` 与 `fetch`；`better-sqlite3`（Electron ABI/打包风险）、
@@ -231,3 +253,4 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 - P1：**零新增依赖**；`worker_threads`、`node:sqlite`、内置 esbuild 第二入口。
 - 证据：`bash scripts/preflight.sh --test`（真实宿主 98 passing）、`.omp/acceptance/p1-storage/`（本地不提交）。
 - P2：**零新增依赖**（`randomUUID`、`fs/promises`、`worker_threads` 均为内置）；证据 `bash scripts/preflight.sh --test`（真实宿主 153 passing）、`.omp/acceptance/p2-tracking/`。
+- P4：**零新增依赖**（图表用原生 DOM/SVG/CSS，webview 用 esbuild browser IIFE）；证据 `pnpm run compile`、`bash scripts/preflight.sh --test`（真实宿主 285 passing，隐私扫描通过）、`.omp/acceptance/p4-ui/`。

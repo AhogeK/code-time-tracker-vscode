@@ -4,14 +4,15 @@
 
 ## 当前状态
 
-P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）与
-P3 本地统计聚合（v0.5.1）已落地并合并：
+P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）、
+P3 本地统计聚合（v0.5.1）与 P4 状态栏/命令/统计 Webview（v0.6.0）已落地并合并：
 `src/extension.ts` 为薄入口，`src/common/`（配置/密钥/日志/错误/路径/平台/共享日期时间语法）、
 `src/storage/`（worker 连接 + RPC + 仓储 + 只读 schema 契约）、`src/tracking/`（纯状态机 + 宿主适配）、
-`src/stats/`（纯统计域 + 隔离展示映射）、`src/language/`（词表 v2 镜像）、`src/sync/server-url.ts`、
-本地门脚本均已实现并有测试。**UI/状态栏、同步引擎仍待实现**——
+`src/stats/`（纯统计域 + 隔离展示映射）、`src/ui/` 与 `src/webview/`（状态栏/命令/统计面板/前端协议）、
+`src/language/`（词表 v2 镜像）、`src/sync/server-url.ts`、本地门脚本均已实现并有测试。
+**同步引擎（P6/P7）与导入导出（P5）仍待实现**——
 下方宿主 API 模式是本仓库确立的强制约定（AGENTS.md §4）；尚未落地的部分在 `domains/` 与
-`techContext.md`「P0/P1 已决 / 尚需细化」中跟踪，不要在未实现前预写模式。
+`techContext.md`「已决 / 尚需细化」中跟踪，不要在未实现前预写模式。
 
 ### P0 已落地的横切模式
 
@@ -28,6 +29,23 @@ P3 本地统计聚合（v0.5.1）已落地并合并：
   由 P1 的 storage worker 独占（见下）。
 - **本地门**：`pnpm run preflight` = worktree guard + compile + 隐私扫描（失败只报位置，不回显内容）；
   `pnpm run check-worktree` 单独检查主工作树分支；`--test` 在链接 worktree 内自动从主工作树 cwd 启动宿主测试。
+
+### P4 已落地的 UI 模式
+
+- **UI 分两层**：纯模型/协议（`status-bar-model`、`stats-provider`、`statistics-html`、`public-errors`、
+  `webview/protocol`、`webview/render-model`、`stats/view-snapshot`）不 import `vscode` 可直接单测；
+  宿主适配（`status-bar`、`commands`、`statistics-panel`、`current-project`、`extension`）负责 API/生命周期。
+- **状态栏状态机**：`StatsProvider` 每次读先 `initialize()` 再 RPC；`StatusBarController` 以
+  `generation` 丢弃被新触发取代的在飞结果，`refresh()` 的单飞队列只在非 stale run 应用后向所有
+  waiters 返回该 run 的公开 failure；周期边界用真实 epoch 本地 `Date`，统计 RPC `nowMs` 用
+  `toWallClockMs`；定时器 `unref()` + `dispose()` 清理。
+- **Webview 安全模式**：单例 panel、每面板 nonce + 严格 CSP（`default-src 'none'`、仅本地
+  `dist/webview` 资源）；扩展↔webview 仅精确键类型化消息，解析器 fail-closed；`toViewSnapshot`
+  裁剪分布并严格校验（快照有界）；渲染只用 DOM API，eslint 禁止注入/导航危险 API；错误仅经
+  `projectPublicFailure` 固定文案，tooltip 项目名走 `escapeMarkdownInline`。
+- **命令/菜单**：静态 id/action 查表；settings 更新仅允许两键且按已有 workspace 覆盖决定写入目标；
+  命令与菜单 Refresh 共用 `refreshStatisticsSurfaces`；`export/import/syncNow` 延后到 P5/P7，不占位。
+- 细节与验收配方见 [`domains/ui/`](domains/ui/meta.md)。
 
 ### P3 已落地的统计模式
 
@@ -81,8 +99,9 @@ deactivate()        → 快速落盘已积累数据，立即返回（不等待�
 
 - 入口 `src/extension.ts`（`main: ./dist/extension.js`）保持**精简**：只做装配，业务逻辑进独立模块
 - 应用级状态由模块级单例持有；**禁止**把逻辑堆在 `activate()` 里
-- 命令 ID 与 `package.json` 的 `contributes.commands` **必须逐字一致**
-  （当前为 `code-time-tracker-vscode.showLog`；新增命令沿用 `code-time-tracker-vscode.<verb>`）
+- 命令 ID 与 `package.json` 的 `contributes.commands` **必须逐字一致**（当前 5 个：
+  `showLog` / `showStatistics` / `refreshStatistics` / `openSettings` / `statusBarMenu`；
+  新增命令沿用 `code-time-tracker-vscode.<verb>` 并同步 `CONTRIBUTED_COMMAND_IDS`）
 
 ## Disposable 所有权
 
@@ -120,9 +139,12 @@ deactivate()        → 快速落盘已积累数据，立即返回（不等待�
 ## 构建与模块形态
 
 ```
-src/**.ts  --esbuild(bundle, cjs, platform:node, external:vscode)-->  dist/extension.js
-src/**.ts  --tsc -p . --outDir out-->                                out/**      (测试)
+src/**.ts  --esbuild(node entries, cjs, external:vscode)-->  dist/extension.js + dist/storage-worker.js
+src/webview/**.ts --esbuild(browser iife)------------------>  dist/webview/main.js + main.css
+src/**.ts  --tsc -p . --outDir out-->                       out/**      (测试)
 ```
+- `pnpm run check-types` 同时检查 host `tsconfig.json` 与 DOM 隔离的 `tsconfig.webview.json` 与
+  `eslint src`；`pnpm run compile` 再跑双 esbuild。
 
 - `vscode` 是 `external`，运行时由宿主注入，**不得**打包
 - 源码用 ESM 语法（`import`/`export`）；产物为 CJS，由 esbuild 转换——两者不要混写 `require`
@@ -153,7 +175,7 @@ src/**.ts  --tsc -p . --outDir out-->                                out/**     
 | 宿主集成 | `@vscode/test-cli` + `@vscode/test-electron` | 命令注册、配置读取、SecretStorage、事件订阅 |
 
 纯逻辑必须与 `vscode` 模块**解耦**（不 import `vscode`），否则被迫走重量级宿主测试。
-当前脚手架只有宿主层示例（`src/test/extension.test.ts`）。
+当前已有大量纯逻辑单测与真实宿主测试（`src/test/*.test.ts`，285 passing；含 100k 行统计基准）。
 
 ## 架构层：体系与链路
 
