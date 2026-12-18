@@ -241,7 +241,7 @@ suite('Statistics panel controller', () => {
 		pending[0].reject(
 			new AppError({
 				code: 'DATABASE_ERROR',
-				message: 'failed reading /tmp/private/coding_data.db token=fake-token-value',
+				message: 'failed reading /tmp/private/coding_data.db token=leaked-token',
 			}),
 		);
 		await flushMicrotasks();
