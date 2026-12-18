@@ -1,4 +1,5 @@
 import { Worker } from 'worker_threads';
+import type { StatsSnapshot } from '../stats/models';
 import { AppError } from '../common/errors';
 import type {
 	BoundOwnerScope,
@@ -130,6 +131,10 @@ export class StorageClient {
 
 	async listSessionsForExport(startTime?: string, endTime?: string): Promise<readonly CodingSessionRecord[]> {
 		return this.request<readonly CodingSessionRecord[]>('listSessionsForExport', { startTime, endTime });
+	}
+
+	async computeStatsSnapshot(owner: OwnerScope, nowMs: number): Promise<StatsSnapshot> {
+		return this.request<StatsSnapshot>('computeStatsSnapshot', { owner, nowMs });
 	}
 
 	async listDirty(owner: OwnerScope): Promise<readonly CodingSessionRecord[]> {

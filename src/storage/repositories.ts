@@ -11,6 +11,7 @@ import type {
 	SessionCheckpointInput,
 	SyncedSessionInput,
 } from './models';
+import type { StatsRow } from '../stats/models';
 import { formatLocalDateTime, isValidSessionInterval, normalizeLocalDateTime } from './time';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -505,6 +506,28 @@ export function listSessionsForExport(
 		)
 		.all(...overlap.params);
 	return rows.map(mapSession);
+}
+
+/**
+ * Compact projection for local statistics: active rows visible to the owner scope only.
+ * No SQL ORDER BY — the pure statistics layer sorts deterministically in memory.
+ */
+export function listSessionFactsForStats(db: DatabaseSync, owner: OwnerScope): readonly StatsRow[] {
+	const predicate = ownerPredicate(owner);
+	const rows = db
+		.prepare(
+			`SELECT session_uuid AS sessionUuid, start_time AS startTime, end_time AS endTime,
+			        project_name AS projectName, language
+			 FROM coding_sessions WHERE is_deleted = 0${predicate.sql}`,
+		)
+		.all(...predicate.params);
+	return rows.map((row) => ({
+		sessionUuid: readString(row, 'sessionUuid'),
+		startTime: readString(row, 'startTime'),
+		endTime: readString(row, 'endTime'),
+		projectName: readString(row, 'projectName'),
+		language: readString(row, 'language'),
+	}));
 }
 
 export function listDirty(db: DatabaseSync, owner: OwnerScope): readonly CodingSessionRecord[] {

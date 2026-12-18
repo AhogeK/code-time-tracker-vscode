@@ -12,6 +12,7 @@ import {
 	insertSession,
 	listByTimeRange,
 	listDirty,
+	listSessionFactsForStats,
 	listSessionsForExport,
 	markDeleted,
 	markSynced,
@@ -567,6 +568,38 @@ suite('Storage repositories', () => {
 			assert.strictEqual(rows?.['n'], 1);
 			const stored = findBySessionUuid(db, sessionUuid);
 			assert.strictEqual(stored?.endTime, at(9, 0, 45));
+		});
+	});
+
+	test('should list compact session facts filtered by owner and active rows', async () => {
+		await withDatabase((db) => {
+			const own = insertSession(db, sessionInput(at(1), at(2)), OWNER_A);
+			const unowned = insertSession(db, sessionInput(at(2), at(3)), UNBOUND);
+			const other = insertSession(db, sessionInput(at(3), at(4)), OWNER_B);
+			const deleted = insertSession(db, sessionInput(at(4), at(5)), OWNER_A);
+			markSynced(db, [deleted.sessionUuid], OWNER_A, at(5));
+			markDeleted(db, deleted.sessionUuid, OWNER_A);
+
+			const factsA = listSessionFactsForStats(db, OWNER_A);
+			assert.deepStrictEqual(
+				factsA.map((fact) => fact.sessionUuid),
+				[own.sessionUuid, unowned.sessionUuid],
+			);
+			assert.deepStrictEqual(factsA[0], {
+				sessionUuid: own.sessionUuid,
+				startTime: at(1),
+				endTime: at(2),
+				projectName: 'demo',
+				language: 'typescript',
+			});
+
+			const factsB = listSessionFactsForStats(db, OWNER_B);
+			assert.deepStrictEqual(
+				factsB.map((fact) => fact.sessionUuid),
+				[unowned.sessionUuid, other.sessionUuid],
+			);
+			const factsAll = listSessionFactsForStats(db, UNBOUND);
+			assert.strictEqual(factsAll.length, 3);
 		});
 	});
 

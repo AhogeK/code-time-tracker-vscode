@@ -191,6 +191,18 @@ export function parseSaveSessionCheckpointParams(value: unknown): {
 	};
 }
 
+export function parseComputeStatsSnapshotParams(value: unknown): {
+	readonly owner: OwnerScope;
+	readonly nowMs: number;
+} {
+	const record = parseRecord(value, ['owner', 'nowMs'], 'computeStatsSnapshot');
+	const nowMs = parseNonNegativeInteger(record.nowMs, 'nowMs');
+	if (!Number.isSafeInteger(nowMs)) {
+		throw invalid('nowMs');
+	}
+	return { owner: parseOwnerScope(record.owner), nowMs };
+}
+
 export function parseFindBySessionUuidParams(value: unknown): { readonly sessionUuid: string } {
 	const record = parseRecord(value, ['sessionUuid'], 'findBySessionUuid');
 	return { sessionUuid: parseUuid(record.sessionUuid, 'sessionUuid') };
