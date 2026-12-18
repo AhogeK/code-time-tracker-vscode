@@ -1,6 +1,13 @@
 import { isAbsolute } from 'path';
 import { AppError } from '../common/errors';
-import type { BoundOwnerScope, ImportSessionInput, NewSessionInput, OwnerScope, SyncedSessionInput } from './models';
+import type {
+	BoundOwnerScope,
+	ImportSessionInput,
+	NewSessionInput,
+	OwnerScope,
+	SessionCheckpointInput,
+	SyncedSessionInput,
+} from './models';
 import { isValidSessionInterval, normalizeLocalDateTime } from './time';
 
 const FORBIDDEN_KEYS: readonly string[] = ['__proto__', 'constructor', 'prototype'];
@@ -155,6 +162,31 @@ export function parseInsertSessionParams(value: unknown): {
 	}
 	return {
 		input: { projectName, language, platform, ideName, ideVersion, startTime, endTime },
+		owner: parseOwnerScope(record.owner),
+	};
+}
+
+export function parseSaveSessionCheckpointParams(value: unknown): {
+	readonly input: SessionCheckpointInput;
+	readonly owner: OwnerScope;
+} {
+	const record = parseRecord(value, ['input', 'owner'], 'saveSessionCheckpoint');
+	const inputRecord = parseRecord(
+		record.input,
+		['sessionUuid', 'projectName', 'language', 'platform', 'ideName', 'ideVersion', 'startTimeMs', 'endTimeMs'],
+		'saveSessionCheckpoint.input',
+	);
+	return {
+		input: {
+			sessionUuid: parseUuid(inputRecord.sessionUuid, 'sessionUuid'),
+			projectName: parseString(inputRecord.projectName, 'projectName', 255),
+			language: parseString(inputRecord.language, 'language', 50),
+			platform: parseString(inputRecord.platform, 'platform', 50),
+			ideName: parseString(inputRecord.ideName, 'ideName', 100),
+			ideVersion: parseOptionalString(inputRecord.ideVersion, 'ideVersion', 50),
+			startTimeMs: parseNonNegativeInteger(inputRecord.startTimeMs, 'startTimeMs'),
+			endTimeMs: parseNonNegativeInteger(inputRecord.endTimeMs, 'endTimeMs'),
+		},
 		owner: parseOwnerScope(record.owner),
 	};
 }

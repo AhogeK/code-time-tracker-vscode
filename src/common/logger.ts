@@ -52,7 +52,8 @@ export function describeError(error: unknown): string {
 		return parts.join(' ');
 	}
 	if (error instanceof Error) {
-		return error.stack ?? `${error.name}: ${error.message}`;
+		// Never include the stack: it carries absolute file paths into logs.
+		return `${error.name}: ${error.message}`;
 	}
 	return String(error);
 }

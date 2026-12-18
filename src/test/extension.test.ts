@@ -1,5 +1,8 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
+import { currentDatabasePath } from '../common/paths';
+import * as path from 'path';
+import { isSeparateFromSharedDatabase, isTrackingActive, resolveDatabasePathForMode } from '../extension';
 
 const SHOW_LOG_COMMAND = 'code-time-tracker-vscode.showLog';
 
@@ -8,5 +11,54 @@ suite('Extension Test Suite', () => {
 		await vscode.commands.executeCommand(SHOW_LOG_COMMAND);
 		const commands = await vscode.commands.getCommands(true);
 		assert.ok(commands.includes(SHOW_LOG_COMMAND));
+	});
+
+	test('should not start tracking in the test mode without a dedicated test database', () => {
+		assert.strictEqual(isTrackingActive(), false);
+	});
+
+	test('should never use an environment override in production', () => {
+		const resolved = resolveDatabasePathForMode(vscode.ExtensionMode.Production, {
+			CTT_TEST_DATABASE_PATH: '/tmp/should-not-be-used.db',
+			CTT_DATABASE_PATH: '/tmp/should-not-be-used-either.db',
+		});
+		assert.strictEqual(resolved, currentDatabasePath());
+	});
+
+	test('should refuse a test database that points at the shared database', () => {
+		assert.strictEqual(
+			resolveDatabasePathForMode(vscode.ExtensionMode.Test, { CTT_TEST_DATABASE_PATH: currentDatabasePath() }),
+			undefined,
+		);
+		assert.strictEqual(resolveDatabasePathForMode(vscode.ExtensionMode.Test, {}), undefined);
+		assert.strictEqual(
+			resolveDatabasePathForMode(vscode.ExtensionMode.Test, { CTT_TEST_DATABASE_PATH: '   ' }),
+			undefined,
+		);
+	});
+
+	test('should refuse a test database that resolves to the shared database', () => {
+		const shared = currentDatabasePath();
+		assert.strictEqual(isSeparateFromSharedDatabase(shared), false);
+		assert.strictEqual(isSeparateFromSharedDatabase(path.join(path.dirname(shared), 'unused', '..', 'coding_data.db')), false);
+		assert.strictEqual(isSeparateFromSharedDatabase('/tmp/ctt-test.db'), true);
+	});
+
+	test('should accept an isolated test database', () => {
+		assert.strictEqual(
+			resolveDatabasePathForMode(vscode.ExtensionMode.Test, { CTT_TEST_DATABASE_PATH: '/tmp/ctt-test.db' }),
+			'/tmp/ctt-test.db',
+		);
+	});
+
+	test('should let a development host point at another database', () => {
+		assert.strictEqual(
+			resolveDatabasePathForMode(vscode.ExtensionMode.Development, { CTT_DATABASE_PATH: '/tmp/ctt-dev.db' }),
+			'/tmp/ctt-dev.db',
+		);
+		assert.strictEqual(
+			resolveDatabasePathForMode(vscode.ExtensionMode.Development, {}),
+			currentDatabasePath(),
+		);
 	});
 });

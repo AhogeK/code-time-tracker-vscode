@@ -6,6 +6,7 @@ export const STORAGE_METHODS = [
 	'dispose',
 	'getOrCreateInstallationId',
 	'insertSession',
+	'saveSessionCheckpoint',
 	'findBySessionUuid',
 	'findBySessionUuidForOwner',
 	'findBySessionUuids',
