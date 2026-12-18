@@ -5,6 +5,32 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-19
+
+### Added
+
+- Cloud-sync foundation commands: **Code Time Tracker: Bind API Key**, **Test Sync Connection**
+  and **Unbind API Key**, with the API key stored only in VS Code `context.secrets` and only a
+  12-character display prefix persisted for identification.
+- A unified sync HTTP boundary: canonical server URL and bound-origin checks, fail-closed proxy
+  detection, per-attempt timeout, retry rules for `429`, `403 AUTH_004` and `5xx` responses with
+  `Retry-After`/`retryAfter` delay handling, dual flat/wrapped error envelopes with safe `traceId`
+  retention, transparent gzip, and a 1 MiB response body cap.
+- Device registration against `/api/v1/devices` with bounded metadata and a single automatic
+  re-registration when the server reports `404 COMMON_002`.
+- A crash-safe, non-secret binding journal: bind stages the new key/config/state behind an
+  exclusive gate, same-origin account changes switch data before the candidate owner is
+  persisted, and startup recovery resolves interrupted binds (including the `cursorResetPending`
+  marker).
+- Actionable fixed sync error messages for invalid key format, unbound origin, unsupported proxy,
+  device conflict/revocation, rate limiting and unreadable binding state.
+
+### Changed
+
+- `codeTimeTracker.sync.enabled` description now documents that no background or automatic
+  network request is made while disabled, while an explicit Test Sync Connection can still probe
+  a bound key.
+
 ## [0.7.0] - 2026-12-19
 
 ### Added
