@@ -1,5 +1,6 @@
 import { Worker } from 'worker_threads';
-import type { StatsSnapshot } from '../stats/models';
+import type { StatsSnapshot, SummaryStats } from '../stats/models';
+import { parseStatsSnapshot, parseSummaryStats } from '../stats/view-snapshot';
 import { AppError } from '../common/errors';
 import type {
 	BoundOwnerScope,
@@ -135,6 +136,36 @@ export class StorageClient {
 
 	async computeStatsSnapshot(owner: OwnerScope, nowMs: number): Promise<StatsSnapshot> {
 		return this.request<StatsSnapshot>('computeStatsSnapshot', { owner, nowMs });
+	}
+
+	/** Bounded summary for the status bar; retries initialization through `initialize()`. */
+	async computeStatsSummary(
+		owner: OwnerScope,
+		nowMs: number,
+		projectName?: string,
+	): Promise<SummaryStats> {
+		const params = projectName === undefined ? { owner, nowMs } : { owner, nowMs, projectName };
+		const raw = await this.request<unknown>('computeStatsSummary', params);
+		const parsed = parseSummaryStats(raw);
+		if (parsed === null) {
+			throw new AppError({ code: 'UNKNOWN', message: 'Invalid statistics response.' });
+		}
+		return parsed;
+	}
+
+	/** Bounded UI view snapshot (distributions capped) for the statistics panel. */
+	async computeStatsViewSnapshot(
+		owner: OwnerScope,
+		nowMs: number,
+		projectName?: string,
+	): Promise<StatsSnapshot> {
+		const params = projectName === undefined ? { owner, nowMs } : { owner, nowMs, projectName };
+		const raw = await this.request<unknown>('computeStatsViewSnapshot', params);
+		const parsed = parseStatsSnapshot(raw);
+		if (parsed === null) {
+			throw new AppError({ code: 'UNKNOWN', message: 'Invalid statistics response.' });
+		}
+		return parsed;
 	}
 
 	async listDirty(owner: OwnerScope): Promise<readonly CodingSessionRecord[]> {

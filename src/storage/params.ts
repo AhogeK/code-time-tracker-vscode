@@ -204,6 +204,46 @@ export function parseComputeStatsSnapshotParams(value: unknown): {
 	return { owner: parseOwnerScope(record.owner), nowMs };
 }
 
+export interface ProjectFilteredStatsParams {
+	readonly owner: OwnerScope;
+	readonly nowMs: number;
+	readonly projectName?: string;
+}
+
+const PROJECT_NAME_CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+function parseProjectNameFilter(value: unknown): string | undefined {
+	if (value === undefined) {
+		return undefined;
+	}
+	if (
+		typeof value !== 'string' ||
+		value.length === 0 ||
+		value.length > 255 ||
+		value.trim().length === 0 ||
+		PROJECT_NAME_CONTROL_CHARS.test(value)
+	) {
+		throw invalid('projectName');
+	}
+	return value;
+}
+
+/**
+ * Parameters for the UI-facing filtered stats RPCs (`computeStatsSummary` and
+ * `computeStatsViewSnapshot`): `{owner, nowMs, projectName?}`. The project name is matched
+ * exactly against stored `project_name` values and is never concatenated into SQL.
+ */
+export function parseComputeStatsViewParams(value: unknown): ProjectFilteredStatsParams {
+	const record = parseRecord(value, ['owner', 'nowMs', 'projectName'], 'computeStatsView');
+	const nowMs = parseNonNegativeInteger(record.nowMs, 'nowMs');
+	if (!isSupportedWallClockMs(nowMs)) {
+		throw invalid('nowMs');
+	}
+	const owner = parseOwnerScope(record.owner);
+	const projectName = parseProjectNameFilter(record.projectName);
+	return projectName === undefined ? { owner, nowMs } : { owner, nowMs, projectName };
+}
+
 export function parseFindBySessionUuidParams(value: unknown): { readonly sessionUuid: string } {
 	const record = parseRecord(value, ['sessionUuid'], 'findBySessionUuid');
 	return { sessionUuid: parseUuid(record.sessionUuid, 'sessionUuid') };

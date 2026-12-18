@@ -7,6 +7,7 @@ import * as path from 'path';
 import {
 	isSeparateFromSharedDatabase,
 	isTrackingActive,
+	refreshStatisticsSurfaces,
 	resolveDatabasePathForMode,
 	selectedDatabasePath,
 } from '../extension';
@@ -18,6 +19,50 @@ suite('Extension Test Suite', () => {
 		await vscode.commands.executeCommand(SHOW_LOG_COMMAND);
 		const commands = await vscode.commands.getCommands(true);
 		assert.ok(commands.includes(SHOW_LOG_COMMAND));
+	});
+
+	test('should register all contributed commands in the test host', async () => {
+		const commands = await vscode.commands.getCommands(true);
+		for (const command of [
+			'code-time-tracker-vscode.showLog',
+			'code-time-tracker-vscode.showStatistics',
+			'code-time-tracker-vscode.refreshStatistics',
+			'code-time-tracker-vscode.openSettings',
+			'code-time-tracker-vscode.statusBarMenu',
+		]) {
+			assert.ok(commands.includes(command), command);
+		}
+	});
+
+	test('should refresh the status bar and any open panel through the shared refresh path', async () => {
+		let statusRefreshes = 0;
+		let panelRefreshes = 0;
+		let disabled = 0;
+		const failure = await refreshStatisticsSurfaces(
+			{
+				refresh: async () => {
+					statusRefreshes += 1;
+					return undefined;
+				},
+			},
+			{
+				refresh: () => {
+					panelRefreshes += 1;
+				},
+			},
+			() => {
+				disabled += 1;
+			},
+		);
+		assert.strictEqual(failure, undefined);
+		assert.strictEqual(statusRefreshes, 1);
+		assert.strictEqual(panelRefreshes, 1);
+		assert.strictEqual(disabled, 0);
+
+		await refreshStatisticsSurfaces(undefined, undefined, () => {
+			disabled += 1;
+		});
+		assert.strictEqual(disabled, 1);
 	});
 
 	test('should not start tracking in the test mode without a dedicated test database', () => {
