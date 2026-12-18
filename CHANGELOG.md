@@ -5,6 +5,15 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-18
+
+### Fixed
+
+- Second review round: plain-error messages are redacted and carry no stack; overlapping idle
+  ticks coalesce; a retry pass stops on a locked database; the test-mode path guard rejects
+  symlinks that resolve to the shared database; the selected database path is exposed for the
+  isolation assertion.
+
 ## [0.4.0] - 2026-12-18
 
 ### Added
