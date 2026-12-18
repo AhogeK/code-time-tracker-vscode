@@ -5,6 +5,25 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-18
+
+### Added
+
+- Local statistics domain (pure TypeScript, no `vscode` import): naive local wall-clock time ranges
+  (ISO Monday weeks, half-open bounds, 1–9 digit fractional timestamps, `toWallClockMs`), interval
+  merge/clip/split helpers, and eight views — summary (today/week/month/year/total/daily average),
+  yearly activity with streaks, recent 30 days, week-hour heatmap, overall hourly averages, and
+  language/project/time-of-day distributions — following the server merge/accumulate/average split
+  with largest-remainder apportionment and bounded input hardening.
+- Language vocabulary mirror matching ctt-server token rules (Java `isWhitespace` strip), lookup
+  kinds, dangling-alias reporting, and an isolated display-only VS Code language map with a fixed
+  78-ID audit matrix (63 hit / 12 non-language / 3 unmapped).
+- Storage `listSessionFactsForStats` compact projection and worker-side `computeStatsSnapshot` RPC,
+  so the extension host receives only the computed snapshot; owner scoping reuses the shared owner
+  predicate and deleted rows are excluded.
+- 100k-row statistics performance baseline (snapshot RPC median 312 ms / p95 346 ms) with query plan
+  recorded in `.omp/acceptance/p3-stats/performance.md` (not committed).
+
 ## [0.4.1] - 2026-12-18
 
 ### Fixed
