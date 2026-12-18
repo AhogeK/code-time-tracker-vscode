@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { parentPort } from 'worker_threads';
 import { AppError } from '../common/errors';
 import {
+	parseComputeStatsSnapshotParams,
 	parseCursorTimestampParams,
 	parseDeviceParams,
 	parseEmptyParams,
@@ -27,9 +28,11 @@ import {
 	type StorageRequest,
 	type StorageResponse,
 } from './protocol';
+import { computeStatsSnapshot } from '../stats/statistics';
 import { openCompatibleDatabase } from './database';
 import {
 	clearCursor,
+	listSessionFactsForStats,
 	findBySessionUuid,
 	findBySessionUuidForOwner,
 	findBySessionUuids,
@@ -113,6 +116,10 @@ function dispatch(request: StorageRequest): unknown {
 		case 'listSessionsForExport': {
 			const parsed = parseListSessionsForExportParams(params);
 			return listSessionsForExport(requireDatabase(), parsed.startTime, parsed.endTime);
+		}
+		case 'computeStatsSnapshot': {
+			const parsed = parseComputeStatsSnapshotParams(params);
+			return computeStatsSnapshot(listSessionFactsForStats(requireDatabase(), parsed.owner), parsed.nowMs);
 		}
 		case 'listDirty': {
 			const parsed = parseListDirtyParams(params);
