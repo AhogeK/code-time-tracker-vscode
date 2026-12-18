@@ -35,4 +35,4 @@
 | 状态栏菜单 Refresh 只刷新状态栏不刷新面板 | 菜单回调绕过了共享 refresh 路径 | 命令与菜单都走 `refreshStatisticsSurfaces(statusBar, panel, onStorageDisabled)`；见 extension 测试 |
 | test 模式下点击统计/菜单返回 disabled 文案 | 无专用 `CTT_TEST_DATABASE_PATH` 时扩展不创建 client 且不创建 item；命令按设计返回固定 disabled 消息 | 检查运行模式与 `resolveDatabasePathForMode`；不要为此在测试模式打开共享库 |
 | 隐私门（preflight）报新测试文件命中路径/token/邮箱 | `scripts/preflight.sh` 扫描 tracked+untracked 新文件/变更行 | 测试占位符避开家目录绝对路径、长 API key/token 前缀、JWT、长 Bearer、邮箱、`-100...` 长数字等模式；断言必须检查**实际注入**的同一个占位符（避免空断言） |
-| 宿主验收窗口被 yabai 固定/移动 | 本机 yabai 管理测试 VS Code 窗口 | 启动后用 `yabai -m query --windows` 找到本进程窗口 id，执行 `yabai -m window <id> --toggle float`，再截图/交互；不要把操作者自己的 VS Code 窗口算进去 |
+| 宿主验收窗口被 yabai 固定/移动/宽高异常 | 本机 yabai 管理测试 VS Code 窗口 | 启动后先按 PID `yabai -m query --windows` 查窗口 id/浮动状态/宽高；必要时 toggle float 并显式设置/确认正常宽高，再截图/交互；不要把操作者自己的 VS Code 窗口算进去 |

@@ -38,7 +38,8 @@
 | `listByTimeRange` / `listDirty` / `insertSession` | `OwnerScope` | bound: `(owner_user_id = ? OR owner_user_id IS NULL)` |
 | `markSynced` / `markDeleted` | `BoundOwnerScope` | bound 谓词 + `is_deleted=0`（delete 还需 `is_synced=1`） |
 | `upsertSyncedSessions` | `ownerUserId: string` | 冲突更新仅当既有行 clean 且 owner 为 NULL 或相同 |
-| `listSessionsForExport` | 无 scope | 未过滤、仅 active（P5 专用） |
+| `listSessionsForExport(start?, end?, limit?)` | 无 scope | active、重叠区间、按 `start_time, session_uuid` 排序，`limit` 1..`MAX_EXPORT_QUERY_LIMIT` |
+| `importSessions(records, owner)` | `OwnerScope` | 整批校验；1,000 行事务分块；按 `lower(session_uuid)` 候选键大小写不敏感去重，跳过已有/软删行 |
 | `findBySessionUuid` / `findBySessionUuids` | 无 scope | 未过滤（P7 applier 专用） |
 
 ## 测试与基准

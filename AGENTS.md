@@ -181,9 +181,11 @@
   `SKILL_GRAPH.md` 每周或阶段收口对账一次，无变化明确写明。
 - **子任务只读**：审查/调查/explore/scout 严格只读，禁 `--fix`、格式化写盘、写文件；验证只用只读检查
   （`tsc --noEmit`、不带 `--fix` 的 lint）。实现与评审角色分离，写集不重叠；共享文件由主 agent 指定 owner。
-- **真实宿主验收（本机含 yabai）**：Extension Development Host 用独立 profile/数据库；窗口被 yabai
-  管理会固定布局时，先按本进程 PID 找到窗口 id 并 `yabai -m window <id> --toggle float`（或使测试
-  VS Code 不受管理）再截图/交互；结束后按记录的 PID 清理，绝不触碰操作者自己的窗口。
+- **真实宿主验收（本机含 yabai）**：Extension Development Host 用独立 profile/数据库；启动后**先**
+  按本进程 PID 查 `yabai -m query --windows --pid <pid>`，确认窗口 id、当前 `is-floating` 与宽高，
+  再决定 `yabai -m window <id> --toggle float`（或让测试窗口不受 yabai 管理）并显式设置/确认合适的
+  正常宽高，确认浮动与尺寸后才截图/交互；不得假设启动后的默认尺寸或忽略 yabai 平铺。结束后按记录的
+  PID 与窗口 id 清理并复查，绝不触碰操作者自己的窗口。
 - **测试隐私占位符**：单元/宿主测试中的假路径、假凭据必须避开本地隐私门模式（家目录绝对路径、
   长 API key/token 前缀、JWT、长 `Bearer`、邮箱、`-100...` 长数字等），且断言必须检查
   实际注入的同一个值；新增测试不得让 `scripts/preflight.sh` 隐私扫描失败。

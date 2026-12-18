@@ -41,7 +41,8 @@
 - `OwnerScope` 必须显式传入；bound 谓词 `(owner_user_id = ? OR owner_user_id IS NULL)`，unbound 不过滤。
 - `markSynced`/`markDeleted` 只接受 `BoundOwnerScope`；`upsertSyncedSessions` 要求 bound `ownerUserId`。
 - 查询：`findBySessionUuid` 未过滤（仅 P7 applier）；`findBySessionUuidForOwner` 给 UI/统计；
-  `findBySessionUuids` 批量未过滤（P7 分页）；`listSessionsForExport` 独立未过滤（P5 专用）。
+  `findBySessionUuids` 批量未过滤（P7 分页）；`listSessionsForExport` 独立未过滤（P5 专用）；
+  导出支持重叠范围与可选 limit，导入先按 `lower(session_uuid)` 候选集大小写不敏感去重，保留既有行。
 - 写入：新本地会话 owner=bound userId 或 NULL；pull upsert/import 盖对应 owner；`markSynced` 盖 owner。
 - **写路径 owner 谓词与读路径不同（fail-closed）**：`saveSessionCheckpoint` 更新行时，bound 只许
   `owner_user_id IS NULL OR = userId`，unbound 只许 `owner_user_id IS NULL`（unbound 不得改写已被账号占有的行）；

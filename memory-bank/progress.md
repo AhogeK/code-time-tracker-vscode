@@ -17,6 +17,7 @@
 | **P2 活动采集与追踪（事件门控 + 空闲检测 + 会话切分 + checkpoint）** | ✅ 完成（PR #3，v0.4.1） | 0.4.1 |
 | **P3 本地统计聚合（墙钟时间、8 类视图、语言展示归一、worker 快照 RPC）** | ✅ 完成（PR #4，v0.5.1） | 0.5.1 |
 | **P4 状态栏、命令与统计视图（状态栏/菜单/Webview/快照 RPC/可访问性/实机验收）** | ✅ 完成（PR #11 + master PR #12，v0.6.0） | 0.6.0 |
+| **P5 导入/导出与数据保全（兼容 JSON/worker/原子导出/导入去重/菜单命令）** | ✅ 完成（PR #13 + master PR #14，v0.7.0） | 0.7.0 |
 | SQLite 对接（与插件端同一个库） | ✅ 完成（P1） | 0.3.0 |
 | 统计与状态栏 | ✅ 完成（P3 统计 + P4 UI，v0.6.0） | 0.6.0 |
 | 云同步（ctt-server 对接） | ⏳ 未开始 | — |
@@ -82,6 +83,22 @@
 - 提交：`b9ec2f3`（代码）→ `0ed391a`（0.4.0）→ `3eec352`（复评修复）→ `b5758af`（0.4.1）→ 本记忆提交；
   PR #3 rebase 合并，worktree/branch 已清理。新领域 `domains/tracking/` 五件套。
 
+### P5 导入/导出与数据保全（2026-12-19，第 15 轮）
+
+- 落地 `src/import-export/**`（格式/worker/协议/客户端/服务/错误）与 `src/ui/data-transfer*.ts`，
+  `esbuild.js` 增加 `data-transfer-worker`；存储补充 `listSessionsForExport` 可选 `limit` 与
+  `importSessions` 大小写不敏感候选去重；命令/菜单/扩展接线 Export Data / Import Data。
+- 语义：插件 `exportVersion: "1.0"` 精确键格式、20 MiB / 50,000 会话上限、worker 线程解析/序列化
+  与固定错误白名单；同目录 `0o600` 独占临时文件 + rename 原子导出，保护活动/默认共享库及 sidecar、
+  symlink/hardlink/大小写/`..` 别名；导入整批预检、1,000 行事务分块、跳过已有/软删 UUID、保留原
+  UUID/语言/user_id、新行 owner=NULL/is_synced=0；单飞与导入后刷新状态栏/面板。
+- 评审：逻辑/标准/安全三路两轮独立评审，round-2 修复后全部 APPROVE（SQL 候选键、默认库保护、
+  `realpathSync.native`、年份 4 位、worker 回包二次校验、FIFO/边界测试）。
+- 验证：`bash scripts/preflight.sh --test` exit 0；真实宿主 340 passing；最终代码真实宿主导出 2 条/
+  导入 2 条跳过 1 条重复，数据库/状态栏结果与 `.omp/acceptance/p5-import-export/` 截图归档。
+- 提交：`8d3b7ff`（代码）→ `dbf9f25`（版本 0.7.0）合并 develop；master 交付 `78f25d5` → `835591d`。
+  新领域 `domains/import-export/` 五件套；AGENTS §7 收紧 yabai 启动后窗口检查规则。
+
 ### P4 状态栏、命令与统计视图（2026-12-18，第 14 轮）
 
 - 落地状态栏、命令/静态菜单、统计 Webview、公开错误投影与展示转义；新增 `computeStatsSummary`/
@@ -119,7 +136,7 @@
 
 ## 进行中
 
-- **P5 导入/导出与数据保全**：待开始（见主计划 P5 与 `.omp/plans/`）。
+- **P6 同步基础设施**：待开始（见主计划 P6 与 `.omp/plans/`）。
 
 ## Backlog
 

@@ -78,7 +78,7 @@ done
 | 宿主测试 | `pnpm run test`（真实下载并驱动 VS Code）；链接 worktree 从主仓库 cwd 用 `--config .worktrees/<name>/.vscode-test.mjs` |
 | 本地门禁 | `pnpm run preflight` = worktree guard + compile + 隐私扫描；`bash scripts/preflight.sh --test` 再跑宿主测试 |
 | 扩展实机行为 | VS Code 中 `F5` → Extension Development Host，手动执行命令并观察 |
-| 本机 yabai 宿主验收 | 启动隔离 profile 的 Extension Development Host 后，按本进程 PID 查 `yabai -m query --windows` 取窗口 id，先 `yabai -m window <id> --toggle float`（确认浮动）再截图/缩放/交互；不要把操作者自己的 VS Code 窗口纳入测试，结束按 PID 清理 |
+| 本机 yabai 宿主验收 | 启动隔离 profile 的 Extension Development Host 后，先按本进程 PID 查 `yabai -m query --windows --pid <pid>` 的窗口 id/`is-floating`/宽高；按需 `yabai -m window <id> --toggle float`（或不受管理）并显式设置/确认正常宽高后才截图/缩放/交互；不要把操作者自己的 VS Code 窗口纳入测试，结束按 PID 清理 |
 | 扩展日志 | Output 面板选中扩展的输出通道（`LogOutputChannel`） |
 
 **提交前必跑**：`pnpm run preflight`（内含 `pnpm run compile`）。仅类型通过不够 —— lint 会拦住未使用的变量与风格漂移。

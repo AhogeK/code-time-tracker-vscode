@@ -51,9 +51,9 @@
    `--extensions-dir`。
 3. 启动 Extension Development Host（unpacked VS Code 的 `Code --extensionDevelopmentPath= ... --new-window`），
    记录本进程 PID，等待窗口出现。
-4. **yabai 环境**：用 `yabai -m query --windows` 按本进程 PID 找到窗口 id，执行
-   `yabai -m window <id> --toggle float`（确认 `is-floating=true`）后再截图/缩放/移动窗口；
-   绝不操作操作者自己的 VS Code 窗口。
+4. **yabai 环境**：启动后先用 `yabai -m query --windows --pid <pid>` 查窗口 id、当前
+   `is-floating` 与宽高；按需要 toggle float（或让测试窗口不受 yabai 管理）并显式设置/确认合适宽高，
+   确认浮动与尺寸后再截图/缩放/移动窗口；绝不操作操作者自己的 VS Code 窗口。
 5. 覆盖真实表面：状态栏值/菜单/周期与项目切换（确认未写 `.vscode/settings.json`）、面板八类视图、
    深/浅主题、200% zoom、窄宽度、键盘打开数据表、错误/空状态与 Retry、关闭/重开、deactivate。
    截图保存到 `.omp/acceptance/<stage>/shots/`，操作记录写 `acceptance.md`。

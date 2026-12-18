@@ -9,7 +9,9 @@
 |---|---|
 | `src/ui/status-bar.ts` | `StatusBarController`：`refresh`/`dispose`/generation/waiter、周期边界与 30 s timer、编辑器 debounce、`STATUS_REFRESH_INTERVAL_MS=30_000`、`MAX_TIMER_DELAY_MS=2_147_483_647`、`EDITOR_DEBOUNCE_MS=250` |
 | `src/ui/status-bar-model.ts` | `STATUS_BAR_PERIOD_LABELS`、`buildStatusBarContent`、`buildUnavailableStatus`、`nextBoundaryEpochMs`、`settingsUpdateTarget`、loading/unavailable 固定文本 |
-| `src/ui/commands.ts` | `CONTRIBUTED_COMMAND_IDS`（5 个）、`buildStatusBarMenuItems`、`resolveMenuAction`、`runStatusBarMenu`、`updateWindowSetting`、`openExtensionSettings`、`registerCommands` |
+| `src/ui/commands.ts` | `CONTRIBUTED_COMMAND_IDS`（7 个）、`buildStatusBarMenuItems`、`resolveMenuAction`、`runStatusBarMenu`、`updateWindowSetting`、`openExtensionSettings`、`registerCommands` |
+| `src/ui/data-transfer.ts` | 导出/导入命令流程、日期范围输入、单飞、固定错误与导入后刷新 |
+| `src/ui/data-transfer-vscode.ts` | 保存/打开对话框、InputBox、Progress 与刷新适配 |
 | `src/ui/current-project.ts` | `projectNameForDocument`、`resolveProjectNameForEditor`、`resolveCurrentProjectName` |
 | `src/ui/stats-provider.ts` | `StatsProvider`/`createStatsProvider`：`initialize()` + `summary`/`viewSnapshot`，RPC 用 `toWallClockMs`，`generatedAtMs` 真实 epoch |
 | `src/ui/statistics-html.ts` | `buildStatisticsHtml`、`escapeHtml`：严格 CSP/nonce 模板 |
@@ -26,13 +28,14 @@
 ## 命令与设置
 
 - 命令：`code-time-tracker-vscode.showLog`、`.showStatistics`、`.refreshStatistics`、`.openSettings`、
-  `.statusBarMenu`（顺序与 `package.json` `contributes.commands` 一致）。
-- 延迟项（不在 P4 注册）：`export`、`import`、`syncNow`，随 P5/P7 落地并在 P10 记录；同步菜单项同。
+  `.statusBarMenu`、`.exportData`、`.importData`（顺序与 `package.json` `contributes.commands` 一致）。
+- 延迟项（不在 P5 注册）：`syncNow`，随 P7 落地并在 P10 记录；同步菜单项同。
 - 设置键：`statusBarPeriod`（`total|today|thisWeek|thisMonth|thisYear`，默认 `today`）、
   `statusBarCurrentProjectOnly`（boolean，默认 `false`）；`updateWindowSetting` 仅允许这两个键，
   workspace 已有覆盖才写 Workspace，否则 Global。
 - 菜单静态项 id：`period:<period>`、`toggle:currentProjectOnly`、`separator`、`action:refresh`、
-  `action:showStatistics`、`action:openSettings`、`action:showLog`。
+  `action:showStatistics`、`action:exportData`、`action:importData`、`action:openSettings`、
+  `action:showLog`。
 
 ## 协议与常量
 

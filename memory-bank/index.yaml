@@ -5,7 +5,7 @@
 # 新增/删除/改名知识文件，或改变职责时同轮更新本文件；不记录行数。
 
 version: 2
-generated: '2026-12-18'
+generated: '2026-12-19'
 
 purpose: >
   先判断该读哪个文件，再只读命中项；不为了找答案而遍历目录树。
@@ -165,6 +165,7 @@ entries:
       - 'owner 作用域与账号切换原语'
       - '游标读写与 overwrite 语义'
       - '本地导入导出存储原语'
+      - '导出 limit 与会话范围、导入大小写不敏感去重'
     read_when: '实现或调试共享 SQLite 存储层、仓储与 worker RPC 时'
     source_of_truth: 'src/storage/** 源码 + 独立评审记录'
 
@@ -200,8 +201,21 @@ entries:
       - '命令/菜单/settings 写入目标与延后命令'
       - 'tooltip 转义、公开错误、a11y/响应式布局'
       - '真实宿主（yabai）验收与隐私测试占位符'
+      - '导入导出命令与菜单入口'
     read_when: '实现、调试或验收状态栏、命令、统计面板或 Webview 时'
     source_of_truth: 'src/ui/** + src/webview/** + src/stats/view-snapshot.ts + 独立评审记录'
+
+  - id: 'domain.import-export'
+    path: 'memory-bank/domains/import-export/'
+    answers:
+      - '插件兼容 JSON 格式与字段校验'
+      - '导入导出上限与 worker 边界'
+      - '原子导出与受保护数据库/别名目标'
+      - '导入分块、去重、owner 标记与部分失败'
+      - '导入导出命令、对话框与错误文案'
+      - '真实宿主导入导出验收与 yabai 窗口'
+    read_when: '实现、调试或验收 JSON 导入导出与数据迁移时'
+    source_of_truth: 'src/import-export/** + src/ui/data-transfer*.ts + 独立评审记录'
 
   - id: 'skills'
     path: 'SKILL_GRAPH.md'

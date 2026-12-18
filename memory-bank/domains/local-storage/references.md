@@ -28,12 +28,12 @@
 | `findBySessionUuid(uuid)` / `findBySessionUuidForOwner(uuid, owner)` | `CodingSessionRecord \| null` |
 | `findBySessionUuids(uuids)` | `CodingSessionRecord[]` |
 | `listByTimeRange(start, end, owner)` | `CodingSessionRecord[]`（半开重叠，active） |
-| `listSessionsForExport(start?, end?)` | `CodingSessionRecord[]`（未过滤，active） |
+| `listSessionsForExport(start?, end?, limit?)` | `CodingSessionRecord[]`（未过滤，active，重叠半开区间，可选 limit） |
 | `listDirty(owner)` | `CodingSessionRecord[]`（active unsynced） |
 | `markSynced(uuids, owner, syncedAt)` | `number`（变更行数） |
 | `markDeleted(uuid, owner)` | `boolean`（仅 clean 行） |
 | `upsertSyncedSessions(records, ownerUserId)` | `{applied, skipped}` |
-| `importSessions(records, owner)` | `{inserted, skipped}`（任一非法→整批拒绝） |
+| `importSessions(records, owner)` | `{inserted, skipped}`（任一非法→整批拒绝；UUID 大小写不敏感去重，保留原文本） |
 | `switchAccount(previousUserId, installationId, deviceId, syncedAt)` | `{claimed, markedSynced, cursorRowsDeleted}` |
 | `getPullCursor(deviceId)` / `setPullCursor(installationId, deviceId, changeId, updatedAt, overwrite?)` / `clearCursor(deviceId)` | `number` / `void` / `void` |
 | `getLastPushAt` / `setPushAt` / `getLastSyncAt` / `setLastSyncAt` | `string \| null` / `void` |
