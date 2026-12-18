@@ -5,6 +5,40 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-19
+
+### Added
+
+- JetBrains-plugin-compatible JSON export and import commands (`Export Data`, `Import Data`),
+  also exposed through the status bar menu: export all active sessions or an inclusive local
+  date range, import with duplicate UUID skipping, fixed actionable errors and result counts.
+- A bounded data-transfer worker thread for UTF-8 validation, JSON parsing and serialization
+  (20 MiB and 50,000-session caps, worker heap limits, timeout, fail-closed response and error
+  message checks); no large parsing runs on the extension host UI thread.
+- Atomic export via a same-directory exclusive temp file and rename, with active/shared
+  database and `-journal`/`-wal`/`-shm` sidecar protection (canonical paths, case-insensitive
+  comparison on macOS/Windows, and file-identity checks against symlink/hardlink aliases).
+- Import validation before any database write, 1,000-row transactional chunks, owner scope
+  stamping and dirty-state preservation; imported rows keep their original UUID text, native
+  language, user id and plugin fields while existing rows are never overwritten.
+- Case-insensitive UUID collision dedupe in the import transaction across pre-existing,
+  mixed-case and soft-deleted rows; `listSessionsForExport` now supports a bounded optional
+  `limit` for the export query cap.
+
+### Changed
+
+- Export/import progress runs non-cancellably with single-flight protection against overlapping
+  transfers; importing refreshes the status bar and any open statistics panel.
+- README documents the transfer file format, caps, privacy behavior and seconds-precision
+  timestamp handling.
+
+### Fixed
+
+- Storage and statistics local date-time formatters now zero-pad four-digit years (e.g. `0100`),
+  so accepted civil dates and imported/exported timestamps round-trip consistently.
+- Path comparison now preserves kernel symlink-plus-`..` semantics and handles case-insensitive
+  macOS/Windows filesystems, tightening the shared-database isolation guard.
+
 ## [0.6.0] - 2026-12-18
 
 ### Added
@@ -158,7 +192,8 @@ repository, toolchain, and community baseline.
   and `SECURITY.md`
 - Project `README.md` describing scope, requirements, and milestones
 
-[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.7.0
 [0.6.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.6.0
 [0.5.1]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.5.1
 [0.5.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.5.0
