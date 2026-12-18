@@ -10,12 +10,13 @@ Part of the **Code Time Tracker** family — a VS Code extension sharing the
 [ctt-web](https://github.com/AhogeK/ctt-web) dashboard with the
 [JetBrains plugin](https://github.com/AhogeK/code-time-tracker).
 
-> **Status: early development.** At `v0.5.1` the extension has its engineering foundation
+> **Status: early development.** At `v0.6.0` the extension has its engineering foundation
 > (configuration, logging, redaction, shared-database contract, local gates), a
-> worker-thread-owned storage layer for the shared SQLite database, automatic activity tracking
-> that writes sessions to it, and the local statistics computation (summary, heatmaps, streaks,
-> distributions); the statistics UI and sync are not implemented yet. Follow the milestones below,
-> or watch the repository for the first functional release.
+> worker-thread-owned storage layer for the shared SQLite database, automatic activity tracking,
+> local statistics computation, and the VS Code status bar and statistics webview (summary,
+> heatmaps, distributions and accessible data tables); import/export and cloud sync are not
+> implemented yet. Follow the milestones below, or watch the repository for the first functional
+> release.
 
 ## Why this exists
 
@@ -70,9 +71,9 @@ dist/                     # bundled output (generated)
 ## Milestones
 
 - [x] Repository initialized
-- [ ] Local tracking core — activity capture, idle detection, session splitting
-- [ ] Statistics and status bar
-- [ ] Local storage layer
+- [x] Local tracking core — activity capture, idle detection, session splitting
+- [x] Statistics and status bar
+- [x] Local storage layer
 - [ ] Cloud sync with ctt-server
 
 ## Contributing

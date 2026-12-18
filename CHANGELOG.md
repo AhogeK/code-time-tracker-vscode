@@ -5,6 +5,30 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-18
+
+### Added
+
+- Local statistics status bar item for Total / Today / This Week / This Month / This Year with a
+  Current Project Only scope, click menu for period, scope, refresh, statistics, settings and log,
+  real-epoch period boundary timers, debounced active-editor updates and coalesced refreshes that
+  drop stale results.
+- Contributed commands: Show Statistics, Refresh Statistics, Open Settings and Open Status Bar
+  Menu; storage-backed failures show fixed public text without raw errors.
+- Statistics webview panel with strict CSP and per-panel nonce, typed fail-closed message
+  validation, summary cards, yearly activity heatmap, 30-day bars, hourly views, language/project/
+  time-of-day distributions, data tables and theme/responsive styling.
+- Filtered local summary and view-snapshot RPCs, bounded strict snapshot validators, a shared
+  stats-provider gateway with initialization recovery, Markdown-escaped tooltips and public error
+  projection.
+- Unit and host coverage for protocol validation, panel lifecycle, status-bar timers/races,
+  command/menu wiring, snapshot bounds and round trips.
+
+### Changed
+
+- The statistics UI and status bar are now available in VS Code; import/export and sync commands
+  remain deferred to their milestones.
+
 ## [0.5.1] - 2026-12-18
 
 ### Fixed
@@ -134,7 +158,8 @@ repository, toolchain, and community baseline.
   and `SECURITY.md`
 - Project `README.md` describing scope, requirements, and milestones
 
-[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.6.0
 [0.5.1]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.5.1
 [0.5.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.5.0
 [0.4.1]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.4.1
