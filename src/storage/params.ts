@@ -7,6 +7,7 @@ import {
 	type NewSessionInput,
 	type OwnerScope,
 	type SessionCheckpointInput,
+	type SyncedMarkRow,
 	type SyncedSessionInput,
 } from './models';
 import { isSupportedWallClockMs } from '../stats/time-range';
@@ -320,6 +321,26 @@ export function parseMarkSyncedParams(value: unknown): {
 	};
 }
 
+export function parseMarkSyncedIfUnchangedParams(value: unknown): {
+	readonly rows: readonly SyncedMarkRow[];
+	readonly owner: BoundOwnerScope;
+	readonly syncedAt: string;
+} {
+	const record = parseRecord(value, ['rows', 'owner', 'syncedAt'], 'markSyncedIfUnchanged');
+	return {
+		rows: parseRecordArray(record.rows, 'rows').map((entry, index) => {
+			const row = parseRecord(entry, ['sessionUuid', 'syncVersion', 'lastModified'], `rows[${index}]`);
+			return {
+				sessionUuid: parseUuid(row.sessionUuid, `rows[${index}].sessionUuid`),
+				syncVersion: parseNonNegativeInteger(row.syncVersion, `rows[${index}].syncVersion`),
+				lastModified: parseTimestamp(row.lastModified, `rows[${index}].lastModified`),
+			};
+		}),
+		owner: parseBoundOwnerScope(record.owner),
+		syncedAt: parseTimestamp(record.syncedAt, 'syncedAt'),
+	};
+}
+
 export function parseMarkDeletedParams(value: unknown): {
 	readonly sessionUuid: string;
 	readonly owner: BoundOwnerScope;
@@ -447,6 +468,18 @@ export function parseSwitchAccountParams(value: unknown): {
 export function parseDeviceParams(value: unknown, method: string): { readonly deviceId: string } {
 	const record = parseRecord(value, ['deviceId'], method);
 	return { deviceId: parseUuid(record.deviceId, 'deviceId') };
+}
+
+export function parseGetPullCursorParams(value: unknown): {
+	readonly deviceId: string;
+	readonly userId?: string;
+} {
+	const record = parseRecord(value, ['deviceId', 'userId'], 'getPullCursor');
+	const deviceId = parseUuid(record.deviceId, 'deviceId');
+	if (record.userId === undefined) {
+		return { deviceId };
+	}
+	return { deviceId, userId: parseUuid(record.userId, 'userId') };
 }
 
 export function parseSetPullCursorParams(value: unknown): {

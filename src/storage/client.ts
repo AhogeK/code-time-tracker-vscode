@@ -9,6 +9,7 @@ import type {
 	NewSessionInput,
 	OwnerScope,
 	SessionCheckpointInput,
+	SyncedMarkRow,
 	SyncedSessionInput,
 } from './models';
 import {
@@ -180,6 +181,14 @@ export class StorageClient {
 		return this.request<number>('markSynced', { sessionUuids, owner, syncedAt });
 	}
 
+	async markSyncedIfUnchanged(
+		rows: readonly SyncedMarkRow[],
+		owner: BoundOwnerScope,
+		syncedAt: string,
+	): Promise<number> {
+		return this.request<number>('markSyncedIfUnchanged', { rows, owner, syncedAt });
+	}
+
 	async markDeleted(sessionUuid: string, owner: BoundOwnerScope): Promise<boolean> {
 		return this.request<boolean>('markDeleted', { sessionUuid, owner });
 	}
@@ -213,8 +222,9 @@ export class StorageClient {
 		);
 	}
 
-	async getPullCursor(deviceId: string): Promise<number> {
-		return this.request<number>('getPullCursor', { deviceId });
+	async getPullCursor(deviceId: string, userId?: string): Promise<number> {
+		const params = userId === undefined ? { deviceId } : { deviceId, userId };
+		return this.request<number>('getPullCursor', params);
 	}
 
 	async setPullCursor(

@@ -17,6 +17,7 @@ export const STORAGE_METHODS = [
 	'computeStatsViewSnapshot',
 	'listDirty',
 	'markSynced',
+	'markSyncedIfUnchanged',
 	'markDeleted',
 	'upsertSyncedSessions',
 	'importSessions',

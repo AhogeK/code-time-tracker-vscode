@@ -52,6 +52,13 @@ export interface SyncedSessionInput {
 	readonly syncVersion: number;
 }
 
+/** Guarded clean-mark identity captured from a push snapshot. */
+export interface SyncedMarkRow {
+	readonly sessionUuid: string;
+	readonly syncVersion: number;
+	readonly lastModified: string;
+}
+
 /**
  * Input for P2 tracking checkpoints; the caller owns the session identity.
  *

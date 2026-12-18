@@ -97,6 +97,54 @@ suite('Sync state store', () => {
 		assert.deepStrictEqual(state.pendingBinding, { status: 'invalid' });
 	});
 
+	test('should round-trip the pending replay marker outside binding snapshots', async () => {
+		const memento = new MemoryMemento();
+		const state = new SyncStateStore(memento);
+		assert.strictEqual(state.pendingReplay, undefined);
+		const marker = {
+			userId: USER_A,
+			deviceId: '11111111-1111-4111-8111-111111111111',
+			fromChangeId: 42,
+		};
+		await state.setPendingReplay(marker);
+		assert.deepStrictEqual(state.pendingReplay, marker);
+		const snapshot = await state.snapshot(true);
+		assert.strictEqual('pendingReplay' in snapshot, false);
+		await state.setPendingReplay(undefined);
+		assert.strictEqual(state.pendingReplay, undefined);
+		await state.setPendingReplay(marker);
+		await state.restore(snapshot);
+		assert.deepStrictEqual(state.pendingReplay, marker);
+	});
+
+	test('should ignore malformed pending replay markers and reject invalid writes', async () => {
+		const memento = new MemoryMemento();
+		const state = new SyncStateStore(memento);
+		const deviceId = '11111111-1111-4111-8111-111111111111';
+		const badValues: unknown[] = [
+			null,
+			[],
+			'raw',
+			{ userId: 'bad', deviceId, fromChangeId: 1 },
+			{ userId: USER_A, deviceId: 'bad', fromChangeId: 1 },
+			{ userId: USER_A, deviceId, fromChangeId: -1 },
+			{ userId: USER_A, deviceId, fromChangeId: 1.5 },
+			{ userId: USER_A, deviceId, fromChangeId: Number.MAX_SAFE_INTEGER + 1 },
+			{ userId: USER_A, deviceId, fromChangeId: '1' },
+			{ userId: USER_A, deviceId, fromChangeId: 1, extra: true },
+		];
+		for (const bad of badValues) {
+			memento.values.set(SYNC_STATE_KEYS.pendingReplay, bad);
+			assert.strictEqual(state.pendingReplay, undefined);
+		}
+		for (const bad of badValues.slice(3)) {
+			await assert.rejects(
+				() => state.setPendingReplay(bad as never),
+				/Invalid pending replay marker/,
+			);
+		}
+	});
+
 	test('should reject invalid values on write and never store raw keys', async () => {
 		const memento = new MemoryMemento();
 		const state = new SyncStateStore(memento);
