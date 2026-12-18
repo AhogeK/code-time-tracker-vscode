@@ -459,13 +459,17 @@ suite('Sync binding service', () => {
 		assert.strictEqual(await malformed.keyStore.get(), KEY_A);
 		assert.deepStrictEqual(malformed.state.pendingBinding, { status: 'invalid' });
 
-		// The explicit unbind is the user-facing escape hatch for an unusable journal.
+		// The explicit unbind is the user-facing escape hatch for an unusable journal: an
+		// unreadable journal cannot tell whether a staged owner ever switched, so the owner is
+		// discarded and the next bind must reset the cursor.
 		await malformed.service.unbindApiKey();
 		assert.strictEqual(await malformed.keyStore.get(), undefined);
 		assert.deepStrictEqual(malformed.state.pendingBinding, { status: 'none' });
 		assert.strictEqual(malformed.state.boundOrigin, undefined);
 		assert.strictEqual(malformed.state.keyPrefix, undefined);
-		assert.strictEqual(malformed.state.serverUserId, USER_A);
+		assert.strictEqual(malformed.state.serverUserId, undefined);
+		assert.strictEqual(malformed.state.serverUserIdOrigin, undefined);
+		assert.strictEqual(malformed.state.cursorResetPending, true);
 	});
 
 	test('should keep journal on clear failure after switch, then recover idempotently', async () => {
@@ -608,6 +612,13 @@ suite('Sync binding service', () => {
 		await assert.rejects(
 			() => unbound.service.assertSyncReady(),
 			(error: unknown) => error instanceof AppError && error.code === 'SYNC_NOT_CONFIGURED',
+		);
+
+		const malformedKey = makeHarness();
+		await seedBound(malformedKey, USER_A, ORIGIN_A, 'cttak_bad');
+		await assert.rejects(
+			() => malformedKey.service.assertSyncReady(),
+			(error: unknown) => error instanceof AppError && error.code === 'SYNC_INVALID_KEY',
 		);
 	});
 });

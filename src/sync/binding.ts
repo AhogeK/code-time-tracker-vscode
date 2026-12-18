@@ -277,6 +277,8 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 		if (deps.setSyncEnabled !== undefined) {
 			await deps.setSyncEnabled(true);
 		}
+		await state.setServerUserId(journal.candidateUserId);
+		await state.setServerUserIdOrigin(journal.candidateOrigin);
 		await state.setKeyPrefix(displayApiKeyPrefix(currentKey));
 		await state.setBoundOrigin(journal.candidateOrigin);
 		await state.setLastError(undefined);
@@ -299,8 +301,6 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 				formatLocalDateTime(now()),
 			);
 		}
-		await state.setServerUserId(journal.candidateUserId);
-		await state.setServerUserIdOrigin(journal.candidateOrigin);
 		await state.setPendingBinding(undefined);
 		await notifyOwner(await resolveCurrentOwner());
 		return true;
@@ -388,12 +388,12 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 					if (deps.setSyncEnabled !== undefined) {
 						await deps.setSyncEnabled(true);
 					}
+					await state.setServerUserId(currentUser.id);
+					await state.setServerUserIdOrigin(server.origin);
 					await state.setKeyPrefix(displayApiKeyPrefix(key));
 					await state.setBoundOrigin(server.origin);
 					await state.setLastError(undefined);
 					if (switchRequired && previousUserId !== undefined) {
-						// Keep the previous owner persisted until the switch transaction commits, so a
-						// corrupted journal after a crash cannot hide a required account switch.
 						await state.setCursorResetPending(true);
 						await deps.storage.switchAccount(
 							previousUserId,
@@ -403,8 +403,6 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 						);
 						switched = true;
 					}
-					await state.setServerUserId(currentUser.id);
-					await state.setServerUserIdOrigin(server.origin);
 					try {
 						await state.setPendingBinding(undefined);
 					} catch {
@@ -459,9 +457,13 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 				await state.setKeyPrefix(undefined);
 				await state.setLastError(undefined);
 				if (invalidJournal) {
-					// The unreadable journal is cleared only after every teardown step succeeded, so
-					// a failed unbind still fails closed on automatic paths instead of opening on a
-					// partially cleaned binding.
+					// The unreadable journal cannot tell whether the staged owner was ever switched,
+					// so discard the candidate owner and force a cursor reset: the next bind starts
+					// from a clean first-bind state. The journal is cleared only after every teardown
+					// step succeeded, so a failed unbind still fails closed on automatic paths.
+					await state.setServerUserId(undefined);
+					await state.setServerUserIdOrigin(undefined);
+					await state.setCursorResetPending(true);
 					await state.setPendingBinding(undefined);
 				}
 				await notifyOwner(null);
@@ -534,13 +536,10 @@ export function createSyncBindingService(deps: SyncBindingDeps): SyncBindingServ
 				);
 			}
 			const key = await deps.keyStore.get();
-			if (!isKeyShape(key)) {
-				throw new AppError({
-					code: 'SYNC_NOT_CONFIGURED',
-					message: 'Cloud sync is not configured.',
-					hint: 'Bind an API key first.',
-				});
+			if (key === undefined) {
+				throw syncError('SYNC_NOT_CONFIGURED', 'Cloud sync is not configured.', 'Bind an API key first.');
 			}
+			validateKey(key);
 			const server = resolveServerUrl(deps.getServerUrl());
 			if (state.boundOrigin === undefined || state.boundOrigin !== server.origin) {
 				throw syncError(

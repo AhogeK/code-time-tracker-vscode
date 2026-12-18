@@ -19,7 +19,7 @@ const PUBLIC_MESSAGES: Readonly<Record<AppErrorCode, string>> = {
 	SYNC_NOT_CONFIGURED: 'Cloud sync is not configured. Set the server URL and bind an API key.',
 	SYNC_INVALID_KEY: 'The API key format is invalid. Paste the key copied from ctt-server.',
 	SYNC_AUTH_FAILED: 'The sync API key is invalid, expired, revoked, or missing the required scope. Create a new key and bind it.',
-	SYNC_DEVICE_REVOKED: 'This device is no longer registered for sync. Test the connection to re-register it.',
+	SYNC_DEVICE_REVOKED: 'This device is no longer registered for sync. Bind the API key again to re-register it.',
 	SYNC_DEVICE_CONFLICT: 'This device is already registered to another ctt-server account and cannot be moved.',
 	SYNC_NOT_BOUND: 'The sync API key is not bound to this server URL. Bind the API key again.',
 	SYNC_PROXY_UNSUPPORTED: 'Cloud sync cannot be used while a proxy is configured. Clear the proxy settings and try again.',

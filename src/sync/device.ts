@@ -61,7 +61,7 @@ export async function withDeviceRecovery<T>(
 				throw new SyncHttpError({
 					code: 'SYNC_DEVICE_REVOKED',
 					message: 'This device is no longer registered for sync.',
-					hint: 'Test the sync connection to register this device again.',
+					hint: 'Bind the API key again to register this device for sync, or retry the sync.',
 					httpStatus: retryError.httpStatus,
 					serverCode: retryError.serverCode,
 					traceId: retryError.traceId,

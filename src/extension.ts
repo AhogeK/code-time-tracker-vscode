@@ -399,6 +399,12 @@ export function activate(context: vscode.ExtensionContext): void {
 			if (deactivating) {
 				return;
 			}
+			// The status bar rendered its first summary before startup recovery resolved the
+			// sync owner, so refresh now that the owner callback has delivered the bound account.
+			const ownerFailure = await refreshStatisticsSurfaces(statusBar, panel, showStorageDisabledError);
+			if (ownerFailure !== undefined) {
+				void vscode.window.showErrorMessage(ownerFailure.message);
+			}
 			const controller = new TrackingController({
 				storage: client,
 				logger,
@@ -406,6 +412,7 @@ export function activate(context: vscode.ExtensionContext): void {
 				checkIntervalMs: CHECK_INTERVAL_MS,
 				checkpointIntervalMs: CHECKPOINT_INTERVAL_MS,
 				platform: mapPlatform(process.platform),
+				ownerProvider,
 			});
 			context.subscriptions.push({
 				dispose: () => {

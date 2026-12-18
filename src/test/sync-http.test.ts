@@ -222,6 +222,25 @@ suite('Sync HTTP client', () => {
 		assert.deepStrictEqual(sleeps, [10]);
 	});
 
+	test('should reject impossible calendar dates in retryAfter and fall back to backoff', async () => {
+		const now = Date.parse('2026-12-19T00:00:00Z');
+		let call = 0;
+		const { client, sleeps } = makeClient({
+			maxRetries: 1,
+			retryBaseDelayMs: 10,
+			now: () => now,
+			fetchImpl: async () => {
+				call += 1;
+				if (call === 1) {
+					return response(429, { code: 'RATE_LIMIT_001', retryAfter: '2027-02-30T00:00:00Z' });
+				}
+				return response(200, { success: true, data: {} });
+			},
+		});
+		await client.get(KEY, '/api/v1/users/me');
+		assert.deepStrictEqual(sleeps, [10]);
+	});
+
 	test('should retry 5xx/network/timeout with bounded backoff and fail closed after exhaustion', async () => {
 		const calls: number[] = [];
 		const sleeps: number[] = [];
