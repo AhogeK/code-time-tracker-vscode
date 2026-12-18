@@ -38,6 +38,7 @@ async function main() {
 		entryPoints: {
 			extension: 'src/extension.ts',
 			'storage-worker': 'src/storage/worker.ts',
+			'data-transfer-worker': 'src/import-export/worker.ts',
 		},
 		format: 'cjs',
 		platform: 'node',

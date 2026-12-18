@@ -6,6 +6,8 @@ export interface BoundOwnerScope {
 
 export type OwnerScope = BoundOwnerScope | { readonly kind: 'unbound' };
 
+export const MAX_EXPORT_QUERY_LIMIT = 100_000;
+
 /** Mirror of the shared `coding_sessions` row, camelCase for TypeScript consumers. */
 export interface CodingSessionRecord {
 	readonly sessionUuid: string;

@@ -1,12 +1,13 @@
 import { isAbsolute } from 'path';
 import { AppError } from '../common/errors';
-import type {
-	BoundOwnerScope,
-	ImportSessionInput,
-	NewSessionInput,
-	OwnerScope,
-	SessionCheckpointInput,
-	SyncedSessionInput,
+import {
+	MAX_EXPORT_QUERY_LIMIT,
+	type BoundOwnerScope,
+	type ImportSessionInput,
+	type NewSessionInput,
+	type OwnerScope,
+	type SessionCheckpointInput,
+	type SyncedSessionInput,
 } from './models';
 import { isSupportedWallClockMs } from '../stats/time-range';
 import { isValidSessionInterval, normalizeLocalDateTime } from './time';
@@ -281,11 +282,24 @@ export function parseListByTimeRangeParams(value: unknown): {
 export function parseListSessionsForExportParams(value: unknown): {
 	readonly startTime?: string;
 	readonly endTime?: string;
+	readonly limit?: number;
 } {
-	const record = parseRecord(value, ['startTime', 'endTime'], 'listSessionsForExport');
+	const record = parseRecord(value, ['startTime', 'endTime', 'limit'], 'listSessionsForExport');
 	const startTime = record.startTime === undefined ? undefined : parseTimestamp(record.startTime, 'startTime');
 	const endTime = record.endTime === undefined ? undefined : parseTimestamp(record.endTime, 'endTime');
-	return { startTime, endTime };
+	let limit: number | undefined;
+	if (record.limit !== undefined) {
+		if (
+			typeof record.limit !== 'number' ||
+			!Number.isInteger(record.limit) ||
+			record.limit < 1 ||
+			record.limit > MAX_EXPORT_QUERY_LIMIT
+		) {
+			throw invalid('limit');
+		}
+		limit = record.limit;
+	}
+	return { startTime, endTime, limit };
 }
 
 export function parseListDirtyParams(value: unknown): { readonly owner: OwnerScope } {

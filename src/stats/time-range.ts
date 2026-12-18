@@ -66,13 +66,13 @@ export function toWallClockMs(date: Date): number {
 /** Formats wall-clock milliseconds in the stored local format (seconds precision). */
 export function formatWallClock(ms: number): string {
 	const date = new Date(ms);
-	return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
+	return `${String(date.getUTCFullYear()).padStart(4, '0')}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
 }
 
 /** Local calendar date key (`YYYY-MM-DD`) of a wall-clock instant. */
 export function localDateKey(ms: number): string {
 	const date = new Date(ms);
-	return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+	return `${String(date.getUTCFullYear()).padStart(4, '0')}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 }
 
 /** Start of the local day containing the instant. */

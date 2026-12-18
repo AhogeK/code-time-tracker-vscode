@@ -34,6 +34,14 @@
       {
         "command": "code-time-tracker-vscode.statusBarMenu",
         "title": "Code Time Tracker: Open Status Bar Menu"
+      },
+      {
+        "command": "code-time-tracker-vscode.exportData",
+        "title": "Code Time Tracker: Export Data"
+      },
+      {
+        "command": "code-time-tracker-vscode.importData",
+        "title": "Code Time Tracker: Import Data"
       }
     ],
     "configuration": {

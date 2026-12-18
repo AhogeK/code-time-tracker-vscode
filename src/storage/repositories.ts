@@ -2,14 +2,15 @@ import { randomUUID } from 'crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { AppError } from '../common/errors';
 import { isSqliteBusyError } from './database';
-import type {
-	BoundOwnerScope,
-	CodingSessionRecord,
-	ImportSessionInput,
-	NewSessionInput,
-	OwnerScope,
-	SessionCheckpointInput,
-	SyncedSessionInput,
+import {
+	MAX_EXPORT_QUERY_LIMIT,
+	type BoundOwnerScope,
+	type CodingSessionRecord,
+	type ImportSessionInput,
+	type NewSessionInput,
+	type OwnerScope,
+	type SessionCheckpointInput,
+	type SyncedSessionInput,
 } from './models';
 import type { StatsRow } from '../stats/models';
 import { formatLocalDateTime, isValidSessionInterval, normalizeLocalDateTime } from './time';
@@ -488,23 +489,33 @@ export function listByTimeRange(
 	return rows.map(mapSession);
 }
 
-/** P5-only unfiltered export read; active rows, optional overlap range. */
+/** P5-only unfiltered export read; active rows, optional overlap range and bounded limit. */
 export function listSessionsForExport(
 	db: DatabaseSync,
 	startTime?: string,
 	endTime?: string,
+	limit?: number,
 ): readonly CodingSessionRecord[] {
+	if (
+		limit !== undefined &&
+		(typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > MAX_EXPORT_QUERY_LIMIT)
+	) {
+		throw new AppError({ code: 'CONFIG_INVALID', message: 'Invalid export limit.' });
+	}
 	const startNorm = startTime === undefined ? null : requireTimestamp(startTime, 'export start');
 	const endNorm = endTime === undefined ? null : requireTimestamp(endTime, 'export end');
 	if (startNorm !== null && endNorm !== null && startNorm >= endNorm) {
 		return [];
 	}
 	const overlap = overlapClause(startNorm, endNorm);
+	const limitClause = limit === undefined ? '' : ' LIMIT ?';
+	const params: Array<string | number> =
+		limit === undefined ? [...overlap.params] : [...overlap.params, limit];
 	const rows = db
 		.prepare(
-			`SELECT ${SESSION_COLUMNS} FROM coding_sessions WHERE is_deleted = 0${overlap.sql} ORDER BY start_time, session_uuid`,
+			`SELECT ${SESSION_COLUMNS} FROM coding_sessions WHERE is_deleted = 0${overlap.sql} ORDER BY start_time, session_uuid${limitClause}`,
 		)
-		.all(...overlap.params);
+		.all(...params);
 	return rows.map(mapSession);
 }
 
@@ -681,6 +692,19 @@ export function importSessions(
 	});
 	const ownerId = ownerValue(owner);
 	return withWriteTransaction(db, () => {
+		const keys = normalized.map((record) => record.sessionUuid.toLowerCase());
+		const existing = new Set<string>();
+		if (keys.length > 0) {
+			const placeholders = keys.map(() => '?').join(', ');
+			const collisionRows = db
+				.prepare(
+					`SELECT session_uuid AS sessionUuid FROM coding_sessions WHERE lower(session_uuid) IN (${placeholders})`,
+				)
+				.all(...keys);
+			for (const row of collisionRows) {
+				existing.add(readString(row, 'sessionUuid').toLowerCase());
+			}
+		}
 		const statement = db.prepare(`
 			INSERT OR IGNORE INTO coding_sessions(
 				session_uuid, user_id, project_name, language, platform, ide_name, ide_version,
@@ -689,6 +713,10 @@ export function importSessions(
 		`);
 		let inserted = 0;
 		for (const record of normalized) {
+			const key = record.sessionUuid.toLowerCase();
+			if (existing.has(key)) {
+				continue;
+			}
 			const result = statement.run(
 				record.sessionUuid,
 				record.userId,
@@ -702,7 +730,11 @@ export function importSessions(
 				record.lastModified,
 				ownerId,
 			);
-			inserted += Number(result.changes);
+			const changed = Number(result.changes);
+			if (changed > 0) {
+				existing.add(key);
+				inserted += changed;
+			}
 		}
 		return { inserted, skipped: normalized.length - inserted };
 	});

@@ -15,6 +15,8 @@ export const SHOW_STATISTICS_COMMAND = 'code-time-tracker-vscode.showStatistics'
 export const REFRESH_STATISTICS_COMMAND = 'code-time-tracker-vscode.refreshStatistics';
 export const OPEN_SETTINGS_COMMAND = 'code-time-tracker-vscode.openSettings';
 export const STATUS_BAR_MENU_COMMAND = 'code-time-tracker-vscode.statusBarMenu';
+export const EXPORT_DATA_COMMAND = 'code-time-tracker-vscode.exportData';
+export const IMPORT_DATA_COMMAND = 'code-time-tracker-vscode.importData';
 
 /** All command ids contributed by package.json; kept in manifest order for verification. */
 export const CONTRIBUTED_COMMAND_IDS = [
@@ -23,6 +25,8 @@ export const CONTRIBUTED_COMMAND_IDS = [
 	REFRESH_STATISTICS_COMMAND,
 	OPEN_SETTINGS_COMMAND,
 	STATUS_BAR_MENU_COMMAND,
+	EXPORT_DATA_COMMAND,
+	IMPORT_DATA_COMMAND,
 ] as const;
 
 /** Single deterministic query used by the Open Settings command. */
@@ -31,7 +35,15 @@ export const SETTINGS_QUERY = 'codeTimeTracker';
 export type WindowSettingKey = 'statusBarPeriod' | 'statusBarCurrentProjectOnly';
 
 export interface StatusBarMenuAction {
-	readonly kind: 'period' | 'toggleProjectOnly' | 'refresh' | 'showStatistics' | 'openSettings' | 'showLog';
+	readonly kind:
+		| 'period'
+		| 'toggleProjectOnly'
+		| 'refresh'
+		| 'showStatistics'
+		| 'exportData'
+		| 'importData'
+		| 'openSettings'
+		| 'showLog';
 	readonly period?: StatusBarPeriod;
 }
 
@@ -69,6 +81,8 @@ export function buildStatusBarMenuItems(settings: ExtensionSettings): StatusBarM
 	items.push(
 		{ id: 'action:refresh', label: 'Refresh', action: { kind: 'refresh' } },
 		{ id: 'action:showStatistics', label: 'Show Statistics', action: { kind: 'showStatistics' } },
+		{ id: 'action:exportData', label: 'Export Data', action: { kind: 'exportData' } },
+		{ id: 'action:importData', label: 'Import Data', action: { kind: 'importData' } },
 		{ id: 'action:openSettings', label: 'Open Settings', action: { kind: 'openSettings' } },
 		{ id: 'action:showLog', label: 'Show Log', action: { kind: 'showLog' } },
 	);
@@ -90,6 +104,8 @@ export interface StatusBarMenuDeps {
 	readonly getSettings: () => ExtensionSettings;
 	readonly refresh: () => Promise<PublicFailure | undefined>;
 	readonly showStatistics: () => void;
+	readonly exportData: () => Promise<void>;
+	readonly importData: () => Promise<void>;
 	readonly showLog: () => void;
 	readonly openSettings: () => Promise<void>;
 	readonly updateSetting: (key: WindowSettingKey, value: StatusBarPeriod | boolean) => Promise<void>;
@@ -128,6 +144,12 @@ export async function runStatusBarMenu(deps: StatusBarMenuDeps): Promise<void> {
 			}
 			case 'showStatistics':
 				deps.showStatistics();
+				break;
+			case 'exportData':
+				await deps.exportData();
+				break;
+			case 'importData':
+				await deps.importData();
 				break;
 			case 'openSettings':
 				await deps.openSettings();
@@ -209,6 +231,8 @@ export interface CommandActions {
 	readonly showLog: () => void;
 	readonly showStatistics: () => void;
 	readonly refreshStatistics: () => Promise<void> | void;
+	readonly exportData: () => Promise<void> | void;
+	readonly importData: () => Promise<void> | void;
 	readonly openSettings: () => Promise<void> | void;
 	readonly showStatusBarMenu: () => Promise<void> | void;
 }
@@ -229,5 +253,7 @@ export function registerCommands(
 		register(REFRESH_STATISTICS_COMMAND, () => actions.refreshStatistics()),
 		register(OPEN_SETTINGS_COMMAND, () => actions.openSettings()),
 		register(STATUS_BAR_MENU_COMMAND, () => actions.showStatusBarMenu()),
+		register(EXPORT_DATA_COMMAND, () => actions.exportData()),
+		register(IMPORT_DATA_COMMAND, () => actions.importData()),
 	];
 }

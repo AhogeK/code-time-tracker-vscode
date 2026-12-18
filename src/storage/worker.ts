@@ -117,7 +117,7 @@ function dispatch(request: StorageRequest): unknown {
 		}
 		case 'listSessionsForExport': {
 			const parsed = parseListSessionsForExportParams(params);
-			return listSessionsForExport(requireDatabase(), parsed.startTime, parsed.endTime);
+			return listSessionsForExport(requireDatabase(), parsed.startTime, parsed.endTime, parsed.limit);
 		}
 		case 'computeStatsSnapshot': {
 			const parsed = parseComputeStatsSnapshotParams(params);
