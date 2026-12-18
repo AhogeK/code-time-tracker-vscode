@@ -10,13 +10,13 @@ Part of the **Code Time Tracker** family — a VS Code extension sharing the
 [ctt-web](https://github.com/AhogeK/ctt-web) dashboard with the
 [JetBrains plugin](https://github.com/AhogeK/code-time-tracker).
 
-> **Status: early development.** At `v0.6.0` the extension has its engineering foundation
+> **Status: early development.** At `v0.7.0` the extension has its engineering foundation
 > (configuration, logging, redaction, shared-database contract, local gates), a
 > worker-thread-owned storage layer for the shared SQLite database, automatic activity tracking,
-> local statistics computation, and the VS Code status bar and statistics webview (summary,
-> heatmaps, distributions and accessible data tables for the activity charts); import/export and
-> cloud sync are not implemented yet. Follow the milestones below, or watch the repository for the
-> first functional release.
+> local statistics computation, the VS Code status bar and statistics webview (summary,
+> heatmaps, distributions and accessible data tables for the activity charts), and
+> JetBrains-plugin-compatible JSON import/export. Cloud sync is not implemented yet. Follow the
+> milestones below, or watch the repository for the first functional release.
 
 ## Why this exists
 
@@ -31,6 +31,8 @@ picture in the web dashboard.
 - **Local-first storage** — session data lives on your machine
 - **Status bar timer** — today / this week / this month / this year, updated live
 - **Statistics view** — project, language, and time-of-day breakdowns inside the editor
+- **Import and export** — move coding sessions between VS Code and the JetBrains plugin with
+  compatible JSON files
 - **Optional cloud sync** — connect a self-hosted ctt-server to sync sessions across devices, so
   VS Code and JetBrains data land in the same account
 
@@ -38,6 +40,25 @@ picture in the web dashboard.
 
 - **VS Code** 1.137.0 or later
 - **ctt-server** *(optional)* — only needed for cloud sync. Local tracking does not require it.
+
+ ## Import and export
+
+Run **Code Time Tracker: Export Data** or **Code Time Tracker: Import Data** from the Command
+Palette, or choose Export Data / Import Data from the status bar menu.
+
+- Exports can cover all active sessions or an inclusive local date range and use the JetBrains
+  plugin's JSON v1 format (`exportVersion: "1.0"`). Only session fields are written — no API
+  keys, logs, owner ids or sync state. Export targets atomically replace the selected file and
+  refuse the active or shared database and its SQLite sidecar files.
+- Imports validate the whole file before writing anything, skip existing session UUIDs
+  (case-insensitively) without overwriting existing rows, preserve native `language` values and
+  imported user ids, and store new rows as local changes for later sync. Imported timestamps are
+  stored at the shared database's seconds precision; fractional plugin timestamps are truncated
+  and sub-second intervals that collapse are rejected.
+- Both directions are capped at 20 MiB and 50,000 sessions per file so an export stays within the
+  matching import limits. Large parsing, validation and serialization run in a bounded worker
+  thread, not on the extension host UI thread.
+- Errors use fixed, actionable text and never include file paths, secrets or file content.
 
 ## Development
 
@@ -55,6 +76,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full setup, conventions, and PR p
 ```
 src/
 ├── extension.ts          # activate / deactivate entry point
+├── import-export/        # plugin-compatible JSON format, worker and transfer service
+├── storage/              # shared SQLite worker, repositories and RPC client
 └── test/                 # Mocha tests, run inside a real VS Code host
 dist/                     # bundled output (generated)
 ```
@@ -74,6 +97,7 @@ dist/                     # bundled output (generated)
 - [x] Local tracking core — activity capture, idle detection, session splitting
 - [x] Statistics and status bar
 - [x] Local storage layer
+- [x] Import and export (JetBrains-compatible JSON)
 - [ ] Cloud sync with ctt-server
 
 ## Contributing
