@@ -17,6 +17,9 @@ export const OPEN_SETTINGS_COMMAND = 'code-time-tracker-vscode.openSettings';
 export const STATUS_BAR_MENU_COMMAND = 'code-time-tracker-vscode.statusBarMenu';
 export const EXPORT_DATA_COMMAND = 'code-time-tracker-vscode.exportData';
 export const IMPORT_DATA_COMMAND = 'code-time-tracker-vscode.importData';
+export const BIND_API_KEY_COMMAND = 'code-time-tracker-vscode.bindApiKey';
+export const TEST_CONNECTION_COMMAND = 'code-time-tracker-vscode.testConnection';
+export const UNBIND_API_KEY_COMMAND = 'code-time-tracker-vscode.unbindApiKey';
 
 /** All command ids contributed by package.json; kept in manifest order for verification. */
 export const CONTRIBUTED_COMMAND_IDS = [
@@ -27,6 +30,9 @@ export const CONTRIBUTED_COMMAND_IDS = [
 	STATUS_BAR_MENU_COMMAND,
 	EXPORT_DATA_COMMAND,
 	IMPORT_DATA_COMMAND,
+	BIND_API_KEY_COMMAND,
+	TEST_CONNECTION_COMMAND,
+	UNBIND_API_KEY_COMMAND,
 ] as const;
 
 /** Single deterministic query used by the Open Settings command. */
@@ -233,6 +239,9 @@ export interface CommandActions {
 	readonly refreshStatistics: () => Promise<void> | void;
 	readonly exportData: () => Promise<void> | void;
 	readonly importData: () => Promise<void> | void;
+	readonly bindApiKey: () => Promise<void> | void;
+	readonly testConnection: () => Promise<void> | void;
+	readonly unbindApiKey: () => Promise<void> | void;
 	readonly openSettings: () => Promise<void> | void;
 	readonly showStatusBarMenu: () => Promise<void> | void;
 }
@@ -255,5 +264,8 @@ export function registerCommands(
 		register(STATUS_BAR_MENU_COMMAND, () => actions.showStatusBarMenu()),
 		register(EXPORT_DATA_COMMAND, () => actions.exportData()),
 		register(IMPORT_DATA_COMMAND, () => actions.importData()),
+		register(BIND_API_KEY_COMMAND, () => actions.bindApiKey()),
+		register(TEST_CONNECTION_COMMAND, () => actions.testConnection()),
+		register(UNBIND_API_KEY_COMMAND, () => actions.unbindApiKey()),
 	];
 }

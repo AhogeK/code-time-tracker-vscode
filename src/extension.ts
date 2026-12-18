@@ -1,14 +1,23 @@
+import * as os from 'os';
 import * as vscode from 'vscode';
 import { getSettings } from './common/config';
 import { AppError } from './common/errors';
 import { createLogger, type Logger } from './common/logger';
 import { canonicalizePathForComparison, currentDatabasePath, pathsEqualForComparison } from './common/paths';
 import { mapPlatform } from './common/platform';
+import { ApiKeyStore } from './common/secrets';
+import { CONFIG_SECTION, SETTING_KEYS } from './common/settings';
 import { createDataTransferService, databaseProtectionPaths } from './import-export/service';
 import { createWorkerTransferRunner } from './import-export/worker-client';
 import type { OwnerScope } from './storage/models';
 import { StorageClient } from './storage/client';
 import { TrackingController } from './tracking/controller';
+import { createSyncApi } from './sync/api';
+import { createSyncBindingService } from './sync/binding';
+import { buildDeviceMetadata } from './sync/device';
+import { proxyConfigurationIssue } from './sync/http';
+import { SyncStateStore } from './sync/state';
+import { createSyncCommandFlows, type SyncCommandFlows } from './ui/sync-commands';
 import type { DataTransferFlows } from './ui/data-transfer';
 import { createVscodeDataTransferFlows } from './ui/data-transfer-vscode';
 import {
@@ -129,6 +138,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	let statusBar: StatusBarController | undefined;
 	let panel: StatisticsPanelController | undefined;
 	let transferFlows: DataTransferFlows | undefined;
+	let syncFlows: SyncCommandFlows | undefined;
 	const showStorageDisabledError = (): void => {
 		void vscode.window.showErrorMessage(STORAGE_DISABLED_MESSAGE);
 	};
@@ -145,6 +155,27 @@ export function activate(context: vscode.ExtensionContext): void {
 			return;
 		}
 		await transferFlows.importData();
+	};
+	const bindApiKey = async (): Promise<void> => {
+		if (syncFlows === undefined) {
+			showStorageDisabledError();
+			return;
+		}
+		await syncFlows.bindApiKey();
+	};
+	const testConnection = async (): Promise<void> => {
+		if (syncFlows === undefined) {
+			showStorageDisabledError();
+			return;
+		}
+		await syncFlows.testConnection();
+	};
+	const unbindApiKey = async (): Promise<void> => {
+		if (syncFlows === undefined) {
+			showStorageDisabledError();
+			return;
+		}
+		await syncFlows.unbindApiKey();
 	};
 	const showStatistics = (): void => {
 		if (panel === undefined) {
@@ -193,6 +224,9 @@ export function activate(context: vscode.ExtensionContext): void {
 			refreshStatistics,
 			exportData,
 			importData,
+			bindApiKey,
+			testConnection,
+			unbindApiKey,
 			openSettings,
 			showStatusBarMenu,
 		}),
@@ -208,7 +242,81 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.Uri.joinPath(context.extensionUri, 'dist', 'storage-worker.js').fsPath,
 		databasePath,
 	);
-	const ownerProvider = (): OwnerScope => ({ kind: 'unbound' });
+	let syncOwnerUserId: string | undefined;
+	let syncBindingReady = false;
+	const ownerProvider = (): OwnerScope =>
+		syncOwnerUserId === undefined ? { kind: 'unbound' } : { kind: 'bound', userId: syncOwnerUserId };
+	const packageVersion =
+		typeof context.extension.packageJSON?.version === 'string' ? context.extension.packageJSON.version : '0.0.0';
+	const getHttpProxy = (): unknown => vscode.workspace.getConfiguration('http').get('proxy');
+	const getProxyIssue = (): string | undefined => proxyConfigurationIssue(getHttpProxy(), process.env);
+	const binding = createSyncBindingService({
+		keyStore: new ApiKeyStore(context.secrets),
+		state: new SyncStateStore({
+			get: (key) => context.globalState.get(key),
+			update: (key, value) => context.globalState.update(key, value),
+		}),
+		storage: client,
+		getServerUrl: () => getSettings().serverUrl,
+		createApi: (server, expectedOrigin) =>
+			createSyncApi({
+				server,
+				expectedOrigin,
+				httpProxy: getHttpProxy,
+			}),
+		buildDeviceMetadata: (deviceId) =>
+			buildDeviceMetadata({
+				deviceId,
+				hostname: os.hostname(),
+				platform: process.platform,
+				ideVersion: vscode.version,
+				appVersion: packageVersion,
+			}),
+		getSyncEnabled: () => getSettings().syncEnabled,
+		setSyncEnabled: async (enabled) => {
+			await vscode.workspace
+				.getConfiguration(CONFIG_SECTION)
+				.update(SETTING_KEYS.syncEnabled, enabled, vscode.ConfigurationTarget.Global);
+		},
+		getProxyIssue,
+		now: () => new Date(),
+		onOwnerChange: (userId) => {
+			syncOwnerUserId = userId ?? undefined;
+		},
+		publicErrorMessage: (error) => projectPublicFailure(error).message,
+		logger,
+	});
+	syncFlows = createSyncCommandFlows({
+		getBinding: () => (syncBindingReady ? binding : undefined),
+		inputApiKey: async () =>
+			await vscode.window.showInputBox({
+				title: 'Code Time Tracker: Bind API Key',
+				prompt: 'Paste the ctt-server API key.',
+				placeHolder: 'cttak_...',
+				password: true,
+				ignoreFocusOut: true,
+			}),
+		confirmUnbind: async () =>
+			(await vscode.window.showWarningMessage(
+				'Remove the stored API key from Code Time Tracker?',
+				{ modal: true },
+				'Unbind',
+			)) === 'Unbind',
+		showInfo: (message) => {
+			void vscode.window.showInformationMessage(message);
+		},
+		showError: (message) => {
+			void vscode.window.showErrorMessage(message);
+		},
+		refresh: async () => {
+			const failure = await refreshStatisticsSurfaces(statusBar, panel, showStorageDisabledError);
+			if (failure !== undefined) {
+				void vscode.window.showErrorMessage(failure.message);
+			}
+		},
+		unavailableMessage: STORAGE_DISABLED_MESSAGE,
+		logger,
+	});
 	const statsProvider = createStatsProvider(client);
 	const resourcesRoot = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
 	panel = new StatisticsPanelController({
@@ -281,7 +389,13 @@ export function activate(context: vscode.ExtensionContext): void {
 
 	const initialization = client
 		.initialize()
-		.then(() => {
+		.then(async () => {
+			try {
+				await binding.initialize();
+			} catch (error: unknown) {
+				logger.warn('Sync binding recovery is unavailable.', error instanceof AppError ? error.code : 'unknown');
+			}
+			syncBindingReady = true;
 			if (deactivating) {
 				return;
 			}
