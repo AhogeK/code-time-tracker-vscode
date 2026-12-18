@@ -16,9 +16,14 @@
            copy ctt-server and the JetBrains plugin hold; esbuild inlines it into the
            bundle via its built-in JSON loader. */
         "resolveJsonModule": true,
+        /* Webview DOM files are type-checked by tsconfig.webview.json instead. */
         /* Additional Checks */
         // "noImplicitReturns": true, /* Report error when not all code paths in function return a value. */
         // "noFallthroughCasesInSwitch": true, /* Report errors for fallthrough cases in switch statement. */
         // "noUnusedParameters": true,  /* Report errors on unused parameters. */
-    }
+    },
+    "exclude": [
+        "src/webview/main.ts",
+        "src/webview/render.ts"
+    ]
 }

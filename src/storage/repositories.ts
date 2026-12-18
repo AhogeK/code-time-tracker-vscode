@@ -511,23 +511,33 @@ export function listSessionsForExport(
 /**
  * Compact projection statement for local statistics: active rows visible to the owner scope only.
  * No SQL ORDER BY — the pure statistics layer sorts deterministically in memory. Exported so the
- * performance test EXPLAINs the production statement.
+ * performance test EXPLAINs the production statement. An optional `projectName` filter is always
+ * parameter-bound (owner predicate parameters first, then the exact project name).
  */
-export function buildSessionFactsForStatsStatement(owner: OwnerScope): {
+export function buildSessionFactsForStatsStatement(
+	owner: OwnerScope,
+	projectName?: string,
+): {
 	readonly sql: string;
 	readonly params: readonly string[];
 } {
 	const predicate = ownerPredicate(owner);
+	const projectClause = projectName === undefined ? '' : ' AND project_name = ?';
+	const params = projectName === undefined ? predicate.params : [...predicate.params, projectName];
 	return {
 		sql: `SELECT session_uuid AS sessionUuid, start_time AS startTime, end_time AS endTime,
 			        project_name AS projectName, language
-			 FROM coding_sessions WHERE is_deleted = 0${predicate.sql}`,
-		params: predicate.params,
+			 FROM coding_sessions WHERE is_deleted = 0${predicate.sql}${projectClause}`,
+		params,
 	};
 }
 
-export function listSessionFactsForStats(db: DatabaseSync, owner: OwnerScope): readonly StatsRow[] {
-	const statement = buildSessionFactsForStatsStatement(owner);
+export function listSessionFactsForStats(
+	db: DatabaseSync,
+	owner: OwnerScope,
+	projectName?: string,
+): readonly StatsRow[] {
+	const statement = buildSessionFactsForStatsStatement(owner, projectName);
 	const rows = db.prepare(statement.sql).all(...statement.params);
 	return rows.map((row) => ({
 		sessionUuid: readString(row, 'sessionUuid'),
