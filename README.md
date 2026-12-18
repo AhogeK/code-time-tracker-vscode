@@ -10,13 +10,15 @@ Part of the **Code Time Tracker** family — a VS Code extension sharing the
 [ctt-web](https://github.com/AhogeK/ctt-web) dashboard with the
 [JetBrains plugin](https://github.com/AhogeK/code-time-tracker).
 
-> **Status: early development.** At `v0.7.0` the extension has its engineering foundation
+> **Status: early development.** At `v0.8.0` the extension has its engineering foundation
 > (configuration, logging, redaction, shared-database contract, local gates), a
 > worker-thread-owned storage layer for the shared SQLite database, automatic activity tracking,
 > local statistics computation, the VS Code status bar and statistics webview (summary,
-> heatmaps, distributions and accessible data tables for the activity charts), and
-> JetBrains-plugin-compatible JSON import/export. Cloud sync is not implemented yet. Follow the
-> milestones below, or watch the repository for the first functional release.
+> heatmaps, distributions and accessible data tables for the activity charts),
+> JetBrains-plugin-compatible JSON import/export, and the cloud-sync foundation (API key binding,
+> connection test, device registration and crash-safe sync state). Pull/push synchronization is
+> not implemented yet. Follow the milestones below, or watch the repository for the first
+> functional release.
 
 ## Why this exists
 
@@ -59,6 +61,22 @@ Palette, or choose Export Data / Import Data from the status bar menu.
   matching import limits. Large parsing, validation and serialization run in a bounded worker
   thread, not on the extension host UI thread.
 - Errors use fixed, actionable text and never include file paths, secrets or file content.
+
+## Cloud sync foundation
+
+Set `codeTimeTracker.sync.serverUrl` to your ctt-server base URL (including the `/ctt-server`
+context path), then run **Code Time Tracker: Bind API Key** from the Command Palette and paste a
+key created in ctt-web. **Test Sync Connection** verifies the stored key against `/api/v1/users/me`;
+**Unbind API Key** removes the stored key after a confirmation dialog.
+
+- The API key lives only in VS Code `context.secrets`; displayed/bound metadata keeps just a
+  12-character prefix for identification.
+- Nothing is sent while `codeTimeTracker.sync.enabled` is disabled; binding enables sync, unbinding
+  disables it. An explicit Test Sync Connection can still probe a bound key while sync is off.
+- Requests fail closed when a proxy (`http.proxy` or `HTTP_PROXY`-style variables) is configured,
+  when the server URL origin does not match the bound origin, or when the server URL is not https
+  (plain http is accepted only for loopback).
+- Pull/push synchronization, conflict handling and scheduling are not implemented yet.
 
 ## Development
 
