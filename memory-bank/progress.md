@@ -18,9 +18,10 @@
 | **P3 本地统计聚合（墙钟时间、8 类视图、语言展示归一、worker 快照 RPC）** | ✅ 完成（PR #4，v0.5.1） | 0.5.1 |
 | **P4 状态栏、命令与统计视图（状态栏/菜单/Webview/快照 RPC/可访问性/实机验收）** | ✅ 完成（PR #11 + master PR #12，v0.6.0） | 0.6.0 |
 | **P5 导入/导出与数据保全（兼容 JSON/worker/原子导出/导入去重/菜单命令）** | ✅ 完成（PR #13 + master PR #14，v0.7.0） | 0.7.0 |
+| **P6 同步基础设施（绑定/HTTP 边界/设备自愈/绑定日志/命令）** | ✅ 完成（PR #15 + master PR #16，v0.8.0） | 0.8.0 |
 | SQLite 对接（与插件端同一个库） | ✅ 完成（P1） | 0.3.0 |
 | 统计与状态栏 | ✅ 完成（P3 统计 + P4 UI，v0.6.0） | 0.6.0 |
-| 云同步（ctt-server 对接） | ⏳ 未开始 | — |
+| 云同步（ctt-server 对接） | ⏳ P6 基础已落地，P7 引擎未开始 | — |
 
 ## 已完成
 
@@ -83,6 +84,22 @@
 - 提交：`b9ec2f3`（代码）→ `0ed391a`（0.4.0）→ `3eec352`（复评修复）→ `b5758af`（0.4.1）→ 本记忆提交；
   PR #3 rebase 合并，worktree/branch 已清理。新领域 `domains/tracking/` 五件套。
 
+### P6 同步基础设施（2026-12-19，第 16 轮）
+
+- 落地 `src/sync/{http,api,device,state,binding}.ts` 与 `src/ui/sync-commands.ts`；命令
+  Bind API Key / Test Sync Connection / Unbind API Key；错误码 `SYNC_INVALID_KEY`、
+  `SYNC_DEVICE_CONFLICT`、`SYNC_NOT_BOUND`、`SYNC_PROXY_UNSUPPORTED`、`SYNC_RECOVERY_REQUIRED`。
+- 语义：API key 只存 `context.secrets`；HTTP 边界单次尝试含正文读取（10s、AbortController、
+  1 MiB 上限、`readText(maxBytes)`）、429/AUTH_004/5xx 退避与严格 ISO-8601 `retryAfter`；
+  origin/proxy 每次请求前 fail-closed；设备注册 + 404 COMMON_002 单次自愈；非秘密 `pendingBinding`
+  日志覆盖三阶段崩溃恢复；同源切换仅在 `switchAccount` 成功后清日志；损坏日志 unbind 为唯一逃生口。
+- 评审：逻辑 + 安全两轮独立评审；round-1 8 项与 round-2 3 项发现全部修复并复审通过。
+- 验证：`scripts/preflight.sh` 通过；P6 单测 47 passing；远端 Mac 隔离 profile 真实宿主 **387 passing**；
+  远端 Extension Development Host + loopback 桩 ctt-server 完成绑定/测试/解绑真实交互验收
+  （`.omp/acceptance/p6-sync-infrastructure/`，5 张截图）。
+- 提交：`80c2edb`（代码）→ `e7e39d9` → `0394484`（0.8.0）→ `0513745` → `9797f15` → `802a5b3`（develop）；
+  master 交付 `9eda075`。worktree/branch 已清理。
+
 ### P5 导入/导出与数据保全（2026-12-19，第 15 轮）
 
 - 落地 `src/import-export/**`（格式/worker/协议/客户端/服务/错误）与 `src/ui/data-transfer*.ts`，
@@ -136,7 +153,7 @@
 
 ## 进行中
 
-- **P6 同步基础设施**：待开始（见主计划 P6 与 `.omp/plans/`）。
+- **P7 同步引擎**：待开始（见主计划 P7 与 `.omp/plans/`）。
 
 ## Backlog
 

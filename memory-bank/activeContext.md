@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- **阶段**：P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）、P3 本地统计聚合（v0.5.1）、P4 状态栏/命令/统计视图（v0.6.0）、P5 导入/导出与数据保全（v0.7.0）已完成并合并；**下一步 P6 同步基础设施**
-- **版本**：`0.7.0`（`package.json`；`CHANGELOG`、`README` Status 已同步）
-- **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件，已同步至 v0.7.0）
-- **验证**：`bash scripts/preflight.sh --test` exit 0（compile + 隐私扫描 + 真实宿主测试 **340 passing**，VS Code 1.151.0）；最终代码在真实宿主完成导出/导入验收（`.omp/acceptance/p5-import-export/acceptance.md`，`shots/final-{export,import}.png`）。
-- **最近合并**：PR #13（P5 → `develop`：`8d3b7ff` 代码 → `dbf9f25` 版本 `0.7.0`）；PR #14（P5 → `master`：`78f25d5` → `835591d`）。
+- **阶段**：P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）、P3 本地统计聚合（v0.5.1）、P4 状态栏/命令/统计视图（v0.6.0）、P5 导入/导出与数据保全（v0.7.0）、P6 同步基础设施（v0.8.0）已完成并合并；**下一步 P7 同步引擎**
+- **版本**：`0.8.0`（`package.json`；`CHANGELOG`、`README` Status 已同步）
+- **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
+- **验证**：真实宿主测试在远端 Mac（隔离 profile + loopback 桩 ctt-server）**386 passing**；P6 真实宿主验收见 `.omp/acceptance/p6-sync-infrastructure/acceptance.md`（`shots/` 5 张）。
+- **最近合并**：P6 → `develop`（`80c2edb` 代码 → `e7e39d9` 复审修复 → `0394484` 版本 `0.8.0`）；master 交付见完成记录。
 
 ## 领域索引
 
@@ -55,6 +55,23 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-19] P6 同步基础设施完成（v0.8.0，PR #15 / #16）
+
+- 落地 `src/sync/{http,api,device,state,binding}.ts`、`src/ui/sync-commands.ts`；命令 `Bind API Key`、
+  `Test Sync Connection`、`Unbind API Key`；新增错误码 `SYNC_INVALID_KEY` / `SYNC_DEVICE_CONFLICT` /
+  `SYNC_NOT_BOUND` / `SYNC_PROXY_UNSUPPORTED` / `SYNC_RECOVERY_REQUIRED` 与固定公开文案。
+- 语义：API key 只进 `context.secrets`，全局状态仅存非秘密元数据与绑定日志；一次尝试包含请求与正文
+  读取（10s 超时 + AbortController、1 MiB 上限、`readText(maxBytes)` 契约）；`retryAfter` 只接受严格
+  ISO-8601 且校验日历字段；origin/proxy 每次请求前 fail-closed；`pendingBinding` 崩溃恢复覆盖三阶段；
+  同源账号切换在 `switchAccount` 前暂存、后仅清日志；损坏日志时的 unbind 清候选 owner 并强制
+  `cursorResetPending`（唯一逃生通道，自动路径仍 fail-closed）；启动恢复后刷新状态栏并给
+  `TrackingController` 传 ownerProvider。
+- 评审：两轮逻辑 + 安全独立评审；round-1 的 8 项 + round-2 的 3 项（major/minor）均修复并复审。
+- 验证：`pnpm run compile`、`scripts/preflight.sh` 通过；P6 单测 47 passing；远端 Mac 隔离 profile
+  真实宿主套件 **387 passing**；远端 Extension Development Host + loopback 桩 ctt-server 完成
+  绑定/测试连接/解绑真实交互验收（`.omp/acceptance/p6-sync-infrastructure/`，5 张截图）。
+- 交付：PR #15（→ develop，`80c2edb`…`9797f15` + merge `802a5b3`）；PR #16（→ master，`9eda075`）。
 
 ## [2026-12-19] P5 导入/导出与数据保全完成（v0.7.0，PR #13 / #14）
 

@@ -145,6 +145,21 @@ POST /api/v1/devices
 - **v1 不做本地删除**：push 恒 `deleted=false`；pull `DELETE` 只软删本地干净行，dirty 行保留。
   未来若支持本地墓碑需单独评审。
 
+## P6 同步基础设施已落地（2026-12-19，v0.8.0）
+
+- 模块边界（`src/sync/`）：`http.ts`（唯一网络边界，`SyncFetchResponse.readText(maxBytes)` 有界读）、
+  `api.ts`（`/api/v1/users/me`、`/api/v1/devices`）、`device.ts`（元数据 + `withDeviceRecovery`）、
+  `state.ts`（非秘密全局状态 + `pendingBinding` 日志）、`binding.ts`（绑定/解绑/状态/门控）。
+- 一次尝试 = 请求 + 正文读取：共用同一 10s 超时与 `AbortController`；正文硬上限 1 MiB；
+  `retryAfter` 正文只接受 ISO-8601；`Retry-After` 头（整数秒）优先，超 60s 立即 `SYNC_RATE_LIMITED`。
+- 错误码细化：`SYNC_INVALID_KEY` / `SYNC_NOT_BOUND` / `SYNC_PROXY_UNSUPPORTED` /
+  `SYNC_RECOVERY_REQUIRED` / `SYNC_DEVICE_CONFLICT`；公开文案在 `src/ui/public-errors.ts` 固定表。
+- 绑定门控：独占 gate 防止并发；`pendingBinding` 日志先写于任何变更；候选 owner
+  （`serverUserId`/`serverUserIdOrigin`）在 `switchAccount` 提交**之后**才写；回滚失败保留日志并
+  上报原始错误；解绑遇到损坏日志时先完成清理再清日志（唯一逃生通道，自动路径仍 fail-closed）。
+- 设备自愈：只有 `withDeviceRecovery` 识别 `404 COMMON_002` 并重注册同一 `deviceId` 后重试一次。
+- P7 直接复用 `createSyncApi` / `withDeviceRecovery` / state 的 `cursorResetPending` 与 owner 回调。
+
 ## 定时与手动同步
 
 - 定时：`setInterval` 并保存 handle，随扩展停用 `clearInterval`（`systemPatterns.md`）
