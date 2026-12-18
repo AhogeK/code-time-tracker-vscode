@@ -42,6 +42,18 @@
       {
         "command": "code-time-tracker-vscode.importData",
         "title": "Code Time Tracker: Import Data"
+      },
+      {
+        "command": "code-time-tracker-vscode.bindApiKey",
+        "title": "Code Time Tracker: Bind API Key"
+      },
+      {
+        "command": "code-time-tracker-vscode.testConnection",
+        "title": "Code Time Tracker: Test Sync Connection"
+      },
+      {
+        "command": "code-time-tracker-vscode.unbindApiKey",
+        "title": "Code Time Tracker: Unbind API Key"
       }
     ],
     "configuration": {
@@ -59,7 +71,7 @@
           "type": "boolean",
           "default": false,
           "scope": "application",
-          "markdownDescription": "Enable optional cloud sync with a self-hosted ctt-server. No network request is made while disabled."
+          "markdownDescription": "Enable optional cloud sync with a self-hosted ctt-server. No background or automatic network requests are made while disabled; an explicit Test Sync Connection command can still probe a bound key."
         },
         "codeTimeTracker.sync.serverUrl": {
           "type": "string",

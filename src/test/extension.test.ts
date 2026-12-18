@@ -31,6 +31,9 @@ suite('Extension Test Suite', () => {
 			'code-time-tracker-vscode.statusBarMenu',
 			'code-time-tracker-vscode.exportData',
 			'code-time-tracker-vscode.importData',
+			'code-time-tracker-vscode.bindApiKey',
+			'code-time-tracker-vscode.testConnection',
+			'code-time-tracker-vscode.unbindApiKey',
 		]) {
 			assert.ok(commands.includes(command), command);
 		}

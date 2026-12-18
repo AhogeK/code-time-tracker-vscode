@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import { AppError } from '../common/errors';
 import { DEFAULT_SETTINGS, type ExtensionSettings } from '../common/settings';
 import {
+	BIND_API_KEY_COMMAND,
 	CONTRIBUTED_COMMAND_IDS,
 	EXPORT_DATA_COMMAND,
 	IMPORT_DATA_COMMAND,
@@ -14,6 +15,8 @@ import {
 	SHOW_LOG_COMMAND,
 	SHOW_STATISTICS_COMMAND,
 	STATUS_BAR_MENU_COMMAND,
+	TEST_CONNECTION_COMMAND,
+	UNBIND_API_KEY_COMMAND,
 	buildStatusBarMenuItems,
 	openExtensionSettings,
 	registerCommands,
@@ -48,6 +51,9 @@ suite('Commands and status bar menu', () => {
 				'Code Time Tracker: Open Status Bar Menu',
 				'Code Time Tracker: Export Data',
 				'Code Time Tracker: Import Data',
+				'Code Time Tracker: Bind API Key',
+				'Code Time Tracker: Test Sync Connection',
+				'Code Time Tracker: Unbind API Key',
 			],
 		);
 	});
@@ -251,6 +257,15 @@ suite('Commands and status bar menu', () => {
 				importData: async () => {
 					calls.push('importData');
 				},
+				bindApiKey: async () => {
+					calls.push('bindApiKey');
+				},
+				testConnection: async () => {
+					calls.push('testConnection');
+				},
+				unbindApiKey: async () => {
+					calls.push('unbindApiKey');
+				},
 				openSettings: async () => {
 					calls.push('openSettings');
 				},
@@ -266,12 +281,15 @@ suite('Commands and status bar menu', () => {
 			},
 		);
 		assert.deepStrictEqual([...registered.keys()], [...CONTRIBUTED_COMMAND_IDS]);
-		assert.strictEqual(result.length, 7);
+		assert.strictEqual(result.length, 10);
 		registered.get(SHOW_LOG_COMMAND)?.({ injected: true }, 'ignored');
 		registered.get(SHOW_STATISTICS_COMMAND)?.({ unexpected: true });
 		registered.get(REFRESH_STATISTICS_COMMAND)?.('arg');
 		registered.get(EXPORT_DATA_COMMAND)?.('ignored');
 		registered.get(IMPORT_DATA_COMMAND)?.({});
+		registered.get(BIND_API_KEY_COMMAND)?.('ignored');
+		registered.get(TEST_CONNECTION_COMMAND)?.({});
+		registered.get(UNBIND_API_KEY_COMMAND)?.('ignored');
 		registered.get(OPEN_SETTINGS_COMMAND)?.({});
 		registered.get(STATUS_BAR_MENU_COMMAND)?.('ignored');
 		assert.deepStrictEqual(calls, [
@@ -280,6 +298,9 @@ suite('Commands and status bar menu', () => {
 			'refreshStatistics',
 			'exportData',
 			'importData',
+			'bindApiKey',
+			'testConnection',
+			'unbindApiKey',
 			'openSettings',
 			'showStatusBarMenu',
 		]);
