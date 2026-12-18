@@ -1,8 +1,15 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { currentDatabasePath } from '../common/paths';
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
-import { isSeparateFromSharedDatabase, isTrackingActive, resolveDatabasePathForMode } from '../extension';
+import {
+	isSeparateFromSharedDatabase,
+	isTrackingActive,
+	resolveDatabasePathForMode,
+	selectedDatabasePath,
+} from '../extension';
 
 const SHOW_LOG_COMMAND = 'code-time-tracker-vscode.showLog';
 
@@ -15,6 +22,7 @@ suite('Extension Test Suite', () => {
 
 	test('should not start tracking in the test mode without a dedicated test database', () => {
 		assert.strictEqual(isTrackingActive(), false);
+		assert.strictEqual(selectedDatabasePath(), undefined);
 	});
 
 	test('should never use an environment override in production', () => {
@@ -42,6 +50,20 @@ suite('Extension Test Suite', () => {
 		assert.strictEqual(isSeparateFromSharedDatabase(shared), false);
 		assert.strictEqual(isSeparateFromSharedDatabase(path.join(path.dirname(shared), 'unused', '..', 'coding_data.db')), false);
 		assert.strictEqual(isSeparateFromSharedDatabase('/tmp/ctt-test.db'), true);
+	});
+
+	test('should detect a symlink that points at the shared database', () => {
+		const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ctt-path-guard-'));
+		try {
+			const shared = path.join(directory, 'shared.db');
+			const link = path.join(directory, 'link.db');
+			fs.writeFileSync(shared, '');
+			fs.symlinkSync(shared, link);
+			assert.strictEqual(isSeparateFromSharedDatabase(link, shared), false);
+			assert.strictEqual(isSeparateFromSharedDatabase(path.join(directory, 'other.db'), shared), true);
+		} finally {
+			fs.rmSync(directory, { recursive: true, force: true });
+		}
 	});
 
 	test('should accept an isolated test database', () => {

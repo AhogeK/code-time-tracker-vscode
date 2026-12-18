@@ -29,6 +29,7 @@ interface ExtensionState {
 
 let state: ExtensionState | undefined;
 let activeController: TrackingController | undefined;
+let activeDatabasePath: string | undefined;
 let deactivating = false;
 
 /**
@@ -62,9 +63,9 @@ export function resolveDatabasePathForMode(
  * Both sides are canonicalized (symlinks resolved, relative segments folded) before the
  * comparison, and any resolution error refuses the candidate: the guard must fail closed.
  */
-export function isSeparateFromSharedDatabase(candidate: string): boolean {
+export function isSeparateFromSharedDatabase(candidate: string, shared: string = currentDatabasePath()): boolean {
 	try {
-		return canonicalizePath(candidate) !== canonicalizePath(currentDatabasePath());
+		return canonicalizePath(candidate) !== canonicalizePath(shared);
 	} catch {
 		return false;
 	}
@@ -87,6 +88,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	);
 
 	const databasePath = resolveDatabasePathForMode(context.extensionMode);
+	activeDatabasePath = databasePath;
 	if (!databasePath) {
 		logger.debug('Tracking is disabled in the test extension mode without a dedicated test database.');
 		state = { logger };
@@ -135,8 +137,14 @@ export function isTrackingActive(): boolean {
 	return activeController !== undefined;
 }
 
+/** The database path activate() selected, when tracking was started. */
+export function selectedDatabasePath(): string | undefined {
+	return activeDatabasePath;
+}
+
 export async function deactivate(): Promise<void> {
 	deactivating = true;
+	activeDatabasePath = undefined;
 	const current = state;
 	state = undefined;
 	if (!current) {

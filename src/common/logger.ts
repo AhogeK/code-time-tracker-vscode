@@ -53,7 +53,7 @@ export function describeError(error: unknown): string {
 	}
 	if (error instanceof Error) {
 		// Never include the stack: it carries absolute file paths into logs.
-		return `${error.name}: ${error.message}`;
+		return redactSecrets(`${error.name}: ${error.message}`);
 	}
 	return String(error);
 }
