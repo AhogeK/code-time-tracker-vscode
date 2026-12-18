@@ -34,6 +34,7 @@ suite('Extension Test Suite', () => {
 			'code-time-tracker-vscode.bindApiKey',
 			'code-time-tracker-vscode.testConnection',
 			'code-time-tracker-vscode.unbindApiKey',
+			'code-time-tracker-vscode.syncNow',
 		]) {
 			assert.ok(commands.includes(command), command);
 		}

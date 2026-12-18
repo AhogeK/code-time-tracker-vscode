@@ -623,4 +623,163 @@ suite('Storage RPC client', () => {
 		const fromEmpty = deserializeError({});
 		assert.strictEqual(fromEmpty.code, 'UNKNOWN');
 	});
+
+	test('should round-trip synced marks and account-filtered pull cursors across the worker', async () => {
+		await withTempDatabase(async (databasePath) => {
+			createFixtureDatabase(databasePath);
+			const client = clientFor(databasePath);
+			await client.initialize();
+			try {
+				const inserted = await client.insertSession(
+					{
+						projectName: 'demo',
+						language: 'typescript',
+						platform: 'darwin',
+						ideName: 'VSCode',
+						ideVersion: '1.151.0',
+						startTime: '2026-01-01T09:00:00',
+						endTime: '2026-01-01T09:30:00',
+					},
+					OWNER_A,
+				);
+				assert.strictEqual(
+					await client.markSyncedIfUnchanged(
+						[
+							{
+								sessionUuid: inserted.sessionUuid,
+								syncVersion: inserted.syncVersion,
+								lastModified: inserted.lastModified,
+							},
+						],
+						OWNER_A,
+						'2026-01-01T10:05:00',
+					),
+					1,
+				);
+				const marked = await client.findBySessionUuid(inserted.sessionUuid);
+				assert.strictEqual(marked?.isSynced, true);
+				assert.strictEqual(marked?.syncedAt, '2026-01-01T10:05:00');
+				assert.strictEqual(
+					await client.markSyncedIfUnchanged(
+						[
+							{
+								sessionUuid: inserted.sessionUuid,
+								syncVersion: 99,
+								lastModified: inserted.lastModified,
+							},
+						],
+						OWNER_A,
+						'2026-01-01T10:06:00',
+					),
+					0,
+				);
+				const afterMismatch = await client.findBySessionUuid(inserted.sessionUuid);
+				assert.strictEqual(afterMismatch?.isSynced, true);
+				assert.strictEqual(afterMismatch?.syncedAt, '2026-01-01T10:05:00');
+
+				const installationId = await client.getOrCreateInstallationId();
+				const userB = '4a4f5c1d-2b3e-4d5f-8a6b-7c8d9e0f1a2b';
+				const userC = '9b9c8d7e-6f5a-4b4c-8d3e-2f1a0b9c8d7e';
+				await client.setPullCursor(installationId, DEVICE_ID, 5, '2026-01-01T12:00:00');
+				await client.setPullCursor(userB, DEVICE_ID, 2, '2026-01-01T12:00:00');
+				assert.strictEqual(await client.getPullCursor(DEVICE_ID), 5);
+				assert.strictEqual(await client.getPullCursor(DEVICE_ID, installationId), 5);
+				assert.strictEqual(await client.getPullCursor(DEVICE_ID, userB), 2);
+				assert.strictEqual(await client.getPullCursor(DEVICE_ID, userC), 0);
+			} finally {
+				await client.dispose();
+			}
+		});
+	});
+
+	test('should reject malformed synced-mark and pull-cursor parameters at the worker boundary', async () => {
+		const validRow = {
+			sessionUuid: randomUUID(),
+			syncVersion: 1,
+			lastModified: '2026-01-01T10:00:00',
+		};
+		const boundOwner = { kind: 'bound', userId: 'account-a' };
+		const badRequests: Array<{ method: string; params: unknown }> = [
+			{ method: 'getPullCursor', params: { deviceId: DEVICE_ID, userId: 'bad' } },
+			{ method: 'getPullCursor', params: { deviceId: DEVICE_ID, extra: true } },
+			{ method: 'getPullCursor', params: { deviceId: 'bad' } },
+			{
+				method: 'markSyncedIfUnchanged',
+				params: { rows: [validRow], owner: { kind: 'unbound' }, syncedAt: '2026-01-01T10:00:00' },
+			},
+			{
+				method: 'markSyncedIfUnchanged',
+				params: { rows: [validRow], owner: boundOwner, syncedAt: 'bad' },
+			},
+			{
+				method: 'markSyncedIfUnchanged',
+				params: {
+					rows: [{ ...validRow, sessionUuid: 'bad' }],
+					owner: boundOwner,
+					syncedAt: '2026-01-01T10:00:00',
+				},
+			},
+			{
+				method: 'markSyncedIfUnchanged',
+				params: {
+					rows: [{ ...validRow, syncVersion: -1 }],
+					owner: boundOwner,
+					syncedAt: '2026-01-01T10:00:00',
+				},
+			},
+			{
+				method: 'markSyncedIfUnchanged',
+				params: {
+					rows: [{ ...validRow, lastModified: 'bad' }],
+					owner: boundOwner,
+					syncedAt: '2026-01-01T10:00:00',
+				},
+			},
+			{
+				method: 'markSyncedIfUnchanged',
+				params: {
+					rows: [{ ...validRow, extra: true }],
+					owner: boundOwner,
+					syncedAt: '2026-01-01T10:00:00',
+				},
+			},
+			{
+				method: 'markSyncedIfUnchanged',
+				params: { rows: 'not-array', owner: boundOwner, syncedAt: '2026-01-01T10:00:00' },
+			},
+			{
+				method: 'markSyncedIfUnchanged',
+				params: {
+					rows: [validRow],
+					owner: boundOwner,
+					syncedAt: '2026-01-01T10:00:00',
+					extra: true,
+				},
+			},
+			{
+				method: 'markSyncedIfUnchanged',
+				params: {
+					rows: [validRow],
+					owner: { kind: 'bound', userId: 'account-a', extra: true },
+					syncedAt: '2026-01-01T10:00:00',
+				},
+			},
+			{
+				method: 'markSyncedIfUnchanged',
+				params: {
+					rows: Array.from({ length: 1001 }, () => validRow),
+					owner: boundOwner,
+					syncedAt: '2026-01-01T10:00:00',
+				},
+			},
+		];
+		for (let index = 0; index < badRequests.length; index += 1) {
+			const id = 500 + index;
+			const response = await sendRaw({ id, ...badRequests[index] }, id);
+			assert.ok(
+				typeof response === 'object' && response !== null && 'ok' in response && response.ok === false,
+				`request ${index} should be rejected`,
+			);
+		}
+	});
 });

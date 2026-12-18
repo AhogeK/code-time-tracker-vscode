@@ -14,9 +14,12 @@ import { StorageClient } from './storage/client';
 import { TrackingController } from './tracking/controller';
 import { createSyncApi } from './sync/api';
 import { createSyncBindingService } from './sync/binding';
+import { createSyncCoordinator, type SyncRunResult } from './sync/coordinator';
 import { buildDeviceMetadata } from './sync/device';
 import { proxyConfigurationIssue } from './sync/http';
+import { createSyncScheduler, type SyncScheduler } from './sync/scheduler';
 import { SyncStateStore } from './sync/state';
+import { createSyncAutomation, type SyncAutomation } from './sync/wiring';
 import { createSyncCommandFlows, type SyncCommandFlows } from './ui/sync-commands';
 import type { DataTransferFlows } from './ui/data-transfer';
 import { createVscodeDataTransferFlows } from './ui/data-transfer-vscode';
@@ -57,6 +60,7 @@ interface ExtensionState {
 
 let state: ExtensionState | undefined;
 let activeController: TrackingController | undefined;
+let activeScheduler: SyncScheduler | undefined;
 let activeStatusBar: StatusBarController | undefined;
 let activePanel: StatisticsPanelController | undefined;
 let activeDatabasePath: string | undefined;
@@ -139,6 +143,8 @@ export function activate(context: vscode.ExtensionContext): void {
 	let panel: StatisticsPanelController | undefined;
 	let transferFlows: DataTransferFlows | undefined;
 	let syncFlows: SyncCommandFlows | undefined;
+	let scheduler: SyncScheduler | undefined;
+	let automation: SyncAutomation | undefined;
 	const showStorageDisabledError = (): void => {
 		void vscode.window.showErrorMessage(STORAGE_DISABLED_MESSAGE);
 	};
@@ -162,6 +168,14 @@ export function activate(context: vscode.ExtensionContext): void {
 			return;
 		}
 		await syncFlows.bindApiKey();
+		automation?.notifyBound();
+	};
+	const syncNow = async (): Promise<void> => {
+		if (syncFlows === undefined) {
+			showStorageDisabledError();
+			return;
+		}
+		await syncFlows.syncNow();
 	};
 	const testConnection = async (): Promise<void> => {
 		if (syncFlows === undefined) {
@@ -208,6 +222,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			showStatistics,
 			exportData,
 			importData,
+			syncNow,
 			showLog,
 			openSettings,
 			updateSetting: (key, value) => updateWindowSetting(key, value),
@@ -224,6 +239,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			refreshStatistics,
 			exportData,
 			importData,
+			syncNow,
 			bindApiKey,
 			testConnection,
 			unbindApiKey,
@@ -250,12 +266,13 @@ export function activate(context: vscode.ExtensionContext): void {
 		typeof context.extension.packageJSON?.version === 'string' ? context.extension.packageJSON.version : '0.0.0';
 	const getHttpProxy = (): unknown => vscode.workspace.getConfiguration('http').get('proxy');
 	const getProxyIssue = (): string | undefined => proxyConfigurationIssue(getHttpProxy(), process.env);
+	const syncState = new SyncStateStore({
+		get: (key) => context.globalState.get(key),
+		update: (key, value) => context.globalState.update(key, value),
+	});
 	const binding = createSyncBindingService({
 		keyStore: new ApiKeyStore(context.secrets),
-		state: new SyncStateStore({
-			get: (key) => context.globalState.get(key),
-			update: (key, value) => context.globalState.update(key, value),
-		}),
+		state: syncState,
 		storage: client,
 		getServerUrl: () => getSettings().serverUrl,
 		createApi: (server, expectedOrigin) =>
@@ -314,6 +331,10 @@ export function activate(context: vscode.ExtensionContext): void {
 				void vscode.window.showErrorMessage(failure.message);
 			}
 		},
+		runSyncNow: async (): Promise<SyncRunResult> =>
+			scheduler !== undefined
+				? scheduler.triggerNow('manual')
+				: { outcome: 'skipped', reason: 'unbound' },
 		unavailableMessage: STORAGE_DISABLED_MESSAGE,
 		logger,
 	});
@@ -421,6 +442,47 @@ export function activate(context: vscode.ExtensionContext): void {
 			});
 			controller.start();
 			activeController = controller;
+			const coordinator = createSyncCoordinator({
+				getSettings,
+				getServerUrl: () => getSettings().serverUrl,
+				binding,
+				state: syncState,
+				storage: client,
+				platform: mapPlatform(process.platform),
+				ideName: 'VSCode',
+				ideVersion: vscode.version,
+				now: () => new Date(),
+				logger,
+			});
+			const syncScheduler = createSyncScheduler({
+				getSettings,
+				syncOnce: () => coordinator.syncOnce(),
+				logger,
+			});
+			scheduler = syncScheduler;
+			activeScheduler = syncScheduler;
+			const syncAutomation = createSyncAutomation({
+				scheduler: syncScheduler,
+				getSettings,
+				resolveProjectName: resolveCurrentProjectName,
+				onConfigurationChanged: (listener) => vscode.workspace.onDidChangeConfiguration(listener),
+				onActiveEditorChanged: (listener) => vscode.window.onDidChangeActiveTextEditor(listener),
+				logger,
+			});
+			automation = syncAutomation;
+			context.subscriptions.push({
+				dispose: () => {
+					syncAutomation.dispose();
+					if (automation === syncAutomation) {
+						automation = undefined;
+					}
+					syncScheduler.dispose();
+					if (activeScheduler === syncScheduler) {
+						activeScheduler = undefined;
+					}
+				},
+			});
+			syncScheduler.start();
 			state = { logger, client, initialization };
 			logger.info('Tracking is active.');
 		})
@@ -446,6 +508,9 @@ export function selectedDatabasePath(): string | undefined {
 export async function deactivate(): Promise<void> {
 	deactivating = true;
 	activeDatabasePath = undefined;
+	const scheduler = activeScheduler;
+	activeScheduler = undefined;
+	scheduler?.dispose();
 	const statusBar = activeStatusBar;
 	activeStatusBar = undefined;
 	statusBar?.dispose();

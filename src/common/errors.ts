@@ -18,6 +18,7 @@ export const APP_ERROR_CODES = [
 	'SYNC_RATE_LIMITED',
 	'SYNC_NETWORK',
 	'SYNC_SERVER',
+	'SYNC_REQUEST_REJECTED',
 	'UNKNOWN',
 ] as const;
 

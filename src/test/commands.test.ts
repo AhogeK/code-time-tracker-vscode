@@ -15,6 +15,7 @@ import {
 	SHOW_LOG_COMMAND,
 	SHOW_STATISTICS_COMMAND,
 	STATUS_BAR_MENU_COMMAND,
+	SYNC_NOW_COMMAND,
 	TEST_CONNECTION_COMMAND,
 	UNBIND_API_KEY_COMMAND,
 	buildStatusBarMenuItems,
@@ -54,6 +55,7 @@ suite('Commands and status bar menu', () => {
 				'Code Time Tracker: Bind API Key',
 				'Code Time Tracker: Test Sync Connection',
 				'Code Time Tracker: Unbind API Key',
+				'Code Time Tracker: Sync Now',
 			],
 		);
 	});
@@ -75,7 +77,7 @@ suite('Commands and status bar menu', () => {
 		assert.strictEqual(byId('separator').action, undefined);
 		assert.deepStrictEqual(
 			items.filter((item) => item.action !== undefined && item.id.startsWith('action:')).map((item) => item.label),
-			['Refresh', 'Show Statistics', 'Export Data', 'Import Data', 'Open Settings', 'Show Log'],
+			['Refresh', 'Show Statistics', 'Export Data', 'Import Data', 'Sync Now', 'Open Settings', 'Show Log'],
 		);
 
 		const off = buildStatusBarMenuItems(settings({ statusBarPeriod: 'total', statusBarCurrentProjectOnly: false }));
@@ -93,6 +95,7 @@ suite('Commands and status bar menu', () => {
 		assert.deepStrictEqual(resolveMenuAction('action:refresh', items), { kind: 'refresh' });
 		assert.deepStrictEqual(resolveMenuAction('action:exportData', items), { kind: 'exportData' });
 		assert.deepStrictEqual(resolveMenuAction('action:importData', items), { kind: 'importData' });
+		assert.deepStrictEqual(resolveMenuAction('action:syncNow', items), { kind: 'syncNow' });
 		assert.strictEqual(resolveMenuAction('separator', items), undefined);
 		assert.strictEqual(resolveMenuAction('unknown', items), undefined);
 		assert.strictEqual(resolveMenuAction(undefined, items), undefined);
@@ -113,6 +116,9 @@ suite('Commands and status bar menu', () => {
 			},
 			importData: async () => {
 				calls.push('importData');
+			},
+			syncNow: async () => {
+				calls.push('syncNow');
 			},
 			showLog: () => calls.push('showLog'),
 			openSettings: async () => {
@@ -151,6 +157,8 @@ suite('Commands and status bar menu', () => {
 		await runStatusBarMenu(makeDeps());
 		choose('action:importData');
 		await runStatusBarMenu(makeDeps());
+		choose('action:syncNow');
+		await runStatusBarMenu(makeDeps());
 		choose('action:openSettings');
 		await runStatusBarMenu(makeDeps());
 		choose('action:showLog');
@@ -166,6 +174,7 @@ suite('Commands and status bar menu', () => {
 			'showStatistics',
 			'exportData',
 			'importData',
+			'syncNow',
 			'openSettings',
 			'showLog',
 		]);
@@ -179,6 +188,7 @@ suite('Commands and status bar menu', () => {
 			showStatistics: () => undefined,
 			exportData: async () => undefined,
 			importData: async () => undefined,
+			syncNow: async () => undefined,
 			showLog: () => undefined,
 			openSettings: async () => undefined,
 			updateSetting: async () => {
@@ -257,6 +267,9 @@ suite('Commands and status bar menu', () => {
 				importData: async () => {
 					calls.push('importData');
 				},
+				syncNow: async () => {
+					calls.push('syncNow');
+				},
 				bindApiKey: async () => {
 					calls.push('bindApiKey');
 				},
@@ -281,7 +294,7 @@ suite('Commands and status bar menu', () => {
 			},
 		);
 		assert.deepStrictEqual([...registered.keys()], [...CONTRIBUTED_COMMAND_IDS]);
-		assert.strictEqual(result.length, 10);
+		assert.strictEqual(result.length, 11);
 		registered.get(SHOW_LOG_COMMAND)?.({ injected: true }, 'ignored');
 		registered.get(SHOW_STATISTICS_COMMAND)?.({ unexpected: true });
 		registered.get(REFRESH_STATISTICS_COMMAND)?.('arg');
@@ -290,6 +303,7 @@ suite('Commands and status bar menu', () => {
 		registered.get(BIND_API_KEY_COMMAND)?.('ignored');
 		registered.get(TEST_CONNECTION_COMMAND)?.({});
 		registered.get(UNBIND_API_KEY_COMMAND)?.('ignored');
+		registered.get(SYNC_NOW_COMMAND)?.('ignored');
 		registered.get(OPEN_SETTINGS_COMMAND)?.({});
 		registered.get(STATUS_BAR_MENU_COMMAND)?.('ignored');
 		assert.deepStrictEqual(calls, [
@@ -301,6 +315,7 @@ suite('Commands and status bar menu', () => {
 			'bindApiKey',
 			'testConnection',
 			'unbindApiKey',
+			'syncNow',
 			'openSettings',
 			'showStatusBarMenu',
 		]);

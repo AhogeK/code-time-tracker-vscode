@@ -1,6 +1,13 @@
 import * as assert from 'assert';
 import { AppError } from '../common/errors';
-import { createSyncApi, parseCurrentUser, parseRegisteredDevice } from '../sync/api';
+import {
+	createSyncApi,
+	parseCurrentUser,
+	parsePullResponse,
+	parsePushResponse,
+	parseRegisteredDevice,
+	SYNC_ENDPOINTS,
+} from '../sync/api';
 import { buildDeviceMetadata, withDeviceRecovery } from '../sync/device';
 import { SyncHttpError, type SyncFetchResponse } from '../sync/http';
 import { canonicalizeServerUrl } from '../sync/server-url';
@@ -91,5 +98,162 @@ suite('Sync API client', () => {
 		});
 		await assert.rejects(() => malformed.getCurrentUser(KEY), (error: unknown) =>
 			error instanceof SyncHttpError && error.code === 'SYNC_SERVER');
+	});
+
+	test('should parse pull responses with optional null/absent fields and unknown keys', () => {
+		const parsed = parsePullResponse({
+			changes: [
+				{
+					changeId: 4,
+					sessionId: DEVICE,
+					sessionUuid: USER,
+					op: 'UPSERT',
+					serverVersion: 2,
+					happenedAt: '2026-12-19T10:00:00Z',
+					projectName: null,
+					language: 'typescript',
+					startTime: '2026-12-19T09:00:00Z',
+					endTime: '2026-12-19T09:30:00Z',
+					clientModifiedAt: null,
+					clientVersion: 3,
+					ideName: 'VSCode',
+					ideVersion: null,
+					unknownField: 'ignored',
+					deleted: false,
+				},
+				{
+					changeId: 5,
+					sessionId: DEVICE,
+					sessionUuid: null,
+					op: 'DELETE',
+					serverVersion: 0,
+					clientVersion: 0,
+					extra: { nested: true },
+				},
+			],
+			nextCursor: 5,
+			hasMore: true,
+			unexpected: true,
+		});
+		assert.deepStrictEqual(parsed, {
+			changes: [
+				{
+					changeId: 4,
+					sessionId: DEVICE,
+					sessionUuid: USER,
+					op: 'UPSERT',
+					serverVersion: 2,
+					happenedAt: '2026-12-19T10:00:00Z',
+					language: 'typescript',
+					startTime: '2026-12-19T09:00:00Z',
+					endTime: '2026-12-19T09:30:00Z',
+					clientVersion: 3,
+					ideName: 'VSCode',
+					deleted: false,
+				},
+				{
+					changeId: 5,
+					sessionId: DEVICE,
+					op: 'DELETE',
+					serverVersion: 0,
+					clientVersion: 0,
+					deleted: false,
+				},
+			],
+			nextCursor: 5,
+			hasMore: true,
+		});
+		assert.strictEqual(parsed.changes[1].sessionUuid, undefined);
+		assert.strictEqual(parsed.changes[0].projectName, undefined);
+	});
+
+	test('should reject malformed pull and push responses', () => {
+		const base = { changes: [], nextCursor: 0, hasMore: false };
+		const change = {
+			changeId: 1,
+			sessionId: USER,
+			sessionUuid: DEVICE,
+			op: 'UPSERT',
+			serverVersion: 0,
+			clientVersion: 0,
+		};
+		const badPulls: unknown[] = [
+			null,
+			[],
+			'text',
+			{ ...base, changes: 'nope' },
+			{ ...base, changes: [null] },
+			{ ...base, nextCursor: -1 },
+			{ ...base, nextCursor: 1.5 },
+			{ ...base, nextCursor: 2 ** 53 },
+			{ ...base, nextCursor: '0' },
+			{ ...base, hasMore: 1 },
+			{ ...base, changes: [{ ...change, changeId: -1 }] },
+			{ ...base, changes: [{ ...change, changeId: 1.2 }] },
+			{ ...base, changes: [{ ...change, sessionId: 'bad' }] },
+			{ ...base, changes: [{ ...change, sessionUuid: 'bad' }] },
+			{ ...base, changes: [{ ...change, op: 'UPDATE' }] },
+			{ ...base, changes: [{ ...change, serverVersion: -1 }] },
+			{ ...base, changes: [{ ...change, clientVersion: 1.5 }] },
+			{ ...base, changes: [{ ...change, projectName: 5 }] },
+			{ ...base, changes: [{ ...change, deleted: 'yes' }] },
+		];
+		for (const payload of badPulls) {
+			assert.throws(
+				() => parsePullResponse(payload),
+				(error: unknown) => error instanceof SyncHttpError && error.code === 'SYNC_SERVER',
+			);
+		}
+		assert.deepStrictEqual(parsePushResponse({ nextCursor: 9, extra: true }), { nextCursor: 9 });
+		for (const payload of [null, [], { nextCursor: -1 }, { nextCursor: 1.5 }, { nextCursor: '2' }, {}]) {
+			assert.throws(
+				() => parsePushResponse(payload),
+				(error: unknown) => error instanceof SyncHttpError && error.code === 'SYNC_SERVER',
+			);
+		}
+	});
+
+	test('should call pull and push endpoints with strict response validation', async () => {
+		const calls: Array<{ url: string; method: string; body?: string }> = [];
+		const api = createSyncApi({
+			server: SERVER_VALUE,
+			expectedOrigin: SERVER_VALUE.origin,
+			environment: {},
+			fetchImpl: async (url, init) => {
+				calls.push({ url, method: init.method, ...(init.body === undefined ? {} : { body: init.body }) });
+				if (url.endsWith(SYNC_ENDPOINTS.pull)) {
+					return response(200, {
+						success: true,
+						data: { changes: [], nextCursor: 2, hasMore: false },
+					});
+				}
+				return response(200, { success: true, data: { nextCursor: 3 } });
+			},
+		});
+		const pullRequest = { deviceId: DEVICE, lastPulledChangeId: 1, replayFromChangeId: 1 };
+		assert.deepStrictEqual(await api.pull(KEY, pullRequest), {
+			changes: [],
+			nextCursor: 2,
+			hasMore: false,
+		});
+		const pushRequest = { deviceId: DEVICE, sessions: [] };
+		assert.deepStrictEqual(await api.push(KEY, pushRequest), { nextCursor: 3 });
+		assert.strictEqual(calls[0].url, `${SERVER_VALUE.baseUrl}${SYNC_ENDPOINTS.pull}`);
+		assert.strictEqual(calls[0].method, 'POST');
+		assert.deepStrictEqual(JSON.parse(calls[0].body ?? '{}'), pullRequest);
+		assert.strictEqual(calls[1].url, `${SERVER_VALUE.baseUrl}${SYNC_ENDPOINTS.push}`);
+		assert.strictEqual(calls[1].method, 'POST');
+		assert.deepStrictEqual(JSON.parse(calls[1].body ?? '{}'), pushRequest);
+
+		const malformed = createSyncApi({
+			server: SERVER_VALUE,
+			expectedOrigin: SERVER_VALUE.origin,
+			environment: {},
+			fetchImpl: async () => response(200, { success: true, data: { nextCursor: -1 } }),
+		});
+		await assert.rejects(
+			() => malformed.push(KEY, pushRequest),
+			(error: unknown) => error instanceof SyncHttpError && error.code === 'SYNC_SERVER',
+		);
 	});
 });
