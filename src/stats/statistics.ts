@@ -10,6 +10,7 @@ import {
 import {
 	DAY_MS,
 	HOUR_MS,
+	isSupportedWallClockMs,
 	localDateKey,
 	parseLocalDateTime,
 	periodRange,
@@ -186,9 +187,10 @@ export function computeSummary(facts: readonly SessionFact[], nowMs: number): Su
 }
 
 /**
- * Zero-filled daily activity over the local dates touched by `range` (half-open).
- * The output is bounded to `MAX_DAILY_RANGE_DAYS`; merged intervals split at local midnight and
- * each day is truncated to seconds once (server heatmap semantics).
+ * Zero-filled daily activity over the local dates touched by `range` (half-open). Intervals are
+ * clipped to `range` itself: the first and last days only count the overlap inside the requested
+ * window. The output is bounded to `MAX_DAILY_RANGE_DAYS`; merged intervals split at local
+ * midnight and each day is truncated to seconds once (server heatmap semantics).
  */
 export function computeDailyActivity(facts: readonly SessionFact[], range: StatsWindow): DailyPoint[] {
 	if (range.endMs <= range.startMs) {
@@ -198,7 +200,13 @@ export function computeDailyActivity(facts: readonly SessionFact[], range: Stats
 	const lastDateDay = startOfLocalDay(range.endMs - 1);
 	const lastDay = Math.min(lastDateDay, startDay + (MAX_DAILY_RANGE_DAYS - 1) * DAY_MS);
 	const endExclusive = lastDay + DAY_MS;
-	const merged = mergeIntervals(clipIntervals(intervalsOf(facts), startDay, endExclusive));
+	const merged = mergeIntervals(
+		clipIntervals(
+			intervalsOf(facts),
+			Math.max(startDay, range.startMs),
+			Math.min(endExclusive, range.endMs),
+		),
+	);
 	const byDay = new Map<string, number>();
 	for (const interval of merged) {
 		for (const segment of splitByLocalDay(interval)) {
@@ -256,20 +264,20 @@ export function computeStreaks(facts: readonly SessionFact[], nowMs: number): St
 }
 
 /**
- * Trailing `YEARLY_ACTIVITY_DAYS` local dates ending today (zero-filled), plus streaks over that
- * window; mirrors the plugin's yearly activity chart (`[now − 1 year, now]`).
+ * Trailing `YEARLY_ACTIVITY_DAYS` local dates ending today (zero-filled, intervals clipped at
+ * `nowMs`), plus streaks over all sessions (server semantics: streaks are not windowed).
  */
 export function computeYearlyActivity(facts: readonly SessionFact[], nowMs: number): YearlyActivityStats {
 	const todayStart = startOfLocalDay(nowMs);
 	const startMs = todayStart - (YEARLY_ACTIVITY_DAYS - 1) * DAY_MS;
-	const endForDates = Math.max(nowMs, todayStart + 1);
-	const daily = computeDailyActivity(facts, { startMs, endMs: endForDates });
+	// +1 ms keeps today's zero-filled point when nowMs is exactly local midnight.
+	const endMs = Math.max(nowMs, todayStart + 1);
+	const daily = computeDailyActivity(facts, { startMs, endMs });
 	const activeDays = daily.filter((point) => point.seconds > 0).length;
-	const clipped = clipIntervals(intervalsOf(facts), startMs, endForDates);
-	return { daily, activeDays, streaks: streaksOfIntervals(clipped, nowMs) };
+	return { daily, activeDays, streaks: streaksOfIntervals(intervalsOf(facts), nowMs) };
 }
 
-/** Last 30 local days ending today, zero-filled and clipped at `nowMs`. */
+/** Last 30 local dates ending today (zero-filled), intervals clipped at `nowMs`. */
 export function computeRecentActivity(facts: readonly SessionFact[], nowMs: number): RecentActivityStats {
 	const todayStart = startOfLocalDay(nowMs);
 	const startMs = todayStart - 29 * DAY_MS;
@@ -303,21 +311,79 @@ function weekdayCountsInclusive(startDay: number, endDay: number): WeekdayCount[
 }
 
 /**
+ * Union of merged intervals with touching (adjacent) intervals joined, matching the server's
+ * mergeOverlapping; week-hour cells truncate slices individually, so adjacency matters here.
+ */
+function mergeAdjacentIntervals(intervals: readonly TimeInterval[]): TimeInterval[] {
+	const joined: TimeInterval[] = [];
+	for (const interval of mergeIntervals(intervals)) {
+		const last = joined[joined.length - 1];
+		if (last !== undefined && interval.startMs === last.endMs) {
+			joined[joined.length - 1] = { startMs: last.startMs, endMs: interval.endMs };
+		} else {
+			joined.push(interval);
+		}
+	}
+	return joined;
+}
+
+/**
+ * Adds whole-second hour-slice durations of `interval` to a weekday-hour accumulator. A leading
+ * partial hour is truncated once, full 7-day blocks each contribute one full hour (3600 s) to
+ * every weekday-hour pair, and the under-7-day tail is sliced hour by hour (at most 169 slices
+ * per interval), so arbitrarily long merged unions stay constant-memory.
+ */
+function accumulateWeekHourCellSeconds(
+	interval: TimeInterval,
+	add: (dayOfWeek: number, hour: number, seconds: number) => void,
+): void {
+	let cursor = interval.startMs;
+	const end = interval.endMs;
+	const alignedStart = Math.ceil(cursor / HOUR_MS) * HOUR_MS;
+	if (alignedStart > cursor) {
+		const boundary = Math.min(end, alignedStart);
+		const seconds = secondsOf(boundary - cursor);
+		if (seconds > 0) {
+			add(isoWeekdayOf(cursor), new Date(cursor).getUTCHours(), seconds);
+		}
+		cursor = boundary;
+	}
+	const weekMs = 7 * DAY_MS;
+	if (end - cursor >= weekMs) {
+		const fullWeeks = Math.floor((end - cursor) / weekMs);
+		const seconds = fullWeeks * 3600;
+		for (let dayOfWeek = 1; dayOfWeek <= 7; dayOfWeek += 1) {
+			for (let hour = 0; hour < 24; hour += 1) {
+				add(dayOfWeek, hour, seconds);
+			}
+		}
+		cursor += fullWeeks * weekMs;
+	}
+	while (cursor < end) {
+		const slotEnd = Math.min(end, cursor + HOUR_MS);
+		const seconds = secondsOf(slotEnd - cursor);
+		if (seconds > 0) {
+			add(isoWeekdayOf(cursor), new Date(cursor).getUTCHours(), seconds);
+		}
+		cursor = slotEnd;
+	}
+}
+
+/**
  * Weekday-hour heatmap (merge + average): merged intervals clipped to the inclusive window are
  * sliced at hour boundaries; each hour slice is truncated to whole seconds and added to its cell;
  * a cell's average divides by the number of occurrences of that weekday in the window.
  *
- * Default window: first merged start local date through last merged end minus 1 ms local date.
+ * Default window: first merged start local date through last merged end minus 1 ms local date
+ * (the sessions' own date span; not capped). Explicit windows are also uncapped. Weekday counts
+ * are computed arithmetically and cells with whole-week arithmetic, so long spans are O(1).
  * Cells are included when their accumulated seconds are positive (even if the average floors to 0).
  */
 export function computeWeekHourDistribution(
 	facts: readonly SessionFact[],
 	range?: StatsWindow,
 ): WeekHourStats {
-	const merged = mergeIntervals(intervalsOf(facts));
-	if (merged.length === 0) {
-		return { points: [], weekdayCounts: [] };
-	}
+	const merged = mergeAdjacentIntervals(intervalsOf(facts));
 	let windowStart: number;
 	let windowEndExclusive: number;
 	if (range !== undefined) {
@@ -325,12 +391,11 @@ export function computeWeekHourDistribution(
 			return { points: [], weekdayCounts: [] };
 		}
 		windowStart = startOfLocalDay(range.startMs);
-		const lastDay = startOfLocalDay(range.endMs - 1);
-		windowEndExclusive = Math.min(
-			lastDay + DAY_MS,
-			windowStart + MAX_DAILY_RANGE_DAYS * DAY_MS,
-		);
+		windowEndExclusive = startOfLocalDay(range.endMs - 1) + DAY_MS;
 	} else {
+		if (merged.length === 0) {
+			return { points: [], weekdayCounts: [] };
+		}
 		let earliest = merged[0].startMs;
 		let latest = merged[0].endMs;
 		for (const interval of merged) {
@@ -342,8 +407,7 @@ export function computeWeekHourDistribution(
 			}
 		}
 		windowStart = startOfLocalDay(earliest);
-		const lastDay = startOfLocalDay(latest - 1);
-		windowEndExclusive = lastDay + DAY_MS;
+		windowEndExclusive = startOfLocalDay(latest - 1) + DAY_MS;
 	}
 	const counts = weekdayCountsInclusive(windowStart, windowEndExclusive - 1);
 	const countByWeekday = new Map<number, number>();
@@ -351,21 +415,17 @@ export function computeWeekHourDistribution(
 		countByWeekday.set(count.dayOfWeek, count.days);
 	}
 	const cellSeconds = new Map<string, { dayOfWeek: number; hour: number; seconds: number }>();
-	for (const interval of clipIntervals(merged, windowStart, windowEndExclusive)) {
-		for (const segment of splitByHour(interval)) {
-			const dayOfWeek = isoWeekdayOf(segment.startMs);
-			const seconds = secondsOf(segment.endMs - segment.startMs);
-			if (seconds <= 0) {
-				continue;
-			}
-			const key = `${dayOfWeek}:${segment.hour}`;
-			const existing = cellSeconds.get(key);
-			if (existing === undefined) {
-				cellSeconds.set(key, { dayOfWeek, hour: segment.hour, seconds });
-			} else {
-				existing.seconds += seconds;
-			}
+	const addToCell = (dayOfWeek: number, hour: number, seconds: number): void => {
+		const key = `${dayOfWeek}:${hour}`;
+		const existing = cellSeconds.get(key);
+		if (existing === undefined) {
+			cellSeconds.set(key, { dayOfWeek, hour, seconds });
+		} else {
+			existing.seconds += seconds;
 		}
+	};
+	for (const interval of clipIntervals(merged, windowStart, windowEndExclusive)) {
+		accumulateWeekHourCellSeconds(interval, addToCell);
 	}
 	const points: WeekHourPoint[] = [];
 	for (const cell of cellSeconds.values()) {
@@ -470,11 +530,21 @@ export function computeTimeOfDayDistribution(facts: readonly SessionFact[]): Dis
 	for (const interval of merged) {
 		let cursor = interval.startMs;
 		while (cursor < interval.endMs) {
+			const dayStart = startOfLocalDay(cursor);
+			const dayEnd = dayStart + DAY_MS;
+			if (cursor === dayStart && interval.endMs >= dayEnd) {
+				// Whole local days contribute the same 6 h to every bucket; add them in one step.
+				const fullDays = Math.floor((interval.endMs - dayStart) / DAY_MS);
+				const contribution = fullDays * 6 * HOUR_MS;
+				for (const bucket of TIME_OF_DAY_BUCKETS) {
+					bucketMs.set(bucket.name, (bucketMs.get(bucket.name) ?? 0) + contribution);
+				}
+				cursor = dayStart + fullDays * DAY_MS;
+				continue;
+			}
 			const hour = new Date(cursor).getUTCHours();
 			const bucketIndex = timeOfDayIndexForHour(hour);
-			const dayStart = startOfLocalDay(cursor);
-			const boundary =
-				bucketIndex === 3 ? dayStart + DAY_MS : dayStart + (bucketIndex + 1) * 6 * HOUR_MS;
+			const boundary = bucketIndex === 3 ? dayEnd : dayStart + (bucketIndex + 1) * 6 * HOUR_MS;
 			const sliceEnd = Math.min(interval.endMs, boundary);
 			const name = TIME_OF_DAY_BUCKETS[bucketIndex].name;
 			bucketMs.set(name, (bucketMs.get(name) ?? 0) + (sliceEnd - cursor));
@@ -486,6 +556,9 @@ export function computeTimeOfDayDistribution(facts: readonly SessionFact[]): Dis
 
 /** Computes every local statistics view from raw session rows. */
 export function computeStatsSnapshot(rows: readonly StatsRow[], nowMs: number): StatsSnapshot {
+	if (!isSupportedWallClockMs(nowMs)) {
+		throw new RangeError('nowMs is outside the supported 1970..9999 wall-clock range');
+	}
 	const facts = parseSessionFacts(rows, nowMs);
 	return {
 		summary: computeSummary(facts, nowMs),

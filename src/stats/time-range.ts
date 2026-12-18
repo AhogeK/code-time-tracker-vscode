@@ -1,3 +1,8 @@
+import { parseLocalDateTimeParts } from '../common/local-date-time';
+
+function pad(value: number): string {
+	return String(value).padStart(2, '0');
+}
 /**
  * Local wall-clock time helpers for statistics.
  *
@@ -19,44 +24,27 @@ export interface WallTimeRange {
 export const DAY_MS = 86_400_000;
 export const HOUR_MS = 3_600_000;
 
-const LOCAL_DATE_TIME_PATTERN =
-	/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?$/;
-
-function pad(value: number): string {
-	return String(value).padStart(2, '0');
-}
-
 /**
- * Parses a stored local date-time into wall-clock milliseconds.
+ * Parses a stored local date-time into naive wall-clock milliseconds.
  *
- * Accepts the plugin variants `YYYY-MM-DDTHH:mm[:ss[.fraction]]`. Sub-second digits are truncated
- * to milliseconds. Returns null for malformed or impossible calendar values.
+ * Accepts the plugin variants `YYYY-MM-DDTHH:mm[:ss[.fraction]]` through the shared storage
+ * grammar; sub-second digits are truncated to milliseconds. Returns null for malformed or
+ * impossible calendar values.
  */
 export function parseLocalDateTime(value: string): number | null {
-	const match = LOCAL_DATE_TIME_PATTERN.exec(value);
-	if (!match) {
+	const parts = parseLocalDateTimeParts(value);
+	if (parts === null) {
 		return null;
 	}
-	const year = Number(match[1]);
-	const month = Number(match[2]);
-	const day = Number(match[3]);
-	const hour = Number(match[4]);
-	const minute = Number(match[5]);
-	const second = match[6] === undefined ? 0 : Number(match[6]);
-	const millisecond =
-		match[7] === undefined ? 0 : Number(match[7].slice(0, 3).padEnd(3, '0'));
-	if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59 || day < 1) {
-		return null;
-	}
-	const check = new Date(Date.UTC(year, month - 1, day));
-	if (
-		check.getUTCFullYear() !== year ||
-		check.getUTCMonth() !== month - 1 ||
-		check.getUTCDate() !== day
-	) {
-		return null;
-	}
-	return Date.UTC(year, month - 1, day, hour, minute, second, millisecond);
+	return Date.UTC(
+		parts.year,
+		parts.month - 1,
+		parts.day,
+		parts.hour,
+		parts.minute,
+		parts.second,
+		parts.millisecond,
+	);
 }
 
 /**
@@ -135,4 +123,16 @@ export function periodRange(period: TimePeriod, nowMs: number): WallTimeRange {
 			return { startMs: Date.UTC(year, 0, 1), endMs: Date.UTC(year + 1, 0, 1) };
 		}
 	}
+}
+
+/**
+ * Lowest and highest wall-clock milliseconds accepted from statistics entry points
+ * (1970-01-01T00:00:00 through 9999-12-31T23:59:59, the range of the stored 4-digit year format).
+ */
+export const MIN_WALL_CLOCK_MS = Date.UTC(1970, 0, 1, 0, 0, 0);
+export const MAX_WALL_CLOCK_MS = Date.UTC(9999, 11, 31, 23, 59, 59);
+
+/** True when `value` is a finite wall-clock millisecond inside the supported calendar range. */
+export function isSupportedWallClockMs(value: number): boolean {
+	return Number.isInteger(value) && value >= MIN_WALL_CLOCK_MS && value <= MAX_WALL_CLOCK_MS;
 }

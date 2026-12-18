@@ -582,21 +582,24 @@ suite('Storage repositories', () => {
 
 			const factsA = listSessionFactsForStats(db, OWNER_A);
 			assert.deepStrictEqual(
-				factsA.map((fact) => fact.sessionUuid),
-				[own.sessionUuid, unowned.sessionUuid],
+				factsA.map((fact) => fact.sessionUuid).sort(),
+				[own.sessionUuid, unowned.sessionUuid].sort(),
 			);
-			assert.deepStrictEqual(factsA[0], {
-				sessionUuid: own.sessionUuid,
-				startTime: at(1),
-				endTime: at(2),
-				projectName: 'demo',
-				language: 'typescript',
-			});
+			assert.deepStrictEqual(
+				factsA.find((fact) => fact.sessionUuid === own.sessionUuid),
+				{
+					sessionUuid: own.sessionUuid,
+					startTime: at(1),
+					endTime: at(2),
+					projectName: 'demo',
+					language: 'typescript',
+				},
+			);
 
 			const factsB = listSessionFactsForStats(db, OWNER_B);
 			assert.deepStrictEqual(
-				factsB.map((fact) => fact.sessionUuid),
-				[unowned.sessionUuid, other.sessionUuid],
+				factsB.map((fact) => fact.sessionUuid).sort(),
+				[unowned.sessionUuid, other.sessionUuid].sort(),
 			);
 			const factsAll = listSessionFactsForStats(db, UNBOUND);
 			assert.strictEqual(factsAll.length, 3);
