@@ -1,7 +1,7 @@
 # sync-client — references
 
 > 来源：`../ctt-server` 当前源码（含会话级 IDE 元数据与 replay 支持）+ `../code-time-tracker` 文件树
-> 最后确认：2026-12-18 ｜ 适用范围：同步端点 / DTO / 错误码 / 参考实现 ｜ 状态：**已核实**
+> 最后确认：2026-12-19 ｜ 适用范围：同步端点 / DTO / 错误码 / 参考实现 ｜ 状态：**已核实**
 
 **Base URL 含 `/ctt-server` 上下文路径。**
 
@@ -49,6 +49,12 @@
 | `clientVersion` | int | 同上（null 时该场景为 0） |
 | `deleted` | boolean | 同上 |
 | `ideName`, `ideVersion` | string? | 可选会话级 IDE 元数据；旧服务端/旧记录可能缺失，按默认值处理 |
+
+> **2026-12-19 源码复核**：`deleted` 是**当前会话快照**的软删标志（`toChangeDtos` 按
+> `session.isDeleted()` 组装），`op` 只是历史变更操作；客户端按 `deleted` 路由更稳（true=删除，
+> false=upsert 当前胜者快照）。`replayFromChangeId` 是**独占下界**：
+> `queryCursor = min(replayFromChangeId, persistedWatermark)` 后查询 `change_id > queryCursor`。
+> `sessionUuid == null` 仅在服务端物理删除会话时出现。
 
 ## 配置键（服务端）
 

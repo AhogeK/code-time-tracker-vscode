@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- **阶段**：P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）、P3 本地统计聚合（v0.5.1）、P4 状态栏/命令/统计视图（v0.6.0）、P5 导入/导出与数据保全（v0.7.0）、P6 同步基础设施（v0.8.0）已完成并合并；**下一步 P7 同步引擎**
-- **版本**：`0.8.0`（`package.json`；`CHANGELOG`、`README` Status 已同步）
+- **阶段**：P0–P6 已完成并合并；**P7 云同步引擎已完成并合并（v0.9.0）**；下一步 P8 可观测性/隐私/诊断
+- **版本**：`0.9.0`（`package.json`；`CHANGELOG`、`README` Status 已同步）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
-- **验证**：真实宿主测试在远端 Mac（隔离 profile + loopback 桩 ctt-server）**386 passing**；P6 真实宿主验收见 `.omp/acceptance/p6-sync-infrastructure/acceptance.md`（`shots/` 5 张）。
-- **最近合并**：P6 → `develop`（`80c2edb` 代码 → `e7e39d9` 复审修复 → `0394484` 版本 `0.8.0`）；master 交付见完成记录。
+- **验证**：非宿主单测 188 passing（P7 相关 + P6 邻近）；真实宿主测试在远端 Mac（隔离 profile + loopback 桩 ctt-server）**469 passing**；P7 真实宿主验收见 `.omp/acceptance/p7-sync-engine/acceptance.md`（`shots/` 6 张）。
+- **最近合并**：P7 → `develop`（`9932d11` 代码 → `b799d46` 版本 `0.9.0`，PR #17，merge `0554d8d`）；master 交付 PR #18（rebase `d706746` + `54a1279`）。
 
 ## 领域索引
 
@@ -55,6 +55,30 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-19] P7 云同步引擎完成（v0.9.0，PR #17 / master PR #18）
+
+- 落地 `src/sync/{types,api,mapper,applier,coordinator,scheduler,wiring}.ts` 与存储扩展
+  （`markSyncedIfUnchanged`、`getPullCursor(deviceId, userId?)`、`upsertSyncedSessions` 更新
+  `ide_name`/`ide_version`）；新增错误码 `SYNC_REQUEST_REJECTED`（400 归类，终态、固定公开文案）；
+  `SyncStateStore.pendingReplay`（user+device 作用域，独占下界）。
+- 语义：单飞一轮 = pull-all → push 500/批 → 收敛 pull；游标按**绑定账号**写入 `sync_cursor.user_id`
+  并过滤读取，逐页持久化，账号切换后首轮从 0 + `overwrite=true` 后清 `cursorResetPending`；
+  每次 pull 带 `replayFromChangeId=position`（独占下界），旧服务端 400 降级 plain 并按 URL 暂停
+  60 分钟；`pendingReplay` 解决 push 输掉（`KEEP_EXISTING` 不写 change log）后的收敛；applier 按
+  `change.deleted` 路由（快照权威）、页内 view/flush 顺序、clean 墓碑重复 DELETE 计 applied 不写
+  marker、upsert 冲突 skipped 重读归因；`markSyncedIfUnchanged` 守卫并发本地编辑；scheduler 5 分钟
+  默认/0 关闭、`retryAfterMs`/指数退避、终态停止、generation 防重入、dispose 不等待网络；手动
+  Sync Now 命令 + 状态栏菜单项；`wiring.ts` 绑定/配置/项目变化触发。
+- 评审：设计 + 实现各两轮逻辑/安全独立评审；blocker（pendingReplay off-by-one 独占下界）、
+  major（push 并发编辑被清 dirty、push-loses 不收敛、400 毒化批次、applier UPSERT→DELETE 顺序、
+  gate-busy 误判、scheduler 竞态等）全部修复并复审 APPROVE。
+- 验证：`pnpm run compile`、`scripts/preflight.sh` 通过；非宿主单测 188 passing；远端 Mac 隔离
+  profile 真实宿主 **469 passing**；远端 Extension Development Host + loopback 桩 ctt-server 完成
+  绑定→自动同步（pull/push/converge）→Sync Now 命令→状态栏菜单 Sync Now 真实交互验收
+  （`.omp/acceptance/p7-sync-engine/`，6 张截图 + stub 日志 + DB 状态）。
+- 交付：PR #17（→ develop，`9932d11` + `b799d46`，merge `0554d8d`）；PR #18（→ master，rebase
+  `d706746` + `54a1279`）。worktree/branch 已清理。
 
 ## [2026-12-19] P6 同步基础设施完成（v0.8.0，PR #15 / #16）
 
@@ -171,7 +195,11 @@
 
 ## 待办线索
 
-- **下一步 P6/P7 同步基础设施与引擎**：按主计划在 P5 数据原语上实现同步入口、缓冲/推送/拉取与契约对接；
+- **下一步 P8 可观测性、隐私与诊断**：同步失败/状态呈现、日志脱敏复核与诊断出口（见主计划 P8）。
   `watch:tsc` 扩展 webview tsconfig 属 P9 质量收口。
-- **P0/P1 遗留观察项**：代理支持在 P6 决策（明确支持或报错，不静默绕过）；`DEVICE_001` 需求待服务端能力。
+- **P0/P1 遗留观察项**：代理支持在 P6 决策（明确支持或报错，不静默绕过）；`DEVICE_001` 需求待服务端能力；
+  共享 SQLite 下其他客户端 `clearCursor` 会删掉本端游标行，依赖 replay 重新投递（旧无 replay 服务端受
+  服务端 watermark 限制，已记录在 `sync-client` practices 与设计 risk）。
+- **P7 残留观察**：多页 `hasMore`/replay 400/设备自愈/429/账号切换/push-loses 由单测与 loopback 覆盖，
+  未做交互式真机；scheduler 退避在内存中（重启重置）；`pendingReplay` 在 VS Code globalState（无 schema 变更）。
 - **技能索引**：任何时候新增/删除技能后，按 §7 重跑校验命令。

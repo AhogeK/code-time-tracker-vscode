@@ -160,6 +160,35 @@ POST /api/v1/devices
 - 设备自愈：只有 `withDeviceRecovery` 识别 `404 COMMON_002` 并重注册同一 `deviceId` 后重试一次。
 - P7 直接复用 `createSyncApi` / `withDeviceRecovery` / state 的 `cursorResetPending` 与 owner 回调。
 
+## P7 云同步引擎已落地（2026-12-19，v0.9.0）
+
+- 模块边界（`src/sync/`）：`types.ts`（线协议类型）、`api.ts`（pull/push + 严格解析）、
+  `mapper.ts`（本地墙钟 ↔ UTC instant 严格映射 + 推送载荷全字段原始长度边界校验）、`applier.ts`
+  （五种结局 + 页内 view/flush 顺序 + `dirtySkippedChangeIds`）、`coordinator.ts`（单飞一轮）、
+  `scheduler.ts`（定时/退避/终态停止/generation）、`wiring.ts`（绑定/配置/项目触发，无 vscode 依赖）。
+- 游标：`setPullCursor(ownerUserId, deviceId, ...)` 写入**绑定账号**（与插件参考一致）；读取用
+  `getPullCursor(deviceId, userId)` 过滤；账号切换首轮从 0 开始并 `overwrite=true`（按 device_id 删除
+  行后插入），成功后才清 `cursorResetPending`。共享库里其他客户端 `clearCursor` 仍可能删行，依赖
+  replay 重新投递；旧无 replay 服务端受其 watermark 限制。
+- **replayFromChangeId 是独占下界**（`changeId > min(replay, watermark)`）：普通 pull 传已最后应用的
+  `position`；`pendingReplay` 记录 `max(0, minSkipped - 1)`；重放某条变更 N 必须传 N-1。
+- **push-loses 收敛**：`KEEP_EXISTING` 不写 change log，故 apply 因本地 dirty 跳过变更时写入
+  `pendingReplay {userId, deviceId, fromChangeId}`（`SyncStateStore`，按 user+device 作用域），后续
+  pull pass 从该下界重读并在无 dirty skip 的 pass 结束后清除；`markSyncedIfUnchanged`（sync_version +
+  last_modified 守卫）防止在途本地编辑被误清新。
+- `SyncChangeDto.deleted` 是**当前快照**软删标志（`SyncPullService.toChangeDtos`），applier 按它路由；
+  clean 墓碑再次收到 DELETE 计 applied 不写 marker；`op` 仅历史操作。
+- 400（pull/push）→ `SYNC_REQUEST_REJECTED`（终态、固定公开文案）；401/403 终态；`403 AUTH_004` 与
+  429 由 HTTP 层退避。scheduler 终态：`SYNC_REQUEST_REJECTED`/`SYNC_AUTH_FAILED`/`SYNC_DEVICE_CONFLICT`/
+  `SYNC_DEVICE_REVOKED`/`SYNC_NOT_BOUND`/`SYNC_INVALID_KEY`/`SYNC_PROXY_UNSUPPORTED`/
+  `SYNC_RECOVERY_REQUIRED`/`SYNC_NOT_CONFIGURED`。
+- 调度：默认 5 分钟（0 关闭）、`retryAfterMs` 优先否则指数退避（cap = max(interval, 60min)）、
+  generation 防重入、manual 重置终态并重排、`dispose()` 不等待网络；`deactivate` 只 dispose。
+- 命令：`code-time-tracker-vscode.syncNow` + 状态栏菜单 `Sync Now`（Import Data 之后）；绑定成功触发
+  `reschedule()+triggerNow('bind')`；配置变化触发 settings；活动项目变化触发 project。
+- 验证（2026-12-19）：非宿主 188 passing；远端 Mac 真实宿主 469 passing；真机验收
+  `.omp/acceptance/p7-sync-engine/acceptance.md`；ctt-server 源码按 2026-12-19 核对。
+
 ## 定时与手动同步
 
 - 定时：`setInterval` 并保存 handle，随扩展停用 `clearInterval`（`systemPatterns.md`）

@@ -19,9 +19,10 @@
 | **P4 状态栏、命令与统计视图（状态栏/菜单/Webview/快照 RPC/可访问性/实机验收）** | ✅ 完成（PR #11 + master PR #12，v0.6.0） | 0.6.0 |
 | **P5 导入/导出与数据保全（兼容 JSON/worker/原子导出/导入去重/菜单命令）** | ✅ 完成（PR #13 + master PR #14，v0.7.0） | 0.7.0 |
 | **P6 同步基础设施（绑定/HTTP 边界/设备自愈/绑定日志/命令）** | ✅ 完成（PR #15 + master PR #16，v0.8.0） | 0.8.0 |
+| **P7 云同步引擎（pull/push/游标/调度/Sync Now/账号隔离）** | ✅ 完成（PR #17 + master PR #18，v0.9.0） | 0.9.0 |
 | SQLite 对接（与插件端同一个库） | ✅ 完成（P1） | 0.3.0 |
 | 统计与状态栏 | ✅ 完成（P3 统计 + P4 UI，v0.6.0） | 0.6.0 |
-| 云同步（ctt-server 对接） | ⏳ P6 基础已落地，P7 引擎未开始 | — |
+| 云同步（ctt-server 对接） | ✅ P6 基础 + P7 主流程已落地（v0.9.0）；P8 诊断/呈现待做 | 0.9.0 |
 
 ## 已完成
 
@@ -83,6 +84,25 @@
   不追踪；P2 owner 作用域 unbound（写路径 fail-closed）。
 - 提交：`b9ec2f3`（代码）→ `0ed391a`（0.4.0）→ `3eec352`（复评修复）→ `b5758af`（0.4.1）→ 本记忆提交；
   PR #3 rebase 合并，worktree/branch 已清理。新领域 `domains/tracking/` 五件套。
+
+### P7 云同步引擎（2026-12-19，第 17 轮）
+
+- 落地 `src/sync/{types,api,mapper,applier,coordinator,scheduler,wiring}.ts` 与存储原语
+  `markSyncedIfUnchanged` / `getPullCursor(deviceId, userId?)` / `upsertSyncedSessions` IDE 列更新；
+  新错误码 `SYNC_REQUEST_REJECTED`（400 终态）；`SyncStateStore.pendingReplay`。
+- 语义：单飞一轮 pull-all → push 500/批 → 收敛 pull；游标以绑定账号为 `user_id` 过滤读写、逐页持久化；
+  账号切换首轮从 0 + `overwrite=true` 后清 `cursorResetPending`；`replayFromChangeId=position` 独占下界，
+  旧服务端 400 降级并按 URL 暂停 60 分钟；`pendingReplay`（独占下界 `max(0, skipped-1)`）解决
+  push 输掉 `KEEP_EXISTING` 不写 change log 的收敛；applier 按 `change.deleted` 路由并页内排序
+  flush；push 并发本地编辑由 `markSyncedIfUnchanged` 守卫；scheduler 5 分钟默认/0 关闭、
+  `retryAfterMs`/指数退避、终态停止、generation 防重入、dispose 不等待网络；手动 Sync Now 命令
+  + 状态栏菜单项。
+- 评审：设计（逻辑 + 安全）与实现（逻辑 + 安全）各两轮；blocker/major 全部修复并复审 APPROVE。
+- 验证：`pnpm run compile`、`scripts/preflight.sh` 通过；非宿主单测 188 passing；远端 Mac 隔离
+  profile 真实宿主 **469 passing**；远端 Extension Development Host + loopback 桩 ctt-server 完成
+  绑定→自动同步→Sync Now 命令→状态栏菜单 Sync Now（`.omp/acceptance/p7-sync-engine/`，6 张截图）。
+- 提交：`9932d11`（代码）→ `b799d46`（0.9.0）→ merge `0554d8d`（develop，PR #17）；master 交付
+  PR #18（rebase `d706746` + `54a1279`）。worktree/branch 已清理；下一步 P8。
 
 ### P6 同步基础设施（2026-12-19，第 16 轮）
 
@@ -153,7 +173,7 @@
 
 ## 进行中
 
-- **P7 同步引擎**：待开始（见主计划 P7 与 `.omp/plans/`）。
+- 无（下一步 P8 可观测性/隐私/诊断，见主计划）。
 
 ## Backlog
 
