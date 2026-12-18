@@ -12,6 +12,7 @@ export const STORAGE_METHODS = [
 	'findBySessionUuids',
 	'listByTimeRange',
 	'listSessionsForExport',
+	'computeStatsSnapshot',
 	'listDirty',
 	'markSynced',
 	'markDeleted',

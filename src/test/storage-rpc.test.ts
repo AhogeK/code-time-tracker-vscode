@@ -11,6 +11,7 @@ import { createFixtureDatabase, withTempDatabase } from './fixtures';
 
 const WORKER_SCRIPT = join(__dirname, '..', '..', 'dist', 'storage-worker.js');
 const OWNER_A: OwnerScope = { kind: 'bound', userId: 'account-a' };
+const OWNER_B: OwnerScope = { kind: 'bound', userId: 'account-b' };
 const DEVICE_ID = randomUUID();
 
 function clientFor(databasePath: string): StorageClient {
@@ -186,6 +187,70 @@ suite('Storage RPC client', () => {
 				await client.dispose();
 			}
 		});
+	});
+
+	test('should compute a stats snapshot through the worker with owner scoping', async () => {
+		await withTempDatabase(async (databasePath) => {
+			createFixtureDatabase(databasePath);
+			const client = clientFor(databasePath);
+			await client.initialize();
+			try {
+				await client.insertSession(
+					{
+						projectName: 'demo',
+						language: 'typescript',
+						platform: 'darwin',
+						ideName: 'VSCode',
+						ideVersion: '1.151.0',
+						startTime: '2026-01-01T09:00:00',
+						endTime: '2026-01-01T09:30:00',
+					},
+					OWNER_A,
+				);
+				await client.insertSession(
+					{
+						projectName: 'other',
+						language: 'kotlin',
+						platform: 'darwin',
+						ideName: 'VSCode',
+						ideVersion: '1.151.0',
+						startTime: '2026-01-01T10:00:00',
+						endTime: '2026-01-01T10:20:00',
+					},
+					OWNER_B,
+				);
+				const nowMs = Date.UTC(2026, 0, 1, 12, 0, 0);
+				const snapshotA = await client.computeStatsSnapshot(OWNER_A, nowMs);
+				assert.strictEqual(snapshotA.summary.total, 1800);
+				assert.deepStrictEqual(snapshotA.projects, [{ name: 'demo', seconds: 1800 }]);
+				assert.deepStrictEqual(snapshotA.languages, [{ name: 'TypeScript', seconds: 1800 }]);
+				const snapshotAll = await client.computeStatsSnapshot({ kind: 'unbound' }, nowMs);
+				assert.strictEqual(snapshotAll.summary.total, 3000);
+			} finally {
+				await client.dispose();
+			}
+		});
+	});
+
+	test('should reject malformed stats snapshot parameters at the worker boundary', async () => {
+		const extraKey = await sendRaw(
+			{
+				id: 21,
+				method: 'computeStatsSnapshot',
+				params: { owner: { kind: 'unbound' }, nowMs: 1000, extra: true },
+			},
+			21,
+		);
+		assert.ok(typeof extraKey === 'object' && extraKey !== null && 'ok' in extraKey && extraKey.ok === false);
+		const negative = await sendRaw(
+			{
+				id: 22,
+				method: 'computeStatsSnapshot',
+				params: { owner: { kind: 'unbound' }, nowMs: -5 },
+			},
+			22,
+		);
+		assert.ok(typeof negative === 'object' && negative !== null && 'ok' in negative && negative.ok === false);
 	});
 
 	test('should reject requests before initialize and after dispose without hanging', async () => {
