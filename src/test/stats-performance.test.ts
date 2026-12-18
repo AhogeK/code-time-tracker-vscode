@@ -5,7 +5,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { StorageClient } from '../storage/client';
 import type { OwnerScope } from '../storage/models';
 import { openExistingDatabase } from '../storage/database';
-import { listSessionFactsForStats } from '../storage/repositories';
+import {
+	buildSessionFactsForStatsStatement,
+	listSessionFactsForStats,
+} from '../storage/repositories';
 import { parseLocalDateTime } from '../stats/time-range';
 import { createFixtureDatabase, withTempDatabase } from './fixtures';
 
@@ -33,17 +36,8 @@ function p95(values: readonly number[]): number {
 }
 
 function explain(db: DatabaseSync, owner: OwnerScope): string {
-	const predicate =
-		owner.kind === 'bound'
-			? { sql: ' AND (owner_user_id = ? OR owner_user_id IS NULL)', params: [owner.userId] }
-			: { sql: '', params: [] as string[] };
-	const rows = db
-		.prepare(
-			`EXPLAIN QUERY PLAN SELECT session_uuid AS sessionUuid, start_time AS startTime, end_time AS endTime,
-			        project_name AS projectName, language
-			 FROM coding_sessions WHERE is_deleted = 0${predicate.sql}`,
-		)
-		.all(...predicate.params);
+	const statement = buildSessionFactsForStatsStatement(owner);
+	const rows = db.prepare(`EXPLAIN QUERY PLAN ${statement.sql}`).all(...statement.params);
 	return rows
 		.map((row) => {
 			if (typeof row === 'object' && row !== null && 'detail' in row && typeof row.detail === 'string') {
@@ -112,16 +106,24 @@ suite('Statistics performance baseline', () => {
 			await client.initialize();
 			try {
 				const samples: number[] = [];
-				let lastTotal = 0;
 				for (let run = 0; run < 5; run += 1) {
 					const started = performance.now();
 					const snapshot = await client.computeStatsSnapshot(OWNER_A, nowMs);
 					samples.push(performance.now() - started);
-					lastTotal = snapshot.summary.total;
-					assert.ok(snapshot.hourly.hours.length === 24);
-					assert.ok(snapshot.languages.length > 0);
+					assert.strictEqual(snapshot.summary.total, 66_667 * 20);
+					assert.strictEqual(snapshot.projects.length, 50);
+					assert.strictEqual(snapshot.hourly.hours.length, 24);
+					assert.strictEqual(
+						snapshot.timeOfDay.reduce((sum, entry) => sum + entry.seconds, 0),
+						snapshot.summary.total,
+					);
+					assert.ok(snapshot.languages.some((entry) => entry.name === 'TypeScript'));
+					assert.ok(snapshot.languages.some((entry) => entry.name === 'Kotlin'));
+					assert.ok(
+						samples[samples.length - 1] < 5000,
+						`snapshot RPC took ${samples[samples.length - 1].toFixed(1)} ms`,
+					);
 				}
-				assert.ok(lastTotal > 0);
 				console.log(
 					`SNAPSHOT 100k rows: median=${median(samples).toFixed(1)}ms p95=${p95(samples).toFixed(1)}ms samples=${samples.map((value) => value.toFixed(1)).join(',')}`,
 				);

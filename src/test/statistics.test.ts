@@ -10,6 +10,7 @@ import {
 	computeSummary,
 	computeTimeOfDayDistribution,
 	computeWeekHourDistribution,
+	computeYearlyActivity,
 	parseSessionFacts,
 } from '../stats/statistics';
 import type { StatsRow } from '../stats/models';
@@ -286,6 +287,101 @@ suite('Local statistics', () => {
 		assert.deepStrictEqual(stats.points, [{ dayOfWeek: 1, hour: 10, averageSeconds: 0 }]);
 	});
 
+	test('should keep the default week-hour window over the sessions own uncapped date span', () => {
+		const rows: StatsRow[] = [
+			row('2024-12-08T10:00:00', '2024-12-08T10:30:00'),
+			row('2025-12-20T10:00:00', '2025-12-20T10:30:00'),
+		];
+		const facts = parseSessionFacts(rows, at(NOW));
+		const stats = computeWeekHourDistribution(facts);
+		assert.strictEqual(
+			stats.weekdayCounts.reduce((sum, entry) => sum + entry.days, 0),
+			378,
+		);
+		assert.deepStrictEqual(stats.points, [
+			{ dayOfWeek: 6, hour: 10, averageSeconds: 33 },
+			{ dayOfWeek: 7, hour: 10, averageSeconds: 33 },
+		]);
+	});
+
+	test('should leave an explicit week-hour range uncapped and return counts without facts', () => {
+		const rows: StatsRow[] = [
+			row('2025-12-08T10:00:00', '2025-12-08T10:30:00'),
+		];
+		const facts = parseSessionFacts(rows, at(NOW));
+		const longRange = computeWeekHourDistribution(facts, {
+			startMs: at('2024-12-01T00:00:00'),
+			endMs: at('2025-12-15T00:00:00'),
+		});
+		assert.strictEqual(
+			longRange.weekdayCounts.reduce((sum, entry) => sum + entry.days, 0),
+			379,
+		);
+		assert.deepStrictEqual(longRange.points, [
+			{ dayOfWeek: 1, hour: 10, averageSeconds: 33 },
+		]);
+
+		const empty = computeWeekHourDistribution([], {
+			startMs: at('2025-12-10T00:00:00'),
+			endMs: at('2025-12-12T00:00:00'),
+		});
+		assert.deepStrictEqual(empty.points, []);
+		assert.deepStrictEqual(empty.weekdayCounts, [
+			{ dayOfWeek: 3, days: 1 },
+			{ dayOfWeek: 4, days: 1 },
+		]);
+	});
+
+	test('should accumulate full weeks and join adjacent sub-second sessions in week-hour cells', () => {
+		const overlapRows: StatsRow[] = [
+			row('2025-01-01T00:00:00', '2025-01-08T00:00:00'),
+			row('2025-01-07T00:00:00', '2025-01-14T00:00:00'),
+		];
+		const overlap = computeWeekHourDistribution(parseSessionFacts(overlapRows, at(NOW)));
+		assert.deepStrictEqual(
+			overlap.weekdayCounts,
+			[1, 2, 3, 4, 5, 6, 7].map((dayOfWeek) => ({
+				dayOfWeek,
+				days: dayOfWeek === 2 ? 1 : 2,
+			})),
+		);
+		assert.strictEqual(overlap.points.length, 168);
+		for (const point of overlap.points) {
+			assert.strictEqual(point.averageSeconds, 3600);
+		}
+
+		const adjacentRows: StatsRow[] = [
+			row('2025-12-08T10:00:00.000', '2025-12-08T10:00:00.600'),
+			row('2025-12-08T10:00:00.600', '2025-12-08T10:00:01.200'),
+		];
+		const adjacent = computeWeekHourDistribution(parseSessionFacts(adjacentRows, at(NOW)));
+		assert.deepStrictEqual(adjacent.points, [{ dayOfWeek: 1, hour: 10, averageSeconds: 1 }]);
+	});
+
+	test('should add whole local days to time-of-day buckets in one step', () => {
+		const rows: StatsRow[] = [row('2025-12-01T00:00:00', '2025-12-04T00:00:00')];
+		const facts = parseSessionFacts(rows, at(NOW));
+		const timeOfDay = computeTimeOfDayDistribution(facts);
+		const perBucket = 3 * 6 * 3600;
+		assert.deepStrictEqual(timeOfDay, [
+			{ name: 'Night', seconds: perBucket },
+			{ name: 'Morning', seconds: perBucket },
+			{ name: 'Daytime', seconds: perBucket },
+			{ name: 'Evening', seconds: perBucket },
+		]);
+		assert.strictEqual(
+			timeOfDay.reduce((sum, entry) => sum + entry.seconds, 0),
+			3 * 24 * 3600,
+		);
+	});
+
+	test('should reject a nowMs outside the supported wall-clock range', () => {
+		const rows: StatsRow[] = [row('2025-12-10T10:00:00', '2025-12-10T10:05:00')];
+		assert.throws(() => computeStatsSnapshot(rows, Number.NaN), RangeError);
+		assert.throws(() => computeStatsSnapshot(rows, 9_000_000_000_000_000), RangeError);
+		assert.throws(() => computeStatsSnapshot(rows, at('1970-01-01T00:00:00') - 1), RangeError);
+	});
+
 	test('should not count a day as active when its hourly slices are all sub-second', () => {
 		const rows: StatsRow[] = [row('2025-12-10T10:00:00.200', '2025-12-10T10:00:00.800')];
 		const facts = parseSessionFacts(rows, at(NOW));
@@ -298,10 +394,51 @@ suite('Local statistics', () => {
 		const rows: StatsRow[] = [
 			row('2025-12-10T10:00:00.123456789', '2025-12-10T10:00:01.987654321'),
 		];
-		const now = at('2025-12-10T00:00:00');
+		const now = at('2025-12-10T12:00:00');
 		const snapshot = computeStatsSnapshot(rows, now);
 		assert.strictEqual(snapshot.yearlyActivity.daily.length, 366);
 		assert.strictEqual(snapshot.yearlyActivity.daily[365].date, '2025-12-10');
+		assert.strictEqual(snapshot.yearlyActivity.daily[365].seconds, 1);
+		assert.strictEqual(snapshot.yearlyActivity.activeDays, 1);
+		assert.deepStrictEqual(snapshot.yearlyActivity.streaks, { current: 1, max: 1 });
+	});
+
+	test('should clip daily activity to the exact half-open range bounds', () => {
+		const rows: StatsRow[] = [
+			row('2025-12-10T09:00:00', '2025-12-10T10:30:00'),
+			row('2025-12-10T11:00:00', '2025-12-10T11:30:00'),
+			row('2025-12-10T11:45:00', '2025-12-10T13:00:00'),
+		];
+		const daily = computeDailyActivity(parseSessionFacts(rows, at(NOW)), {
+			startMs: at('2025-12-10T10:00:00'),
+			endMs: at('2025-12-10T12:00:00'),
+		});
+		assert.deepStrictEqual(daily, [{ date: '2025-12-10', seconds: 4500 }]);
+	});
+
+	test('should exclude sessions later today from yearly and recent daily points', () => {
+		const rows: StatsRow[] = [row('2025-12-10T14:00:00', '2025-12-10T14:30:00')];
+		const now = at('2025-12-10T12:00:00');
+		const facts = parseSessionFacts(rows, now);
+		const yearly = computeYearlyActivity(facts, now);
+		assert.strictEqual(yearly.daily[365].seconds, 0);
+		assert.strictEqual(yearly.activeDays, 0);
+		const recent = computeRecentActivity(facts, now);
+		assert.strictEqual(recent.daily[29].seconds, 0);
+		assert.strictEqual(recent.totalSeconds, 0);
+	});
+
+	test('should compute snapshot streaks over all sessions rather than the 366-day window', () => {
+		const rows: StatsRow[] = [];
+		const end = new Date(Date.UTC(2025, 11, 10));
+		for (let offset = 399; offset >= 0; offset -= 1) {
+			const date = new Date(end.getTime() - offset * 86_400_000);
+			const dateKey = date.toISOString().slice(0, 10);
+			rows.push(row(`${dateKey}T10:00:00`, `${dateKey}T11:00:00`));
+		}
+		const yearly = computeYearlyActivity(parseSessionFacts(rows, at(NOW)), at(NOW));
+		assert.strictEqual(yearly.daily.length, 366);
+		assert.deepStrictEqual(yearly.streaks, { current: 400, max: 400 });
 	});
 
 	test('should skip malformed, out-of-range and oversized rows without throwing', () => {

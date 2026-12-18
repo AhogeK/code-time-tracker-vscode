@@ -8,6 +8,7 @@ import type {
 	SessionCheckpointInput,
 	SyncedSessionInput,
 } from './models';
+import { isSupportedWallClockMs } from '../stats/time-range';
 import { isValidSessionInterval, normalizeLocalDateTime } from './time';
 
 const FORBIDDEN_KEYS: readonly string[] = ['__proto__', 'constructor', 'prototype'];
@@ -197,7 +198,7 @@ export function parseComputeStatsSnapshotParams(value: unknown): {
 } {
 	const record = parseRecord(value, ['owner', 'nowMs'], 'computeStatsSnapshot');
 	const nowMs = parseNonNegativeInteger(record.nowMs, 'nowMs');
-	if (!Number.isSafeInteger(nowMs)) {
+	if (!isSupportedWallClockMs(nowMs)) {
 		throw invalid('nowMs');
 	}
 	return { owner: parseOwnerScope(record.owner), nowMs };
