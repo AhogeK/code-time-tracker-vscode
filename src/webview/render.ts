@@ -333,12 +333,12 @@ function appendWeekHourSection(container: HTMLElement, points: readonly WeekHour
 		const label = element('span', 'week-label', WEEKDAY_LABELS[dayOfWeek - 1].slice(0, 3));
 		const cells = element('div', 'week-hours');
 		for (let hour = 0; hour < 24; hour += 1) {
-		const cell = grid[(dayOfWeek - 1) * 24 + hour];
-		const level = heatLevel(cell.averageSeconds, [300, 1_800, 3_600]);
-		const hourCell = element('span', `week-hour heat-${level}`);
-		hourCell.setAttribute('role', 'img');
-		hourCell.setAttribute('aria-label', weekCellLabel(dayOfWeek, hour, cell.averageSeconds));
-		hourCell.title = weekCellLabel(dayOfWeek, hour, cell.averageSeconds);
+			const cell = grid[(dayOfWeek - 1) * 24 + hour];
+			const level = heatLevel(cell.averageSeconds, [300, 1_800, 3_600]);
+			const hourCell = element('span', `week-hour heat-${level}`);
+			hourCell.setAttribute('role', 'img');
+			hourCell.setAttribute('aria-label', weekCellLabel(dayOfWeek, hour, cell.averageSeconds));
+			hourCell.title = weekCellLabel(dayOfWeek, hour, cell.averageSeconds);
 			cells.append(hourCell);
 		}
 		row.append(label, cells);

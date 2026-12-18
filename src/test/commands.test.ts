@@ -158,7 +158,7 @@ suite('Commands and status bar menu', () => {
 			updateSetting: async () => {
 				throw new AppError({
 					code: 'CONFIG_INVALID',
-					message: 'failed /tmp/private/settings.json token=fake-token-value',
+					message: 'failed /tmp/private/settings.json token=leaked-token',
 				});
 			},
 			pick: async () => buildStatusBarMenuItems(settings()).find((item) => item.id === 'period:total'),
@@ -167,7 +167,7 @@ suite('Commands and status bar menu', () => {
 		await runStatusBarMenu(deps);
 		assert.deepStrictEqual(errors, ['The request could not be completed.']);
 		assert.ok(!errors[0].includes('/tmp/private'));
-		assert.ok(!errors[0].includes('fake-token-value'));
+		assert.ok(!errors[0].includes('leaked-token'));
 	});
 
 	test('should reject invalid settings or keys and choose the configuration target', async () => {

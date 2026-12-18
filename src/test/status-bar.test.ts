@@ -83,7 +83,7 @@ function tooltipText(item: FakeItem): string {
 	// appendText escapes Markdown punctuation and renders spaces as &nbsp;; undo both for assertions.
 	return tooltip.value
 		.replace(/&nbsp;/g, ' ')
-		.replace(/\\([\\`*_{}\[\]()#+\-.!])/g, '$1');
+		.replace(/\\([\\`*_{}\[\]()#+\-.!|<>&])/g, '$1');
 }
 
 interface PendingSummary {
@@ -281,12 +281,37 @@ suite('Status bar controller', () => {
 		sc.controller.dispose();
 	});
 
+	test('should resolve an initiating refresh with the applied rerun failure', async () => {
+		const sc = scenario();
+		sc.pending[0].resolve(summary({ today: 1 }));
+		await flush();
+		const initiating = sc.controller.refresh();
+		sc.setSettings({ statusBarPeriod: 'thisWeek' });
+		sc.triggerSettings();
+		assert.strictEqual(sc.calls.length, 2);
+		sc.pending[1].resolve(summary({ today: 2 }));
+		await flush();
+		assert.strictEqual(sc.calls.length, 3);
+		sc.pending[2].reject(
+			new AppError({
+				code: 'DATABASE_ERROR',
+				message: 'cannot open /tmp/private/coding_data.db secret=leaked-token',
+			}),
+		);
+		assert.deepStrictEqual(await initiating, {
+			code: 'DATABASE_ERROR',
+			message: 'The shared database could not be read.',
+		});
+		assert.strictEqual(sc.item.text, 'Code Time Tracker: unavailable');
+		sc.controller.dispose();
+	});
+
 	test('should enter the unavailable state once, throttle warning logs and recover', async () => {
 		const sc = scenario();
 		sc.pending[0].reject(
 			new AppError({
 				code: 'DATABASE_ERROR',
-					message: 'cannot open /tmp/private/coding_data.db secret=fake-token-value',
+				message: 'cannot open /tmp/private/coding_data.db secret=leaked-token',
 			}),
 		);
 		await flush();
@@ -297,7 +322,7 @@ suite('Status bar controller', () => {
 		const tooltip = tooltipText(sc.item);
 		assert.ok(tooltip.includes('The shared database could not be read.'));
 		assert.ok(!tooltip.includes('/tmp/private'));
-		assert.ok(!tooltip.includes('fake-token-value'));
+		assert.ok(!tooltip.includes('leaked-token'));
 		assert.deepStrictEqual(sc.warns, ['Local statistics are unavailable (DATABASE_ERROR).']);
 		assert.deepStrictEqual(sc.infos, []);
 
