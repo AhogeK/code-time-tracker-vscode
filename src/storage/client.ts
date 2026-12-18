@@ -130,8 +130,12 @@ export class StorageClient {
 		return this.request<readonly CodingSessionRecord[]>('listByTimeRange', { startTime, endTime, owner });
 	}
 
-	async listSessionsForExport(startTime?: string, endTime?: string): Promise<readonly CodingSessionRecord[]> {
-		return this.request<readonly CodingSessionRecord[]>('listSessionsForExport', { startTime, endTime });
+	async listSessionsForExport(
+		startTime?: string,
+		endTime?: string,
+		limit?: number,
+	): Promise<readonly CodingSessionRecord[]> {
+		return this.request<readonly CodingSessionRecord[]>('listSessionsForExport', { startTime, endTime, limit });
 	}
 
 	async computeStatsSnapshot(owner: OwnerScope, nowMs: number): Promise<StatsSnapshot> {
