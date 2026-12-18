@@ -6,12 +6,12 @@
 
 ## Current Status
 
-- **阶段**：P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）已完成并合并；**下一步 P3 本地统计聚合**
-- **版本**：`0.4.1`（`package.json`；`CHANGELOG`、`README` Status 已同步）
+- **阶段**：P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）、P3 本地统计聚合（v0.5.1）已完成并合并；**下一步 P4 状态栏、命令与统计视图**
+- **版本**：`0.5.1`（`package.json`；`CHANGELOG`、`README` Status 已同步）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：`bash scripts/preflight.sh --test`（worktree guard + compile + 隐私扫描 + 真实宿主测试）
-  exit 0；真实 VS Code Extension Host 测试 153 passing（VS Code 1.151.0）。
-- **最近合并**：PR #3（`b9ec2f3` 追踪代码 → `0ed391a` 版本 `0.4.0` → `3eec352` 复评修复 → `b5758af` 版本 `0.4.1`）；PR #2（`d8349b8` → `6a1603b`，v0.3.0）；PR #1（`74c0875` → `6b3470d`，v0.2.0）。
+  exit 0；真实 VS Code Extension Host 测试 211 passing（VS Code 1.151.0）。
+- **最近合并**：PR #4（`0c1b7c3` 统计代码 → `face078` 版本 `0.5.0` → `706b54f` 复评修复 → `1242453` 版本 `0.5.1`）；PR #3（`b9ec2f3` → `0ed391a` → `3eec352` → `b5758af`，v0.4.1）。
 
 ## 领域索引
 
@@ -22,6 +22,7 @@
 | [`server-api`](./domains/server-api/meta.md) | 调用服务端：认证、信封、错误码、分页/重试、统计读接口 |
 | [`local-storage`](./domains/local-storage/meta.md) | 共享 SQLite：worker RPC、仓储/事务/锁、owner 隔离、游标、导入导出原语 |
 | [`tracking`](./domains/tracking/meta.md) | VS Code 活动采集：事件门控、空闲/切换收口、checkpoint、测试隔离 |
+| [`stats`](./domains/stats/meta.md) | 本地统计聚合：墙钟 ms、merge/accumulate/average 口径、语言展示归一、快照 RPC |
 
 ## 已决的架构基线
 
@@ -53,6 +54,27 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-18] P3 本地统计聚合完成（v0.5.1，PR #4）
+
+- 设计经逻辑/安全两轮、实现经逻辑/标准/安全三路两轮评审（首轮 CHANGES REQUESTED → 修复后全部 APPROVE）。
+- 落地 `src/stats/{time-range,intervals,models,statistics,vscode-language-display}.ts`、
+  `src/language/language-vocabulary.ts`、`src/common/local-date-time.ts`（存储/统计共享语法）；
+  存储新增 `listSessionFactsForStats` / `buildSessionFactsForStatsStatement` 与 worker RPC
+  `computeStatsSnapshot(owner, nowMs)`（宿主不克隆全量行、不在主线程计算）。
+- 语义：naive 本地墙钟 ms（无时区/DST）、ISO 周一、半开区间；merge 视图（summary/daily/streaks/
+  weekHour/timeOfDay）与 accumulate 视图（language/project/hourly）按服务端口径；分布类最大余数
+  apportion 保证桶和 = 截断 total；weekHour 整周算术（相邻合并、不设 366 上限、整周块各格 +3600 s）、
+  timeOfDay 整日批处理；daily 精确按区间裁剪，snapshot 的 streaks 用全部会话；坏行（畸形/退化/>7 天/
+  越界年份）静默跳过；`nowMs` 限制 1970..9999 墙钟范围。
+- 语言：服务端词表 v2 镜像（Java isWhitespace、`lookup`/悬空别名）+ 隔离展示映射
+  （`plaintext→Text`、`notebook/scminput→Other`，仅 unknown）；固定 78-ID VS Code 审计矩阵
+  （63 hit / 12 non-language / 3 unmapped）；缺口需求报告在 `.omp/requirements/language-vocabulary-vscode/`。
+- 验证：真实宿主 211 passing；`bash scripts/preflight.sh --test` exit 0；隐私扫描通过；100k 行基准
+  bound owner 66,667 行 RPC median 296.7 ms / p95 326.8 ms，EXPLAIN 用 `idx_sessions_min_time` 无临时
+  B-tree（`.omp/acceptance/p3-stats/performance.md`）。
+- 边界：本地统计是近似、服务端为权威；`timeOfDay` 按服务端 merge-first（插件未 merge）；未知自定义
+  语言原样；无 UI（P4）。worktree/branch 已清理。
 
 ## [2026-12-18] P2 活动采集与追踪完成（v0.4.1，PR #3）
 
@@ -130,6 +152,6 @@
 
 ## 待办线索
 
-- **下一步 P3 本地统计聚合**：唯一 `mergeIntervals`/切片不变量、ISO 周一、本机时区、owner 过滤契约（见主计划 P3）。
+- **下一步 P4 状态栏、命令与统计视图**：消费 P3 的 `computeStatsSnapshot` RPC 与 P2 追踪状态（见主计划 P4）。
 - **P0/P1 遗留观察项**：代理支持在 P6 决策（明确支持或报错，不静默绕过）；`DEVICE_001` 需求待服务端能力。
 - **技能索引**：任何时候新增/删除技能后，按 §7 重跑校验命令。

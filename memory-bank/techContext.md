@@ -171,8 +171,7 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 
 **尚需细化（P2+）**：
 
-- **本地统计层的实现**（含词表读取形状：`nonLanguages`、`aliases`）—— 词表已就位，消费方待建
-- P2 活动采集/空闲切分/生命周期 flush；P4 UI；P5 导入导出服务；P6/P7 同步
+- 本地统计层已落地（P3，见 `domains/stats/`）；仍待：P4 UI/状态栏、P5 导入导出服务、P6/P7 同步
 
 ## P0 已决（2026-12-18，实测 + 独立评审 APPROVE）
 

@@ -4,10 +4,12 @@
 
 ## 当前状态
 
-P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）与 P2 活动采集与追踪（v0.4.1）已落地并合并：
-`src/extension.ts` 为薄入口，`src/common/`（配置/密钥/日志/错误/路径/平台）、`src/storage/`（worker 连接 + RPC + 仓储 +
-只读 schema 契约）、`src/tracking/`（纯状态机 + 宿主适配）、`src/sync/server-url.ts`、本地门脚本均已实现并有测试。
-**统计、UI、同步引擎仍待实现**——
+P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）与
+P3 本地统计聚合（v0.5.1）已落地并合并：
+`src/extension.ts` 为薄入口，`src/common/`（配置/密钥/日志/错误/路径/平台/共享日期时间语法）、
+`src/storage/`（worker 连接 + RPC + 仓储 + 只读 schema 契约）、`src/tracking/`（纯状态机 + 宿主适配）、
+`src/stats/`（纯统计域 + 隔离展示映射）、`src/language/`（词表 v2 镜像）、`src/sync/server-url.ts`、
+本地门脚本均已实现并有测试。**UI/状态栏、同步引擎仍待实现**——
 下方宿主 API 模式是本仓库确立的强制约定（AGENTS.md §4）；尚未落地的部分在 `domains/` 与
 `techContext.md`「P0/P1 已决 / 尚需细化」中跟踪，不要在未实现前预写模式。
 
@@ -26,6 +28,23 @@ P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）与 P2 活�
   由 P1 的 storage worker 独占（见下）。
 - **本地门**：`pnpm run preflight` = worktree guard + compile + 隐私扫描（失败只报位置，不回显内容）；
   `pnpm run check-worktree` 单独检查主工作树分支；`--test` 在链接 worktree 内自动从主工作树 cwd 启动宿主测试。
+
+### P3 已落地的统计模式
+
+- **纯统计域无宿主依赖**：`src/stats/**`、`src/language/language-vocabulary.ts`、
+  `src/common/local-date-time.ts` 不 import `vscode`；宿主值只在边界转墙钟 ms
+  （`toWallClockMs(date)`），计算全部是纯函数。
+- **共享日期时间语法**：存储写入的规范化与统计读取的解析共用 `parseLocalDateTimeParts`，
+  接受同一批行（1–9 位小数截到 ms、日历校验）；不要另写第二个正则/校验。
+- **worker 内快照**：`StorageClient.computeStatsSnapshot(owner, nowMs)` 在 storage worker 内执行
+  紧凑投影查询 + 8 类视图；宿主不克隆全量行、不跑重计算；参数严格校验（`nowMs` 限制 1970..9999）。
+- **三族口径**：merge 视图（summary/daily/streaks/weekHour/timeOfDay）先并集；accumulate 视图
+  （language/project/hourly）按会话原始时长累加；average 分母按各视图定义（day/activeDays/
+  weekday occurrences）；分布类 apportion 保证桶和等于截断 total。
+- **有界计算**：weekHour 整周算术（整周块各格 +3600 s，尾部 ≤169 切片）、timeOfDay 整日批量、
+  daily 零填充 ≤366 天；合并长区间不生成无界切片数组。
+- **语言展示隔离**：服务端词表镜像不引用 VS Code 映射；展示映射只作用于 `lookup().kind === 'unknown'`
+  且仅本地统计读取期生效，写入/同步保持原值。
 
 ### P2 已落地的追踪模式
 
@@ -158,7 +177,7 @@ src/**.ts  --tsc -p . --outDir out-->                                out/**     
 |---|---|---|---|
 | **写** | 本地采集 → `POST /sync/push` → ctt-server | 客户端推送，**服务端裁决冲突** | [`sync-client`](domains/sync-client/meta.md) |
 | **读** | ctt-server `/api/v1/stats/**` → 展示 | **服务端拥有语义** | [`server-api`](domains/server-api/meta.md) |
-| 本地 | 本地 SQLite → 本地统计视图 | 本仓库自己算 | 待建（与插件端**同一份库**） |
+| 本地 | 本地 SQLite → 本地统计视图 | 本仓库自己算（P3 已落地，worker 内计算） | 与插件端**同一份库**；本地近似、服务端权威 |
 
 **关键推论**：写入路径（`sync-client`）只负责把事实送达；**任何聚合值的语义都不由客户端决定**。
 在客户端「重算一遍再显示」是与服务端漂移的稳定来源。

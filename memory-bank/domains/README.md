@@ -34,7 +34,7 @@ grep 代码，会把同名不同义的概念混在一起，方案从第一步就
 | ctt-server 当前行为 | `../ctt-server` **源码** | 它的文档与 memory-bank（已发现 8 处不一致） |
 | 本地库 schema | `../code-time-tracker` 的 `database/MigrationManager.kt` | 本仓库的转述 |
 | 统计口径 | ctt-server `StatsCalculator` + 插件端显示语义 | 文档里的口径描述 |
-| **语言归一化规则** | **ctt-server**（GitHub Linguist 规范名，**读取时归一化**） | 本仓库或插件端的本地映射表 —— **不存在也不得建立** |
+| **语言归一化规则** | **ctt-server**（GitHub Linguist 规范名，**读取时归一化**） | 本仓库或插件端的本地映射表 —— 跨端归一规则**不存在也不得建立**（本地统计展示层有隔离的 VS Code 展示映射 `src/stats/vscode-language-display.ts`，只影响本地展示，详见 `stats` 领域） |
 | 本仓库当前行为 | 本仓库代码 + 配置 | 记忆文件 |
 | 产品意图与取舍 | **用户确认过的结论** | 代码现状、旧文档 |
 | 历史原因 | 领域 `practices.md` 的可追溯记录 | 推测 |
@@ -95,11 +95,13 @@ grep 代码，会把同名不同义的概念混在一起，方案从第一步就
 | [`server-api`](./server-api/meta.md) | 服务端调用面（**读路径 + 通用约定**）：认证、响应与错误信封、错误码、限流与重试、统计端点消费 | `server-api/meta.md` |
 | [`local-storage`](./local-storage/meta.md) | 共享 SQLite 存储层：worker 连接/RPC、仓储、事务与锁、owner 隔离、游标、导入导出原语 | `local-storage/meta.md` |
 | [`tracking`](./tracking/meta.md) | VS Code 活动采集与追踪：事件门控、空闲/切换收口、checkpoint 与失败分类、测试隔离 | `tracking/meta.md` |
+| [`stats`](./stats/meta.md) | 本地统计聚合：naive 本地墙钟、merge/accumulate/average 口径、weekHour 整周算术、语言展示归一与快照 RPC | `stats/meta.md` |
 
-**为什么是 4 个而不是照搬 ctt-server 的 4 个**：本仓库是**客户端**。ctt-server 把
+**领域数量的演进**：起点 4 个（`ai-workflow`/`sync-client`/`server-api`/`local-storage`），
+P2 增加 `tracking`、P3 增加 `stats`，现为 6 个。本仓库是**客户端**：ctt-server 把
 `auth-lifecycle` 与 `api-contract` 分开，因为它同时**实现**认证流程与**产出** API 契约；
 本仓库只**消费**两者，拆开会把「怎么调用服务端」切成两半、大量互相引用。故合并入 `server-api`。
-第 4 个 `local-storage` 是 P1 落地的共享本地库（与插件共用文件）的专属契约与做法。
+`local-storage` 是 P1 落地的共享本地库（与插件共用文件）的专属契约与做法。
 
 ## 六、记忆文件的行数阈值与归档（AGENTS.md §1 细节）
 
