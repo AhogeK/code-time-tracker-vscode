@@ -52,6 +52,24 @@ suite('Extension Test Suite', () => {
 		assert.strictEqual(isSeparateFromSharedDatabase('/tmp/ctt-test.db'), true);
 	});
 
+	test('should detect a symlinked parent directory for a not-yet-existing database file', () => {
+		const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ctt-parent-guard-'));
+		try {
+			const realDirectory = path.join(directory, 'real');
+			const linkDirectory = path.join(directory, 'link');
+			fs.mkdirSync(realDirectory);
+			fs.symlinkSync(realDirectory, linkDirectory);
+			const shared = path.join(realDirectory, 'coding_data.db');
+			const viaLink = path.join(linkDirectory, 'coding_data.db');
+			assert.strictEqual(isSeparateFromSharedDatabase(viaLink, shared), false);
+			const otherDirectory = path.join(directory, 'other');
+			fs.mkdirSync(otherDirectory);
+			assert.strictEqual(isSeparateFromSharedDatabase(path.join(otherDirectory, 'coding_data.db'), shared), true);
+		} finally {
+			fs.rmSync(directory, { recursive: true, force: true });
+		}
+	});
+
 	test('should detect a symlink that points at the shared database', () => {
 		const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ctt-path-guard-'));
 		try {
