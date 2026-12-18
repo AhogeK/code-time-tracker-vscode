@@ -5,6 +5,32 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-19
+
+### Added
+
+- Cloud-sync main loop: a single-flight sync round pulls all pages of server changes (`hasMore`),
+  applies the five pull outcomes (create, overwrite clean, skip dirty, soft-delete clean, keep
+  dirty), pushes dirty sessions in 500-row batches, and runs a converging pull from the pull
+  cursor so the server's last-write-wins verdict is applied locally.
+- Pull cursor persistence keyed by the bound account (persisted per page, monotonic, reset with an
+  overwrite write after an account switch and cleared `cursorResetPending` marker), a
+  `replayFromChangeId` request with an automatic plain-request downgrade for older servers, and a
+  persisted pending-replay marker that reconciles a dirty local row whose push lost the server's
+  conflict decision.
+- Periodic sync scheduler (default every 5 minutes, `0` disables) with exponential backoff and
+  `Retry-After` handling for network, 5xx and 429 failures, a terminal stop for authentication
+  and configuration errors, manual reset, and generation-guarded timer disposal that never awaits
+  network on deactivate.
+- **Code Time Tracker: Sync Now** command and a **Sync Now** entry in the status bar menu;
+  automatic triggers after binding, on sync setting changes, and when the active project changes.
+- Strict sync wire parsing and validation: pull/push response shapes, raw server length bounds for
+  push payloads, strict UTC ISO-8601 instant parsing, and a new terminal `SYNC_REQUEST_REJECTED`
+  error with a fixed public message.
+- Storage primitives: `markSyncedIfUnchanged` (version + last-modified guard so concurrent local
+  edits are not cleared by an in-flight push), owner-filtered `getPullCursor`, and session-level
+  `ide_name`/`ide_version` updates on server-authoritative upserts.
+
 ## [0.8.0] - 2026-12-19
 
 ### Added
