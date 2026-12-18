@@ -16,6 +16,7 @@ import {
 	parseListSessionsForExportParams,
 	parseMarkDeletedParams,
 	parseMarkSyncedParams,
+	parseSaveSessionCheckpointParams,
 	parseSetPullCursorParams,
 	parseSwitchAccountParams,
 	parseUpsertSyncedSessionsParams,
@@ -43,6 +44,7 @@ import {
 	listSessionsForExport,
 	markDeleted,
 	markSynced,
+	saveSessionCheckpoint,
 	setLastSyncAt,
 	setPullCursor,
 	setPushAt,
@@ -87,6 +89,10 @@ function dispatch(request: StorageRequest): unknown {
 		case 'insertSession': {
 			const parsed = parseInsertSessionParams(params);
 			return insertSession(requireDatabase(), parsed.input, parsed.owner);
+		}
+		case 'saveSessionCheckpoint': {
+			const parsed = parseSaveSessionCheckpointParams(params);
+			return saveSessionCheckpoint(requireDatabase(), parsed.input, parsed.owner);
 		}
 		case 'findBySessionUuid': {
 			const parsed = parseFindBySessionUuidParams(params);

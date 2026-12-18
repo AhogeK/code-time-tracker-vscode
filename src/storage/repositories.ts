@@ -8,6 +8,7 @@ import type {
 	ImportSessionInput,
 	NewSessionInput,
 	OwnerScope,
+	SessionCheckpointInput,
 	SyncedSessionInput,
 } from './models';
 import { formatLocalDateTime, isValidSessionInterval, normalizeLocalDateTime } from './time';
@@ -243,6 +244,135 @@ export function insertSession(
 		`).run(
 			sessionUuid,
 			userId,
+			input.projectName,
+			input.language,
+			input.platform,
+			input.ideName,
+			input.ideVersion ?? null,
+			startTime,
+			endTime,
+			now,
+			ownerValue(owner),
+		);
+		const inserted = findSession(db, sessionUuid);
+		if (!inserted) {
+			throw new AppError({ code: 'SESSION_CONFLICT', message: 'Inserted session could not be read back.' });
+		}
+		return inserted;
+	});
+}
+
+/**
+ * Stores a tracking checkpoint under the caller-provided session identity.
+ *
+ * The tracker owns the session UUID, so a checkpoint updates the existing row instead of
+ * inserting a second one. Writes are fail-closed: a checkpoint may only touch a row this
+ * installation created that no other account owns. `last_modified` is the write timestamp and
+ * `sync_version` grows only when the session content actually changed.
+ */
+export function saveSessionCheckpoint(
+	db: DatabaseSync,
+	input: SessionCheckpointInput,
+	owner: OwnerScope,
+): CodingSessionRecord {
+	const sessionUuid = input.sessionUuid.trim().toLowerCase();
+	if (!UUID_PATTERN.test(sessionUuid)) {
+		throw new AppError({ code: 'CONFIG_INVALID', message: 'sessionUuid must be a UUID.' });
+	}
+	requireNonEmpty(input.projectName, 'projectName');
+	requireNonEmpty(input.language, 'language');
+	requireNonEmpty(input.platform, 'platform');
+	requireNonEmpty(input.ideName, 'ideName');
+	if (!Number.isInteger(input.startTimeMs) || input.startTimeMs < 0) {
+		throw new AppError({ code: 'CONFIG_INVALID', message: 'startTimeMs must be a non-negative integer.' });
+	}
+	if (!Number.isInteger(input.endTimeMs) || input.endTimeMs < 0) {
+		throw new AppError({ code: 'CONFIG_INVALID', message: 'endTimeMs must be a non-negative integer.' });
+	}
+	const startTime = formatLocalDateTime(new Date(input.startTimeMs));
+	const endTime = formatLocalDateTime(new Date(input.endTimeMs));
+	if (!isValidSessionInterval(startTime, endTime)) {
+		throw new AppError({
+			code: 'CONFIG_INVALID',
+			message: 'end time must be after start time.',
+			hint: 'Degenerate sessions are skipped by every statistics view.',
+		});
+	}
+	const now = formatLocalDateTime(new Date());
+	const fallbackId = randomUUID();
+	return withWriteTransaction(db, () => {
+		const installationId = ensureInstallationId(db, fallbackId, now);
+		const existing = findSession(db, sessionUuid);
+		if (existing) {
+			if (existing.isDeleted) {
+				throw new AppError({
+					code: 'SESSION_CONFLICT',
+					message: 'Session is deleted and cannot be checkpointed.',
+				});
+			}
+			if (existing.userId !== installationId) {
+				throw new AppError({
+					code: 'SESSION_CONFLICT',
+					message: 'Session belongs to a different installation id.',
+					hint: 'Import the session again so it carries this installation id.',
+				});
+			}
+			if (existing.ownerUserId !== null && existing.ownerUserId !== ownerValue(owner)) {
+				throw new AppError({
+					code: 'SESSION_CONFLICT',
+					message: 'Session belongs to another account.',
+					hint: 'Switch the account that owns this session before recording new activity.',
+				});
+			}
+			const claimedOwner = ownerValue(owner) ?? existing.ownerUserId;
+			if (claimedOwner !== existing.ownerUserId) {
+				db.prepare('UPDATE coding_sessions SET owner_user_id = ? WHERE session_uuid = ?').run(
+					claimedOwner,
+					sessionUuid,
+				);
+			}
+			const effectiveEnd = existing.endTime > endTime ? existing.endTime : endTime;
+			if (effectiveEnd === existing.endTime) {
+				const claimed = findSession(db, sessionUuid);
+				if (!claimed) {
+					throw new AppError({
+						code: 'SESSION_CONFLICT',
+						message: 'Checkpointed session could not be read back.',
+					});
+				}
+				return claimed;
+			}
+			const result = db
+				.prepare(
+					`UPDATE coding_sessions
+					 SET end_time = ?, last_modified = ?, is_synced = 0, synced_at = NULL,
+					     sync_version = sync_version + 1, owner_user_id = ?
+					 WHERE session_uuid = ? AND is_deleted = 0`,
+				)
+				.run(effectiveEnd, now, claimedOwner, sessionUuid);
+			if (Number(result.changes) === 0) {
+				throw new AppError({
+					code: 'SESSION_CONFLICT',
+					message: 'Session checkpoint could not be applied.',
+				});
+			}
+			const updated = findSession(db, sessionUuid);
+			if (!updated) {
+				throw new AppError({
+					code: 'SESSION_CONFLICT',
+					message: 'Checkpointed session could not be read back.',
+				});
+			}
+			return updated;
+		}
+		db.prepare(`
+			INSERT INTO coding_sessions(
+				session_uuid, user_id, project_name, language, platform, ide_name, ide_version,
+				start_time, end_time, last_modified, is_deleted, is_synced, synced_at, sync_version, owner_user_id
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, 0, ?)
+		`).run(
+			sessionUuid,
+			installationId,
 			input.projectName,
 			input.language,
 			input.platform,

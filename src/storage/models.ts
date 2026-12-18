@@ -50,6 +50,23 @@ export interface SyncedSessionInput {
 	readonly syncVersion: number;
 }
 
+/**
+ * Input for P2 tracking checkpoints; the caller owns the session identity.
+ *
+ * Times are epoch milliseconds so the storage layer can convert them to local wall-clock text;
+ * `last_modified` is owned by the storage layer (write timestamp).
+ */
+export interface SessionCheckpointInput {
+	readonly sessionUuid: string;
+	readonly projectName: string;
+	readonly language: string;
+	readonly platform: string;
+	readonly ideName: string;
+	readonly ideVersion?: string;
+	readonly startTimeMs: number;
+	readonly endTimeMs: number;
+}
+
 /** Input for P5 import; preserves JetBrains-compatible identity/timestamps. */
 export interface ImportSessionInput {
 	readonly sessionUuid: string;

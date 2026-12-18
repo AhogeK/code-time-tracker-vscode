@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import { randomUUID } from 'crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { openExistingDatabase } from '../storage/database';
-import type { ImportSessionInput, OwnerScope, SyncedSessionInput } from '../storage/models';
+import type { ImportSessionInput, OwnerScope, SessionCheckpointInput, SyncedSessionInput } from '../storage/models';
 import {
 	findBySessionUuid,
 	findBySessionUuidForOwner,
@@ -15,6 +15,7 @@ import {
 	listSessionsForExport,
 	markDeleted,
 	markSynced,
+	saveSessionCheckpoint,
 	switchAccount,
 	upsertSyncedSessions,
 } from '../storage/repositories';
@@ -68,6 +69,23 @@ function syncedInput(sessionUuid: string, startTime: string, endTime: string): S
 		lastModified: at(12),
 		syncedAt: at(12),
 		syncVersion: 3,
+	};
+}
+
+function ms(hour: number, minute = 0, second = 0): number {
+	return new Date(2026, 0, 1, hour, minute, second).getTime();
+}
+
+function checkpointInput(sessionUuid: string, startTimeMs: number, endTimeMs: number): SessionCheckpointInput {
+	return {
+		sessionUuid,
+		projectName: 'demo',
+		language: 'typescript',
+		platform: 'macOS',
+		ideName: 'VSCode',
+		ideVersion: '1.151.0',
+		startTimeMs,
+		endTimeMs,
 	};
 }
 
@@ -387,6 +405,168 @@ suite('Storage repositories', () => {
 			assert.strictEqual(listByTimeRange(db, '2026-01-01T10:30:00', '2026-01-01T10:30:01', UNBOUND).length, 1);
 			assert.strictEqual(listByTimeRange(db, '2026-01-01T09:00:00', '2026-01-01T10:30:00', UNBOUND).length, 0);
 			assert.strictEqual(listByTimeRange(db, '2026-01-01T10:30:01', '2026-01-01T10:30:02', UNBOUND).length, 0);
+		});
+	});
+
+	test('should insert a checkpoint row owned by the given scope', async () => {
+		await withDatabase((db) => {
+			const sessionUuid = randomUUID();
+			const created = saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), OWNER_A);
+			assert.strictEqual(created.sessionUuid, sessionUuid);
+			assert.strictEqual(created.ownerUserId, 'account-a');
+			assert.strictEqual(created.isSynced, false);
+			assert.strictEqual(created.syncedAt, null);
+			assert.strictEqual(created.syncVersion, 0);
+			assert.strictEqual(created.startTime, at(9));
+			assert.strictEqual(created.endTime, at(9, 0, 30));
+			assert.strictEqual(created.projectName, 'demo');
+			assert.strictEqual(created.language, 'typescript');
+			assert.strictEqual(created.platform, 'macOS');
+			assert.strictEqual(created.ideName, 'VSCode');
+			const rows = db.prepare('SELECT count(*) AS n FROM coding_sessions').get();
+			assert.strictEqual(rows?.['n'], 1);
+		});
+	});
+
+	test('should extend the same checkpoint row and bump the client version once', async () => {
+		await withDatabase((db) => {
+			const sessionUuid = randomUUID();
+			saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), OWNER_A);
+			const updated = saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 45)), OWNER_A);
+			assert.strictEqual(updated.endTime, at(9, 0, 45));
+			assert.strictEqual(updated.startTime, at(9));
+			assert.strictEqual(updated.syncVersion, 1);
+			assert.strictEqual(updated.isSynced, false);
+			const rows = db.prepare('SELECT count(*) AS n FROM coding_sessions').get();
+			assert.strictEqual(rows?.['n'], 1);
+		});
+	});
+
+	test('should keep the client version when a checkpoint changes nothing', async () => {
+		await withDatabase((db) => {
+			const sessionUuid = randomUUID();
+			saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), OWNER_A);
+			const unchanged = saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), OWNER_A);
+			assert.strictEqual(unchanged.syncVersion, 0);
+			assert.strictEqual(unchanged.endTime, at(9, 0, 30));
+		});
+	});
+
+	test('should never move the end time backwards', async () => {
+		await withDatabase((db) => {
+			const sessionUuid = randomUUID();
+			saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), OWNER_A);
+			const regressed = saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 10)), OWNER_A);
+			assert.strictEqual(regressed.endTime, at(9, 0, 30));
+			assert.strictEqual(regressed.syncVersion, 0);
+		});
+	});
+
+	test('should clear the synced marker when a synced row is checkpointed again', async () => {
+		await withDatabase((db) => {
+			const sessionUuid = randomUUID();
+			saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), OWNER_A);
+			markSynced(db, [sessionUuid], OWNER_A, at(10));
+			const resynced = saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 45)), OWNER_A);
+			assert.strictEqual(resynced.isSynced, false);
+			assert.strictEqual(resynced.syncedAt, null);
+			assert.strictEqual(resynced.syncVersion, 1);
+		});
+	});
+
+	test('should refuse checkpoint writes on rows owned by another account', async () => {
+		await withDatabase((db) => {
+			const sessionUuid = randomUUID();
+			saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), OWNER_A);
+			assert.throws(
+				() => saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 45)), OWNER_B),
+				(error: unknown) => error instanceof Error && /another account/i.test(error.message),
+			);
+			assert.throws(
+				() => saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 45)), UNBOUND),
+				(error: unknown) => error instanceof Error && /another account/i.test(error.message),
+			);
+		});
+	});
+
+	test('should claim an unowned row for a bound scope and reject a foreign installation', async () => {
+		await withDatabase((db) => {
+			const sessionUuid = randomUUID();
+			saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), UNBOUND);
+			const claimed = saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 45)), OWNER_A);
+			assert.strictEqual(claimed.ownerUserId, 'account-a');
+			assert.strictEqual(claimed.syncVersion, 1);
+		});
+	});
+
+	test('should refuse checkpoint writes on a row with a foreign installation id', async () => {
+		await withDatabase((db) => {
+			const sessionUuid = randomUUID();
+			importSessions(
+				db,
+				[
+					{
+						sessionUuid,
+						userId: 'legacy-installation',
+						projectName: 'imported',
+						language: 'java',
+						platform: 'JetBrains',
+						ideName: 'IntelliJ IDEA',
+						startTime: at(1),
+						endTime: at(2),
+						lastModified: at(2),
+					},
+				],
+				UNBOUND,
+			);
+			assert.throws(
+				() => saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), UNBOUND),
+				(error: unknown) => error instanceof Error && /different installation id/i.test(error.message),
+			);
+		});
+	});
+
+	test('should claim an unowned row even when the checkpoint changes nothing', async () => {
+		await withDatabase((db) => {
+			const sessionUuid = randomUUID();
+			saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), UNBOUND);
+			const claimed = saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), OWNER_A);
+			assert.strictEqual(claimed.ownerUserId, 'account-a');
+			assert.strictEqual(claimed.syncVersion, 0);
+		});
+	});
+
+	test('should refuse checkpoint writes on a deleted row', async () => {
+		await withDatabase((db) => {
+			const sessionUuid = randomUUID();
+			saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), OWNER_A);
+			markSynced(db, [sessionUuid], OWNER_A, at(10));
+			markDeleted(db, sessionUuid, OWNER_A);
+			assert.throws(
+				() => saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 45)), OWNER_A),
+				(error: unknown) => error instanceof Error && /deleted/i.test(error.message),
+			);
+		});
+	});
+
+	test('should reject degenerate checkpoint intervals', async () => {
+		await withDatabase((db) => {
+			assert.throws(
+				() => saveSessionCheckpoint(db, checkpointInput(randomUUID(), ms(9), ms(9)), OWNER_A),
+				/end time must be after start time/i,
+			);
+		});
+	});
+
+	test('should normalize an uppercase session uuid to the same row', async () => {
+		await withDatabase((db) => {
+			const sessionUuid = randomUUID();
+			saveSessionCheckpoint(db, checkpointInput(sessionUuid, ms(9), ms(9, 0, 30)), OWNER_A);
+			saveSessionCheckpoint(db, checkpointInput(sessionUuid.toUpperCase(), ms(9), ms(9, 0, 45)), OWNER_A);
+			const rows = db.prepare('SELECT count(*) AS n FROM coding_sessions').get();
+			assert.strictEqual(rows?.['n'], 1);
+			const stored = findBySessionUuid(db, sessionUuid);
+			assert.strictEqual(stored?.endTime, at(9, 0, 45));
 		});
 	});
 
