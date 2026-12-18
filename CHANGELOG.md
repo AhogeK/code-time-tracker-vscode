@@ -5,6 +5,17 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-18
+
+### Fixed
+
+- Review round: snapshot streaks cover all sessions instead of the 366-day yearly window; daily
+  series clip intervals to the exact half-open range (today's zero-filled point is kept at midnight);
+  week-hour joins adjacent intervals, no longer caps default or explicit windows at 366 days, and
+  accumulates full weeks arithmetically; time-of-day adds whole days in one step; the wall-clock
+  grammar is shared between storage and statistics; `nowMs` is bounded to the supported
+  1970–9999 calendar range.
+
 ## [0.5.0] - 2026-12-18
 
 ### Added
@@ -21,8 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Storage `listSessionFactsForStats` compact projection and worker-side `computeStatsSnapshot` RPC,
   so the extension host receives only the computed snapshot; owner scoping reuses the shared owner
   predicate and deleted rows are excluded.
-- 100k-row statistics performance baseline (snapshot RPC median 312 ms / p95 346 ms) with query plan
-  recorded in `.omp/acceptance/p3-stats/performance.md` (not committed).
+- 100k-row synthetic statistics benchmark in the host test suite (snapshot worker RPC).
 
 ## [0.4.1] - 2026-12-18
 
