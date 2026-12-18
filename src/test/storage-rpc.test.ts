@@ -142,6 +142,52 @@ suite('Storage RPC client', () => {
 		});
 	});
 
+	test('should round-trip checkpoint writes across the worker', async () => {
+		await withTempDatabase(async (databasePath) => {
+			createFixtureDatabase(databasePath);
+			const client = clientFor(databasePath);
+			await client.initialize();
+			try {
+				const checkpointUuid = randomUUID();
+				const checkpointStart = new Date(2026, 0, 1, 8, 0, 0).getTime();
+				const checkpoint = await client.saveSessionCheckpoint(
+					{
+						sessionUuid: checkpointUuid,
+						projectName: 'demo',
+						language: 'typescript',
+						platform: 'macOS',
+						ideName: 'VSCode',
+						ideVersion: '1.151.0',
+						startTimeMs: checkpointStart,
+						endTimeMs: checkpointStart + 30_000,
+					},
+					OWNER_A,
+				);
+				assert.strictEqual(checkpoint.sessionUuid, checkpointUuid);
+				assert.strictEqual(checkpoint.startTime, '2026-01-01T08:00:00');
+				assert.strictEqual(checkpoint.endTime, '2026-01-01T08:00:30');
+				const extended = await client.saveSessionCheckpoint(
+					{
+						sessionUuid: checkpointUuid,
+						projectName: 'demo',
+						language: 'typescript',
+						platform: 'macOS',
+						ideName: 'VSCode',
+						ideVersion: '1.151.0',
+						startTimeMs: checkpointStart,
+						endTimeMs: checkpointStart + 60_000,
+					},
+					OWNER_A,
+				);
+				assert.strictEqual(extended.endTime, '2026-01-01T08:01:00');
+				assert.strictEqual(extended.syncVersion, 1);
+				assert.strictEqual(extended.startTime, '2026-01-01T08:00:00');
+			} finally {
+				await client.dispose();
+			}
+		});
+	});
+
 	test('should reject requests before initialize and after dispose without hanging', async () => {
 		await withTempDatabase(async (databasePath) => {
 			createFixtureDatabase(databasePath);
@@ -224,6 +270,51 @@ suite('Storage RPC client', () => {
 			7,
 		);
 		assert.ok(typeof response === 'object' && response !== null && 'ok' in response && response.ok === false);
+	});
+
+	test('should reject malformed checkpoint parameters at the worker boundary', async () => {
+		const unknownKey = await sendRaw(
+			{
+				id: 9,
+				method: 'saveSessionCheckpoint',
+				params: {
+					input: {
+						sessionUuid: randomUUID(),
+						projectName: 'demo',
+						language: 'typescript',
+						platform: 'macOS',
+						ideName: 'VSCode',
+						startTimeMs: 0,
+						endTimeMs: 1000,
+						extra: 'nope',
+					},
+					owner: { kind: 'unbound' },
+				},
+			},
+			9,
+		);
+		assert.ok(typeof unknownKey === 'object' && unknownKey !== null && 'ok' in unknownKey && unknownKey.ok === false);
+
+		const badUuid = await sendRaw(
+			{
+				id: 10,
+				method: 'saveSessionCheckpoint',
+				params: {
+					input: {
+						sessionUuid: 'not-a-uuid',
+						projectName: 'demo',
+						language: 'typescript',
+						platform: 'macOS',
+						ideName: 'VSCode',
+						startTimeMs: 0,
+						endTimeMs: 1000,
+					},
+					owner: { kind: 'unbound' },
+				},
+			},
+			10,
+		);
+		assert.ok(typeof badUuid === 'object' && badUuid !== null && 'ok' in badUuid && badUuid.ok === false);
 	});
 
 	test('should settle pending requests when disposed during an in-flight request', async () => {

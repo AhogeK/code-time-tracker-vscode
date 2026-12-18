@@ -6,6 +6,7 @@ import type {
 	ImportSessionInput,
 	NewSessionInput,
 	OwnerScope,
+	SessionCheckpointInput,
 	SyncedSessionInput,
 } from './models';
 import {
@@ -98,6 +99,13 @@ export class StorageClient {
 
 	async insertSession(input: NewSessionInput, owner: OwnerScope): Promise<CodingSessionRecord> {
 		return this.request<CodingSessionRecord>('insertSession', { input, owner });
+	}
+
+	async saveSessionCheckpoint(
+		input: SessionCheckpointInput,
+		owner: OwnerScope,
+	): Promise<CodingSessionRecord> {
+		return this.request<CodingSessionRecord>('saveSessionCheckpoint', { input, owner });
 	}
 
 	async findBySessionUuid(sessionUuid: string): Promise<CodingSessionRecord | null> {
