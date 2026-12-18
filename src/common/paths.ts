@@ -1,3 +1,4 @@
+import { realpathSync } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
@@ -32,4 +33,41 @@ export function currentDatabasePath(): string {
 		homeDir: os.homedir(),
 		appDataDir: process.env.APPDATA,
 	});
+}
+
+/**
+ * Resolves symlinks and missing tail segments so paths can be compared for identity.
+ * The existing ancestor is resolved with `realpathSync` without lexically collapsing `..`
+ * first, so symlink-plus-parent aliases keep kernel semantics. If no ancestor can be
+ * resolved, the unresolved absolute path is returned; callers must also check file
+ * identity where a write target already exists.
+ */
+export function canonicalizePathForComparison(target: string): string {
+	const resolved = path.isAbsolute(target) ? target : path.resolve(target);
+	let current = resolved.length > 1 ? resolved.replace(/[\\/]+$/u, '') : resolved;
+	if (current.length === 0) {
+		current = resolved;
+	}
+	const suffix: string[] = [];
+	while (true) {
+		try {
+			const real = realpathSync.native(current);
+			return suffix.length === 0 ? real : path.join(real, ...suffix.reverse());
+		} catch {
+			const parent = path.dirname(current);
+			if (parent === current) {
+				return resolved;
+			}
+			suffix.push(path.basename(current));
+			current = parent;
+		}
+	}
+}
+
+/** True when two canonicalized paths refer to the same entry on this platform's default FS semantics. */
+export function pathsEqualForComparison(left: string, right: string): boolean {
+	const caseInsensitive = process.platform === 'win32' || process.platform === 'darwin';
+	const a = caseInsensitive ? left.toLowerCase() : left;
+	const b = caseInsensitive ? right.toLowerCase() : right;
+	return a === b;
 }
