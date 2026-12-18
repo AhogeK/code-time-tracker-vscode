@@ -1,29 +1,16 @@
-const LOCAL_DATE_TIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?$/;
+import { parseLocalDateTimeParts } from '../common/local-date-time';
 
 /**
  * Normalizes plugin-compatible local date-time text (`YYYY-MM-DDTHH:mm[:ss[.fraction]]`)
  * to fixed seconds precision. Returns null for malformed or impossible calendar values.
  */
 export function normalizeLocalDateTime(value: string): string | null {
-	const match = LOCAL_DATE_TIME_PATTERN.exec(value);
-	if (!match) {
-		return null;
-	}
-	const year = Number(match[1]);
-	const month = Number(match[2]);
-	const day = Number(match[3]);
-	const hour = Number(match[4]);
-	const minute = Number(match[5]);
-	const second = match[6] === undefined ? 0 : Number(match[6]);
-	if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59 || day < 1) {
-		return null;
-	}
-	const check = new Date(Date.UTC(year, month - 1, day));
-	if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+	const parts = parseLocalDateTimeParts(value);
+	if (parts === null) {
 		return null;
 	}
 	const pad = (part: number): string => String(part).padStart(2, '0');
-	return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(second)}`;
+	return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}T${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`;
 }
 
 /** Fixed-width local date-time: lexical order equals chronological order in the DB. */

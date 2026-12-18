@@ -251,6 +251,15 @@ suite('Storage RPC client', () => {
 			22,
 		);
 		assert.ok(typeof negative === 'object' && negative !== null && 'ok' in negative && negative.ok === false);
+		const tooLarge = await sendRaw(
+			{
+				id: 23,
+				method: 'computeStatsSnapshot',
+				params: { owner: { kind: 'unbound' }, nowMs: Date.UTC(10000, 0, 1) },
+			},
+			23,
+		);
+		assert.ok(typeof tooLarge === 'object' && tooLarge !== null && 'ok' in tooLarge && tooLarge.ok === false);
 	});
 
 	test('should reject requests before initialize and after dispose without hanging', async () => {

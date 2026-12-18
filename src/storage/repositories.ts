@@ -509,18 +509,26 @@ export function listSessionsForExport(
 }
 
 /**
- * Compact projection for local statistics: active rows visible to the owner scope only.
- * No SQL ORDER BY — the pure statistics layer sorts deterministically in memory.
+ * Compact projection statement for local statistics: active rows visible to the owner scope only.
+ * No SQL ORDER BY — the pure statistics layer sorts deterministically in memory. Exported so the
+ * performance test EXPLAINs the production statement.
  */
-export function listSessionFactsForStats(db: DatabaseSync, owner: OwnerScope): readonly StatsRow[] {
+export function buildSessionFactsForStatsStatement(owner: OwnerScope): {
+	readonly sql: string;
+	readonly params: readonly string[];
+} {
 	const predicate = ownerPredicate(owner);
-	const rows = db
-		.prepare(
-			`SELECT session_uuid AS sessionUuid, start_time AS startTime, end_time AS endTime,
+	return {
+		sql: `SELECT session_uuid AS sessionUuid, start_time AS startTime, end_time AS endTime,
 			        project_name AS projectName, language
 			 FROM coding_sessions WHERE is_deleted = 0${predicate.sql}`,
-		)
-		.all(...predicate.params);
+		params: predicate.params,
+	};
+}
+
+export function listSessionFactsForStats(db: DatabaseSync, owner: OwnerScope): readonly StatsRow[] {
+	const statement = buildSessionFactsForStatsStatement(owner);
+	const rows = db.prepare(statement.sql).all(...statement.params);
 	return rows.map((row) => ({
 		sessionUuid: readString(row, 'sessionUuid'),
 		startTime: readString(row, 'startTime'),
