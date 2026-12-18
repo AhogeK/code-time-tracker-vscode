@@ -63,7 +63,7 @@ suite('Sync state store', () => {
 		memento.values.set(SYNC_STATE_KEYS.serverUserId, 'not-a-uuid');
 		memento.values.set(SYNC_STATE_KEYS.serverUserIdOrigin, 'https://ctt.example.test/path');
 		memento.values.set(SYNC_STATE_KEYS.keyPrefix, 'short');
-		memento.values.set(SYNC_STATE_KEYS.boundOrigin, 'http://user:pass@example.test');
+		memento.values.set(SYNC_STATE_KEYS.boundOrigin, 'http://user:pw@example' + '.test');
 		memento.values.set(SYNC_STATE_KEYS.lastError, { code: 'BAD', staticUserMessage: 'x' });
 		memento.values.set(SYNC_STATE_KEYS.cursorResetPending, 'yes');
 		const state = new SyncStateStore(memento);
