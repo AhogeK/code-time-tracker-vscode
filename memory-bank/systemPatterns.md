@@ -4,13 +4,12 @@
 
 ## 当前状态
 
-P0 工程底座（v0.2.0）、P1 共享 SQLite 存储层（v0.3.0）、P2 活动采集与追踪（v0.4.1）、
-P3 本地统计聚合（v0.5.1）与 P4 状态栏/命令/统计 Webview（v0.6.0）已落地并合并：
-`src/extension.ts` 为薄入口，`src/common/`（配置/密钥/日志/错误/路径/平台/共享日期时间语法）、
-`src/storage/`（worker 连接 + RPC + 仓储 + 只读 schema 契约）、`src/tracking/`（纯状态机 + 宿主适配）、
-`src/stats/`（纯统计域 + 隔离展示映射）、`src/ui/` 与 `src/webview/`（状态栏/命令/统计面板/前端协议）、
-`src/language/`（词表 v2 镜像）、`src/sync/server-url.ts`、本地门脚本均已实现并有测试。
-**同步引擎（P6/P7）与导入导出（P5）仍待实现**——
+P0–P8 已落地并合并：工程底座（v0.2.0）、共享 SQLite 存储（v0.3.0）、活动采集追踪（v0.4.1）、
+本地统计（v0.5.1）、状态栏/命令/统计 Webview（v0.6.0）、导入导出（v0.7.0）、同步基础设施（v0.8.0）、
+云同步引擎（v0.9.0）与可观测性/诊断（v0.10.0）。`src/extension.ts` 为薄入口，`src/common/`
+（配置/密钥/日志/脱敏/诊断/错误/路径/平台/共享日期时间语法）、`src/storage/`、`src/tracking/`、
+`src/stats/`、`src/ui/` 与 `src/webview/`、`src/language/`、`src/sync/`、`src/import-export/`、
+本地门脚本均已实现并有测试。**P9 质量/打包/发布与 P10 候选仍待完成**——
 下方宿主 API 模式是本仓库确立的强制约定（AGENTS.md §4）；尚未落地的部分在 `domains/` 与
 `techContext.md`「已决 / 尚需细化」中跟踪，不要在未实现前预写模式。
 
@@ -22,8 +21,9 @@ P3 本地统计聚合（v0.5.1）与 P4 状态栏/命令/统计 Webview（v0.6.0
 - **密钥**：`ApiKeyStore` 只读写 `context.secrets`，键 `codeTimeTracker.apiKey`；
   `globalState` 只放非密钥元数据（serverUserId/keyPrefix/静态错误码+traceId）。展示前缀 12 字符，
   不等于服务端 14 字符 `keyPrefix`。
-- **日志与错误**：`createLogger(channel)` 包装 `LogOutputChannel`（`{ log: true }`），所有行过
-  `redactSecrets`；`AppError` 带稳定 code、用户 hint、traceId；禁止 `console.log` 作长期日志。
+- **日志与错误**：`createLogger(channel, { buffer?, now? })` 包装 `LogOutputChannel`（`{ log: true }`），
+  所有行过 `redactSecrets` 并按需写入有界日志缓冲；`AppError` 带稳定 code、用户 hint、traceId；禁止
+  `console.log` 作长期日志。新日志调用只写固定文本 + 计数/枚举/`errorLogTag(error)`（见 P8 模式）。
 - **共享库**：`src/storage/database.ts` 只打开既有文件（缺库报 `DATABASE_NOT_FOUND`），不建表/迁移；
   默认忙等待 2000 ms，`isSqliteBusyError` 分类 `SQLITE_BUSY/LOCKED`；同步阻塞的 `DatabaseSync`
   由 P1 的 storage worker 独占（见下）。
@@ -45,6 +45,21 @@ P3 本地统计聚合（v0.5.1）与 P4 状态栏/命令/统计 Webview（v0.6.0
   `projectPublicFailure` 固定文案，tooltip 项目名走 `escapeMarkdownInline`。
 - **命令/菜单**：静态 id/action 查表；settings 更新仅允许两键且按已有 workspace 覆盖决定写入目标；
   命令与菜单 Refresh 共用 `refreshStatisticsSurfaces`；`export/import/syncNow` 延后到 P5/P7，不占位。
+- 细节与验收配方见 [`domains/ui/`](domains/ui/meta.md)。
+
+### P8 已落地的可观测性模式
+
+- **单一日志入口**：`createLogger` 脱敏后同时写 Output channel 与 `createLogBuffer`（默认 200 条、
+  单条 ≤600 字符）；禁止记录项目名、路径、URL、key、邮箱、ID/UUID、请求/响应体；新调用点用
+  `errorLogTag(error)`（仅校验后的 code + 安全 `traceId`/Error.name），不传原始错误对象。
+- **脱敏边界**：`redactSecrets` 遮蔽 key/Authorization/Bearer/email/家目录/URL/标签化 ID/裸 UUID
+  （独立 `traceId=<uuid>` 保留）；诊断与日志都再过一遍该函数。
+- **诊断允许列表**：`buildDiagnosticsReport` 只输出版本/OS platform+release、存储与同步状态、校验后的
+  本地时间、由 `publicMessageForCode` 派生的错误文案、最近 ≤100 条日志；16k 上限在脱敏后按（含截断
+  标记）重渲染执行。
+- **同步状态派生**：`describeSyncStatus` 从 `syncEnabled/bound/lastError` 派生五态，终态判定共用
+  `src/sync/error-classification.ts`；状态栏 tooltip 的 `getSyncStatus` 与统计并行等待、异常降级、由
+  generation/dispose 守卫；显式命令才弹错误通知，后台失败只进状态/日志。
 - 细节与验收配方见 [`domains/ui/`](domains/ui/meta.md)。
 
 ### P3 已落地的统计模式

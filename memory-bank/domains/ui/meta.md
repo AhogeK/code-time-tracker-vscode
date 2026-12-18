@@ -1,7 +1,7 @@
 # ui — meta
 
-> 来源：P4 实现（`src/ui/**`、`src/webview/**`、`src/common/duration.ts`、`src/stats/view-snapshot.ts`）+ 设计 `.omp/design/p4-ui/decisions.md` + 逻辑/标准/安全三路独立评审两轮
-> 最后确认：2026-12-18 ｜ 适用范围：状态栏、命令/菜单、统计 Webview、提示文本与前端协议 ｜ 状态：**已核实**
+> 来源：P4 实现（`src/ui/**`、`src/webview/**`、`src/common/duration.ts`、`src/stats/view-snapshot.ts`）+ P8 可观测性（`src/common/{logger,diagnostics,redact}.ts`、`src/ui/{sync-status-model,observability-commands}.ts`）+ 设计 `.omp/design/{p4-ui,p8-observability}/decisions.md` + 逻辑/标准/安全独立评审
+> 最后确认：2026-12-19 ｜ 适用范围：状态栏、命令/菜单、统计 Webview、提示文本、同步状态、日志脱敏与诊断信息 ｜ 状态：**已核实**
 
 ## Boundary
 
@@ -9,8 +9,9 @@
 Webview CSP/nonce 与类型化协议、视图快照的有界传输/校验、公开错误投影和 Markdown tooltip 转义。
 
 **In scope**：`src/ui/**`（status-bar/commands/current-project/statistics-panel/statistics-html/
-stats-provider/public-errors）、`src/webview/**`、`src/stats/view-snapshot.ts`、
-`src/common/duration.ts` 的展示格式化与 `escapeMarkdownInline`。
+stats-provider/public-errors/sync-status-model/observability-commands）、`src/webview/**`、
+`src/stats/view-snapshot.ts`、`src/common/duration.ts` 的展示格式化与 `escapeMarkdownInline`、
+`src/common/{logger,diagnostics,redact}.ts`（日志缓冲/脱敏/诊断报告）。
 
 **Out of scope**：
 - 统计聚合口径与语言展示归一 → [`stats`](../stats/meta.md)
@@ -33,6 +34,11 @@ stats-provider/public-errors）、`src/webview/**`、`src/stats/view-snapshot.ts
 | `src/webview/*` | 浏览器侧 IIFE：协议解析、render-model、DOM 渲染、主题/响应式 CSS |
 | `src/stats/view-snapshot.ts` | 视图快照裁剪（分布 ≤12）、严格 fail-closed 校验器 |
 | `src/common/duration.ts` | `00:00:00` / compact 时长、百分比、`escapeMarkdownInline` |
+| `src/common/logger.ts` | `createLogger(channel,{buffer,now})`、`createLogBuffer`（默认 200 条/600 字符）、`errorLogTag` |
+| `src/common/redact.ts` | `redactSecrets`：key/Authorization/Bearer/email/家目录/URL/标签 ID/UUID（保留 `traceId=`） |
+| `src/common/diagnostics.ts` | `buildDiagnosticsReport`：允许列表字段 + 派生公开文案 + 100 行日志尾部 + 16k 上限 |
+| `src/ui/sync-status-model.ts` | `describeSyncStatus`：disabled/unbound/ok/retrying/failed、deviceState、固定文案 |
+| `src/ui/observability-commands.ts` | `copyDiagnostics`/`showSyncStatus` 流程 + `buildSyncStatusInput`/`buildDiagnosticsSyncState` |
 
 ## 元语
 

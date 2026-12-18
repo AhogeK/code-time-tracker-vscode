@@ -61,6 +61,31 @@
    检查 yabai 剩余窗口只属于操作者；清理临时目录与 .log 残留。
 7. 隐私门：`bash scripts/preflight.sh --test` 必须看到 `Privacy scan passed` 与宿主测试计数。
 
+## P8 可观测性与诊断（2026-12-19，v0.10.0）
+
+- **日志**：所有输出经 `createLogger` 的 `redactSecrets`；`createLogger(channel, { buffer, now })` 同时把
+  （已脱敏、截断 600 字符的）每条记录写入 `createLogBuffer`（默认 200 条，容量 clamp 1..1000）。
+  日志只允许固定事件文本 + 计数/耗时秒/语言 id/枚举/校验后的错误码与 `traceId`；禁止项目名、路径、
+  URL、key、邮箱、ID/UUID、请求/响应体。新调用点用 `errorLogTag(error)` 而非原始错误对象。
+- **脱敏规则**（`src/common/redact.ts`）：除既有 key/Authorization/Cookie/Bearer/email/家目录/查询参数/
+  JSON 字段外，额外遮蔽完整 http(s) URL（保留尾随标点）、标签化 ID（`serverUserId/sessionUuid/sessionId/
+  deviceId/userId/...`）与裸 UUID；仅当 UUID 紧跟在独立 `traceId=` 之后时保留（`notTraceId=` 仍遮蔽）。
+- **诊断报告**（`buildDiagnosticsReport`）：固定允许列表（版本/OS platform+release、Storage 状态与 code、
+  Sync 布尔/枚举状态、Last sync 校验后的本地秒、Last error code+traceId+由 `publicMessageForCode`
+  派生的公开文案、pending 标记、最近 ≤100 条日志尾部）。不含 key/keyPrefix/server URL/origin/账号/设备/
+  会话 ID/会话内容/路径。先脱敏再按 500 截断日志消息；整份报告再脱敏一次；16k 上限在脱敏后按
+  （含 `... (logs truncated)` 标记）重渲染执行。
+- **同步状态**（`describeSyncStatus`）：`disabled/unbound/ok/retrying/failed` 由 `syncEnabled/bound/lastError`
+  派生，终态判定共用 `src/sync/error-classification.ts` 的 `isTerminalSyncError`；deviceState 由
+  `bound` 与 `SYNC_DEVICE_REVOKED` 派生。状态文案只用固定字符串 + 校验后的 lastSyncAt + 公开文案表。
+- **UI 入口**：状态栏 tooltip 追加 `Sync: ...` 行（`StatusBarController.getSyncStatus` 与统计并行执行、
+  异常降级为省略该行，generation/dispose 校验覆盖两次 await）；命令 `Show Sync Status` /
+  `Copy Diagnostics`；状态栏菜单在 `Sync Now` 后加 `Sync Status`、`Show Log` 后加 `Copy Diagnostics`。
+  手动与后台同步轮次完成后由 extension 的 `syncOnce` 包装统一 `void statusBar?.refresh()`
+  （唯一刷新点；不弹后台错误 toast，只有显式命令弹通知）。
+- **隐私审计**：`.omp/acceptance/p8-observability/privacy-audit.md` 记录可复现命令（`rg` 网络面仅
+  `src/sync/http.ts` 的 `globalThis.fetch`；无远程依赖/遥测；disabled/unbound 零调用测试）与哨兵测试。
+
 ## 常用命令
 
 ```bash

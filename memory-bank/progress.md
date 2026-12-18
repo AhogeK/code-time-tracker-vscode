@@ -20,6 +20,7 @@
 | **P5 导入/导出与数据保全（兼容 JSON/worker/原子导出/导入去重/菜单命令）** | ✅ 完成（PR #13 + master PR #14，v0.7.0） | 0.7.0 |
 | **P6 同步基础设施（绑定/HTTP 边界/设备自愈/绑定日志/命令）** | ✅ 完成（PR #15 + master PR #16，v0.8.0） | 0.8.0 |
 | **P7 云同步引擎（pull/push/游标/调度/Sync Now/账号隔离）** | ✅ 完成（PR #17 + master PR #18，v0.9.0） | 0.9.0 |
+| **P8 可观测性、隐私与诊断（日志缓冲/脱敏/诊断报告/同步状态）** | ✅ 完成（PR #19 + master PR #20，v0.10.0） | 0.10.0 |
 | SQLite 对接（与插件端同一个库） | ✅ 完成（P1） | 0.3.0 |
 | 统计与状态栏 | ✅ 完成（P3 统计 + P4 UI，v0.6.0） | 0.6.0 |
 | 云同步（ctt-server 对接） | ✅ P6 基础 + P7 主流程已落地（v0.9.0）；P8 诊断/呈现待做 | 0.9.0 |
@@ -84,6 +85,20 @@
   不追踪；P2 owner 作用域 unbound（写路径 fail-closed）。
 - 提交：`b9ec2f3`（代码）→ `0ed391a`（0.4.0）→ `3eec352`（复评修复）→ `b5758af`（0.4.1）→ 本记忆提交；
   PR #3 rebase 合并，worktree/branch 已清理。新领域 `domains/tracking/` 五件套。
+
+### P8 可观测性、隐私与诊断（2026-12-19，第 18 轮）
+
+- 落地 `src/common/{logger,diagnostics,redact}.ts`、`src/sync/error-classification.ts`、
+  `src/ui/{sync-status-model,observability-commands}.ts` 与状态栏/命令/菜单/extension 接线；
+  命令 `showSyncStatus`、`copyDiagnostics`；追踪/同步日志补齐事件且移除项目名。
+- 语义：有界日志缓冲（200×600）+ `errorLogTag`；脱敏新增 URL/标签 ID/裸 UUID（保留独立
+  `traceId=<uuid>`）；诊断允许列表 + 派生公开文案 + 16k 脱敏后上限；同步状态五态与 deviceState；
+  状态栏 `getSyncStatus` 并行/降级；`syncOnce` 包装为唯一刷新点。
+- 评审：设计 + 实现各两轮逻辑/安全独立评审，全部修复并复审 APPROVE。
+- 验证：`pnpm run compile`、`preflight.sh` 通过；非宿主 249 passing；远端 Mac 真实宿主 **538 passing**；
+  远端 EDH + loopback stub（ok/auth）真实验收 + 隐私审计（`.omp/acceptance/p8-observability/`）。
+- 提交：`f311b10`（代码）→ `941d745`（0.10.0）→ merge `4821a1d`（develop，PR #19）；master 交付
+  PR #20（rebase `529cb03` + `40e382f`）。worktree/branch 已清理；下一步 P9。
 
 ### P7 云同步引擎（2026-12-19，第 17 轮）
 
@@ -173,7 +188,7 @@
 
 ## 进行中
 
-- 无（下一步 P8 可观测性/隐私/诊断，见主计划）。
+- 无（下一步 P9 质量、打包与发布，见主计划）。
 
 ## Backlog
 

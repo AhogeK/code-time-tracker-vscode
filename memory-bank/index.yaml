@@ -202,8 +202,11 @@ entries:
       - 'tooltip 转义、公开错误、a11y/响应式布局'
       - '真实宿主（yabai）验收与隐私测试占位符'
       - '导入导出命令与菜单入口'
-    read_when: '实现、调试或验收状态栏、命令、统计面板或 Webview 时'
-    source_of_truth: 'src/ui/** + src/webview/** + src/stats/view-snapshot.ts + 独立评审记录'
+      - '日志脱敏、日志缓冲与诊断信息报告（Copy Diagnostics）'
+      - '同步状态展示（tooltip/Show Sync Status/device state）'
+      - '工具栏/菜单命令清单与顺序'
+    read_when: '实现、调试或验收状态栏、命令、统计面板、Webview、日志/诊断或同步状态时'
+    source_of_truth: 'src/ui/** + src/webview/** + src/stats/view-snapshot.ts + src/common/{logger,diagnostics,redact}.ts + 独立评审记录'
 
   - id: 'domain.import-export'
     path: 'memory-bank/domains/import-export/'

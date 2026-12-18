@@ -1,7 +1,7 @@
 # ui — references
 
-> 来源：P4 源码（`src/ui/**`、`src/webview/**`、`src/stats/view-snapshot.ts`、`src/common/duration.ts`）+ 测试文件
-> 最后确认：2026-12-18 ｜ 适用范围：文件、常量、协议、命令与测试速查 ｜ 状态：**已核实**
+> 来源：P4 源码（`src/ui/**`、`src/webview/**`、`src/stats/view-snapshot.ts`、`src/common/duration.ts`）+ P8 可观测性（`src/common/{logger,diagnostics,redact}.ts`、`src/ui/{sync-status-model,observability-commands}.ts`）+ 测试文件
+> 最后确认：2026-12-19 ｜ 适用范围：文件、常量、协议、命令与测试速查 ｜ 状态：**已核实**
 
 ## 文件映射
 
@@ -16,7 +16,13 @@
 | `src/ui/stats-provider.ts` | `StatsProvider`/`createStatsProvider`：`initialize()` + `summary`/`viewSnapshot`，RPC 用 `toWallClockMs`，`generatedAtMs` 真实 epoch |
 | `src/ui/statistics-html.ts` | `buildStatisticsHtml`、`escapeHtml`：严格 CSP/nonce 模板 |
 | `src/ui/statistics-panel.ts` | `StatisticsPanelController`、`createVscodePanelSurface`、`STATISTICS_PANEL_VIEW_TYPE='codeTimeTracker.statistics'` |
-| `src/ui/public-errors.ts` | `projectPublicFailure`；`AppErrorCode` 固定文案表（≤160 字符） |
+| `src/ui/public-errors.ts` | `projectPublicFailure`、`publicMessageForCode`；`AppErrorCode` 固定文案表（≤160 字符） |
+| `src/ui/observability-commands.ts` | `createObservabilityCommands`（`copyDiagnostics`/`showSyncStatus` 固定文案流程）、`buildSyncStatusInput`、`buildDiagnosticsSyncState` |
+| `src/ui/sync-status-model.ts` | `describeSyncStatus`、`SyncStateKind`（disabled/unbound/ok/retrying/failed）、`SyncDeviceState`、固定 tooltip/status 文案 |
+| `src/common/logger.ts` | `createLogger(channel,{buffer,now})`、`createLogBuffer`（默认 200 条、容量 1..1000）、`MAX_LOG_RECORD_CHARS=600`、`errorLogTag` |
+| `src/common/diagnostics.ts` | `buildDiagnosticsReport`、`MAX_DIAGNOSTIC_LOG_LINES=100`、`MAX_DIAGNOSTICS_CHARS=16_000` |
+| `src/common/redact.ts` | `redactSecrets` 全套遮蔽（key/Authorization/Bearer/email/家目录/URL/标签 ID/UUID，保留独立 `traceId=`） |
+| `src/sync/error-classification.ts` | `isTerminalSyncError`（scheduler 复用并再导出；sync-status-model 共用） |
 | `src/webview/main.ts` | `acquireVsCodeApi` 握手，`ready`/`refresh` 发送与 loading/snapshot/error 应用 |
 | `src/webview/protocol.ts` | `WebviewRequestMessage`、`ExtensionToWebviewMessage`、`parseWebviewMessage`、`parseExtensionMessage`、`MAX_ERROR_MESSAGE_LENGTH=300` |
 | `src/webview/render.ts` | `createApp`、`renderLoading`、`renderError`、`renderSnapshot`、八类视图 DOM/SVG 渲染（无 innerHTML） |
@@ -27,15 +33,16 @@
 
 ## 命令与设置
 
-- 命令：`code-time-tracker-vscode.showLog`、`.showStatistics`、`.refreshStatistics`、`.openSettings`、
-  `.statusBarMenu`、`.exportData`、`.importData`（顺序与 `package.json` `contributes.commands` 一致）。
-- 延迟项（不在 P5 注册）：`syncNow`，随 P7 落地并在 P10 记录；同步菜单项同。
+- 命令（顺序与 `package.json` `contributes.commands` / `CONTRIBUTED_COMMAND_IDS` 一致）：
+  `code-time-tracker-vscode.showLog`、`.showStatistics`、`.refreshStatistics`、`.openSettings`、
+  `.statusBarMenu`、`.exportData`、`.importData`、`code-time-tracker-vscode.bindApiKey`（Bind API Key）、
+  `.testConnection`、`.unbindApiKey`、`.syncNow`、`.showSyncStatus`、`.copyDiagnostics`。
 - 设置键：`statusBarPeriod`（`total|today|thisWeek|thisMonth|thisYear`，默认 `today`）、
   `statusBarCurrentProjectOnly`（boolean，默认 `false`）；`updateWindowSetting` 仅允许这两个键，
   workspace 已有覆盖才写 Workspace，否则 Global。
-- 菜单静态项 id：`period:<period>`、`toggle:currentProjectOnly`、`separator`、`action:refresh`、
-  `action:showStatistics`、`action:exportData`、`action:importData`、`action:openSettings`、
-  `action:showLog`。
+- 菜单静态项 id（顺序）：`period:<period>`、`toggle:currentProjectOnly`、`separator`、`action:refresh`、
+  `action:showStatistics`、`action:exportData`、`action:importData`、`action:syncNow`、
+  `action:showSyncStatus`、`action:openSettings`、`action:showLog`、`action:copyDiagnostics`。
 
 ## 协议与常量
 
@@ -65,6 +72,13 @@
 | `src/test/view-snapshot.test.ts` | 分布裁剪/Other 合并/总和守恒、严格 parser、最小墙钟边界往返、≤48 KiB |
 | `src/test/extension.test.ts` | 注册命令、隔离 DB、`refreshStatisticsSurfaces` 双 surface/disabled 路径 |
 | `src/test/render-model.test.ts` | 图表建模/零填充/标签/百分比 |
+| `src/test/logger.test.ts` | 日志脱敏、缓冲环形/容量/600 截断、注入时钟、`errorLogTag` |
+| `src/test/redact.test.ts` | key/headers/email/家目录/查询/JSON/URL/标签 ID/UUID（保留 `traceId=`） |
+| `src/test/diagnostics.test.ts` | 诊断格式、允许列表、派生文案、时间戳校验、脱敏与 16k 上限、哨兵排除 |
+| `src/test/sync-status-model.test.ts` | 五态派生、deviceState、lastSyncAt/error 校验、固定文案 |
+| `src/test/observability-commands.test.ts` | Copy Diagnostics/Show Sync Status 流程 + 状态/诊断纯映射 helpers |
+| `src/test/status-bar-model.test.ts` / `status-bar.test.ts` | `syncLine` 净化/追加、`getSyncStatus` 并行与抛错降级 |
+| `src/test/commands.test.ts` / `extension.test.ts` | 命令/菜单顺序、宿主注册、无 DB 时 Copy Diagnostics 剪贴板断言 |
 
 ## 设计/验收（本地不提交）
 

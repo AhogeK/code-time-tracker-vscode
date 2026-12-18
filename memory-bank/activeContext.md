@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- **阶段**：P0–P6 已完成并合并；**P7 云同步引擎已完成并合并（v0.9.0）**；下一步 P8 可观测性/隐私/诊断
-- **版本**：`0.9.0`（`package.json`；`CHANGELOG`、`README` Status 已同步）
+- **阶段**：P0–P7 已完成并合并；**P8 可观测性/隐私/诊断已完成并合并（v0.10.0）**；下一步 P9 质量/打包/发布
+- **版本**：`0.10.0`（`package.json`；`CHANGELOG`、`README` Status 已同步）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
-- **验证**：非宿主单测 188 passing（P7 相关 + P6 邻近）；真实宿主测试在远端 Mac（隔离 profile + loopback 桩 ctt-server）**469 passing**；P7 真实宿主验收见 `.omp/acceptance/p7-sync-engine/acceptance.md`（`shots/` 6 张）。
-- **最近合并**：P7 → `develop`（`9932d11` 代码 → `b799d46` 版本 `0.9.0`，PR #17，merge `0554d8d`）；master 交付 PR #18（rebase `d706746` + `54a1279`）。
+- **验证**：非宿主单测 249 passing；真实宿主测试在远端 Mac（隔离 profile + loopback 桩 ctt-server）**538 passing**；P8 真实宿主验收见 `.omp/acceptance/p8-observability/acceptance.md`（`shots/` 11 张 + 剪贴板报告 + 隐私审计）；P7 验收见 `.omp/acceptance/p7-sync-engine/`。
+- **最近合并**：P8 → `develop`（`f311b10` 代码 → `941d745` 版本 `0.10.0`，PR #19，merge `4821a1d`）；master 交付 PR #20（rebase `529cb03` + `40e382f`）。
 
 ## 领域索引
 
@@ -55,6 +55,27 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-19] P8 可观测性、隐私与诊断完成（v0.10.0，PR #19 / master PR #20）
+
+- 落地 `src/common/{logger,diagnostics,redact}.ts`、`src/sync/error-classification.ts`、
+  `src/ui/{sync-status-model,observability-commands}.ts`、状态栏 `syncLine`、追踪/同步日志与
+  `showSyncStatus`/`copyDiagnostics` 命令 + 菜单项；`public-errors.ts` 新增 `publicMessageForCode`。
+- 语义：`createLogger(channel,{buffer,now})` 全部脱敏并写入有界环形缓冲（200×600）；
+  `errorLogTag` 仅 code + 安全 traceId；`redactSecrets` 新增完整 URL/标签 ID/裸 UUID 遮蔽并保留独立
+  `traceId=<uuid>`；`buildDiagnosticsReport` 允许列表 + 派生公开文案 + 校验时间戳 + 日志尾部 100 行
+  + 16k 上限在最终脱敏后执行；`describeSyncStatus` 五态（disabled/unbound/ok/retrying/failed，
+  终态共用 `isTerminalSyncError`）与 deviceState；状态栏 `getSyncStatus` 与统计并行、异常降级；
+  extension 的 `syncOnce` 包装是手动/后台轮次完成后的唯一刷新点；项目名从追踪日志移除；
+  诊断不含 key/prefix/origin/账号/设备/会话 ID 或会话内容。
+- 评审：设计（逻辑 + 安全）与实现（逻辑 + 安全）各两轮；发现全部修复并复审 APPROVE。
+- 验证：`preflight.sh`、`pnpm run compile/compile-tests` 通过；非宿主 249 passing；远端 Mac 隔离
+  profile 真实宿主 **538 passing**；远端 EDH + loopback stub（ok/auth 模式）完成绑定→Show Sync
+  Status→Copy Diagnostics（剪贴板核对、无 key/家目录）→状态栏菜单→Show Log→401 失败（日志/诊断含
+  `traceId=trace-p8-401`、`SYNC_AUTH_FAILED`）→恢复真实交互验收（`.omp/acceptance/p8-observability/`，
+  11 张截图 + 剪贴板报告 + `privacy-audit.md`）。
+- 交付：PR #19（→ develop，`f311b10` + `941d745`，merge `4821a1d`）；PR #20（→ master，rebase
+  `529cb03` + `40e382f`）。worktree/branch 已清理。
 
 ## [2026-12-19] P7 云同步引擎完成（v0.9.0，PR #17 / master PR #18）
 
@@ -195,8 +216,10 @@
 
 ## 待办线索
 
-- **下一步 P8 可观测性、隐私与诊断**：同步失败/状态呈现、日志脱敏复核与诊断出口（见主计划 P8）。
-  `watch:tsc` 扩展 webview tsconfig 属 P9 质量收口。
+- **下一步 P9 质量、打包与发布**：测试矩阵、宿主/兼容性、VSIX 打包、版本/文档、发布门与全链路验收
+  （见主计划 P9）；`watch:tsc` 扩展 webview tsconfig 属 P9 质量收口。
+- **P8 边界**：同步状态未进统计 Webview 面板（tooltip/菜单/命令/诊断覆盖）；日志缓冲仅在内存；
+  后台同步失败按设计不弹 toast；状态栏 tooltip 悬停未做交互式验收（由单测覆盖）。
 - **P0/P1 遗留观察项**：代理支持在 P6 决策（明确支持或报错，不静默绕过）；`DEVICE_001` 需求待服务端能力；
   共享 SQLite 下其他客户端 `clearCursor` 会删掉本端游标行，依赖 replay 重新投递（旧无 replay 服务端受
   服务端 watermark 限制，已记录在 `sync-client` practices 与设计 risk）。
