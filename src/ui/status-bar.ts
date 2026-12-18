@@ -48,6 +48,11 @@ interface DisposableLike {
 	dispose(): void;
 }
 
+interface RunOutcome {
+	readonly applied: boolean;
+	readonly failure: PublicFailure | undefined;
+}
+
 export interface StatusBarControllerOptions {
 	readonly provider: Pick<StatsProvider, 'summary'>;
 	readonly owner: () => OwnerScope;
@@ -87,9 +92,9 @@ export class StatusBarController {
 	private readonly editorSubscription: DisposableLike;
 	private disposed = false;
 	private generation = 0;
-	private running: Promise<PublicFailure | undefined> | undefined;
+	private running: Promise<RunOutcome> | undefined;
 	private rerunRequested = false;
-	private rerunWaiters: ((failure: PublicFailure | undefined) => void)[] = [];
+	private waiters: ((failure: PublicFailure | undefined) => void)[] = [];
 	private healthKey = 'ok';
 	private boundaryHandle: unknown;
 	private boundaryTarget: number | undefined;
@@ -130,13 +135,15 @@ export class StatusBarController {
 			return Promise.resolve(undefined);
 		}
 		this.generation += 1;
+		const result = new Promise<PublicFailure | undefined>((resolve) => {
+			this.waiters.push(resolve);
+		});
 		if (this.running !== undefined) {
 			this.rerunRequested = true;
-			return new Promise<PublicFailure | undefined>((resolve) => {
-				this.rerunWaiters.push(resolve);
-			});
+		} else {
+			this.startRun();
 		}
-		return this.startRun();
+		return result;
 	}
 
 	/** Releases timers, listeners and the status bar item; idempotent. */
@@ -162,47 +169,41 @@ export class StatusBarController {
 		}
 		this.settingsSubscription.dispose();
 		this.editorSubscription.dispose();
-		this.resolveRerunWaiters(undefined);
+		this.resolveWaiters(undefined);
 		this.item.dispose();
 	}
 
-	private startRun(): Promise<PublicFailure | undefined> {
+	private startRun(): void {
 		const run = this.runOnce();
 		this.running = run;
-		void run.then(() => this.finishRun(run));
-		return run;
+		void run.then((outcome) => this.finishRun(run, outcome));
 	}
 
-	private finishRun(run: Promise<PublicFailure | undefined>): void {
+	private finishRun(run: Promise<RunOutcome>, outcome: RunOutcome): void {
 		if (this.running !== run) {
 			return;
 		}
 		this.running = undefined;
 		if (this.disposed) {
-			this.resolveRerunWaiters(undefined);
+			this.resolveWaiters(undefined);
 			return;
 		}
-		if (!this.rerunRequested) {
+		if (this.rerunRequested) {
+			this.rerunRequested = false;
+			this.startRun();
 			return;
 		}
-		this.rerunRequested = false;
-		const waiters = this.rerunWaiters.splice(0);
-		const next = this.startRun();
-		void next.then((failure) => {
-			for (const resolve of waiters) {
-				resolve(failure);
-			}
-		});
+		this.resolveWaiters(outcome.applied ? outcome.failure : undefined);
 	}
 
-	private resolveRerunWaiters(failure: PublicFailure | undefined): void {
-		const waiters = this.rerunWaiters.splice(0);
+	private resolveWaiters(failure: PublicFailure | undefined): void {
+		const waiters = this.waiters.splice(0);
 		for (const resolve of waiters) {
 			resolve(failure);
 		}
 	}
 
-	private async runOnce(): Promise<PublicFailure | undefined> {
+	private async runOnce(): Promise<RunOutcome> {
 		const generation = this.generation;
 		const settings = this.options.getSettings();
 		const projectName = settings.statusBarCurrentProjectOnly
@@ -211,7 +212,7 @@ export class StatusBarController {
 		try {
 			const summary = await this.options.provider.summary(this.options.owner(), projectName);
 			if (this.disposed || generation !== this.generation) {
-				return undefined;
+				return { applied: false, failure: undefined };
 			}
 			const content = buildStatusBarContent(settings.statusBarPeriod, summary, {
 				currentProjectOnly: settings.statusBarCurrentProjectOnly,
@@ -221,18 +222,18 @@ export class StatusBarController {
 			this.item.tooltip = toTooltip(content.tooltip);
 			this.item.backgroundColor = undefined;
 			this.updateHealthLog(true);
-			return undefined;
+			return { applied: true, failure: undefined };
 		} catch (error: unknown) {
 			const failure = projectPublicFailure(error);
 			if (this.disposed || generation !== this.generation) {
-				return undefined;
+				return { applied: false, failure: undefined };
 			}
 			const content = buildUnavailableStatus(failure);
 			this.item.text = content.text;
 			this.item.tooltip = toTooltip(content.tooltip);
 			this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
 			this.updateHealthLog(false, failure);
-			return failure;
+			return { applied: true, failure };
 		}
 	}
 
