@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../common/settings';
 import {
 	BIND_API_KEY_COMMAND,
 	CONTRIBUTED_COMMAND_IDS,
+	COPY_DIAGNOSTICS_COMMAND,
 	EXPORT_DATA_COMMAND,
 	IMPORT_DATA_COMMAND,
 	OPEN_SETTINGS_COMMAND,
@@ -14,6 +15,7 @@ import {
 	SETTINGS_QUERY,
 	SHOW_LOG_COMMAND,
 	SHOW_STATISTICS_COMMAND,
+	SHOW_SYNC_STATUS_COMMAND,
 	STATUS_BAR_MENU_COMMAND,
 	SYNC_NOW_COMMAND,
 	TEST_CONNECTION_COMMAND,
@@ -56,6 +58,8 @@ suite('Commands and status bar menu', () => {
 				'Code Time Tracker: Test Sync Connection',
 				'Code Time Tracker: Unbind API Key',
 				'Code Time Tracker: Sync Now',
+				'Code Time Tracker: Show Sync Status',
+				'Code Time Tracker: Copy Diagnostics',
 			],
 		);
 	});
@@ -77,7 +81,17 @@ suite('Commands and status bar menu', () => {
 		assert.strictEqual(byId('separator').action, undefined);
 		assert.deepStrictEqual(
 			items.filter((item) => item.action !== undefined && item.id.startsWith('action:')).map((item) => item.label),
-			['Refresh', 'Show Statistics', 'Export Data', 'Import Data', 'Sync Now', 'Open Settings', 'Show Log'],
+			[
+				'Refresh',
+				'Show Statistics',
+				'Export Data',
+				'Import Data',
+				'Sync Now',
+				'Sync Status',
+				'Open Settings',
+				'Show Log',
+				'Copy Diagnostics',
+			],
 		);
 
 		const off = buildStatusBarMenuItems(settings({ statusBarPeriod: 'total', statusBarCurrentProjectOnly: false }));
@@ -96,6 +110,8 @@ suite('Commands and status bar menu', () => {
 		assert.deepStrictEqual(resolveMenuAction('action:exportData', items), { kind: 'exportData' });
 		assert.deepStrictEqual(resolveMenuAction('action:importData', items), { kind: 'importData' });
 		assert.deepStrictEqual(resolveMenuAction('action:syncNow', items), { kind: 'syncNow' });
+		assert.deepStrictEqual(resolveMenuAction('action:showSyncStatus', items), { kind: 'showSyncStatus' });
+		assert.deepStrictEqual(resolveMenuAction('action:copyDiagnostics', items), { kind: 'copyDiagnostics' });
 		assert.strictEqual(resolveMenuAction('separator', items), undefined);
 		assert.strictEqual(resolveMenuAction('unknown', items), undefined);
 		assert.strictEqual(resolveMenuAction(undefined, items), undefined);
@@ -120,7 +136,13 @@ suite('Commands and status bar menu', () => {
 			syncNow: async () => {
 				calls.push('syncNow');
 			},
+			showSyncStatus: async () => {
+				calls.push('showSyncStatus');
+			},
 			showLog: () => calls.push('showLog'),
+			copyDiagnostics: async () => {
+				calls.push('copyDiagnostics');
+			},
 			openSettings: async () => {
 				calls.push('openSettings');
 			},
@@ -159,9 +181,13 @@ suite('Commands and status bar menu', () => {
 		await runStatusBarMenu(makeDeps());
 		choose('action:syncNow');
 		await runStatusBarMenu(makeDeps());
+		choose('action:showSyncStatus');
+		await runStatusBarMenu(makeDeps());
 		choose('action:openSettings');
 		await runStatusBarMenu(makeDeps());
 		choose('action:showLog');
+		await runStatusBarMenu(makeDeps());
+		choose('action:copyDiagnostics');
 		await runStatusBarMenu(makeDeps());
 		pickResult = undefined;
 		await runStatusBarMenu(makeDeps());
@@ -175,8 +201,10 @@ suite('Commands and status bar menu', () => {
 			'exportData',
 			'importData',
 			'syncNow',
+			'showSyncStatus',
 			'openSettings',
 			'showLog',
+			'copyDiagnostics',
 		]);
 	});
 
@@ -189,7 +217,9 @@ suite('Commands and status bar menu', () => {
 			exportData: async () => undefined,
 			importData: async () => undefined,
 			syncNow: async () => undefined,
+			showSyncStatus: async () => undefined,
 			showLog: () => undefined,
+			copyDiagnostics: async () => undefined,
 			openSettings: async () => undefined,
 			updateSetting: async () => {
 				throw new AppError({
@@ -279,6 +309,12 @@ suite('Commands and status bar menu', () => {
 				unbindApiKey: async () => {
 					calls.push('unbindApiKey');
 				},
+				showSyncStatus: async () => {
+					calls.push('showSyncStatus');
+				},
+				copyDiagnostics: async () => {
+					calls.push('copyDiagnostics');
+				},
 				openSettings: async () => {
 					calls.push('openSettings');
 				},
@@ -294,7 +330,7 @@ suite('Commands and status bar menu', () => {
 			},
 		);
 		assert.deepStrictEqual([...registered.keys()], [...CONTRIBUTED_COMMAND_IDS]);
-		assert.strictEqual(result.length, 11);
+		assert.strictEqual(result.length, 13);
 		registered.get(SHOW_LOG_COMMAND)?.({ injected: true }, 'ignored');
 		registered.get(SHOW_STATISTICS_COMMAND)?.({ unexpected: true });
 		registered.get(REFRESH_STATISTICS_COMMAND)?.('arg');
@@ -304,6 +340,8 @@ suite('Commands and status bar menu', () => {
 		registered.get(TEST_CONNECTION_COMMAND)?.({});
 		registered.get(UNBIND_API_KEY_COMMAND)?.('ignored');
 		registered.get(SYNC_NOW_COMMAND)?.('ignored');
+		registered.get(SHOW_SYNC_STATUS_COMMAND)?.('ignored');
+		registered.get(COPY_DIAGNOSTICS_COMMAND)?.({});
 		registered.get(OPEN_SETTINGS_COMMAND)?.({});
 		registered.get(STATUS_BAR_MENU_COMMAND)?.('ignored');
 		assert.deepStrictEqual(calls, [
@@ -316,6 +354,8 @@ suite('Commands and status bar menu', () => {
 			'testConnection',
 			'unbindApiKey',
 			'syncNow',
+			'showSyncStatus',
+			'copyDiagnostics',
 			'openSettings',
 			'showStatusBarMenu',
 		]);

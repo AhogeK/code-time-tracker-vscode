@@ -1,5 +1,5 @@
 import { AppError, toAppError } from '../common/errors';
-import type { Logger } from '../common/logger';
+import { errorLogTag, type Logger } from '../common/logger';
 import type {
 	BoundOwnerScope,
 	CodingSessionRecord,
@@ -63,7 +63,7 @@ export interface SyncCoordinatorDeps {
 	readonly ideName: string;
 	readonly ideVersion?: string;
 	readonly now?: () => Date;
-	readonly logger?: Pick<Logger, 'warn' | 'info'>;
+	readonly logger?: Pick<Logger, 'debug' | 'info' | 'warn'>;
 }
 
 export type SyncSkipReason = 'disabled' | 'unbound' | 'busy' | 'disposed';
@@ -156,6 +156,7 @@ export function createSyncCoordinator(deps: SyncCoordinatorDeps): SyncCoordinato
 	};
 
 	const runRound = async (apiKey: string, api: SyncApi, ownerUserId: string): Promise<void> => {
+		deps.logger?.debug('Sync round started.');
 		const deviceId = await deps.storage.getOrCreateInstallationId();
 		const resetPending = deps.state.cursorResetPending;
 		let cursor = resetPending ? 0 : await deps.storage.getPullCursor(deviceId, ownerUserId);
@@ -230,6 +231,9 @@ export function createSyncCoordinator(deps: SyncCoordinatorDeps): SyncCoordinato
 				}
 				cursor = Math.max(cursor, response.nextCursor);
 				position = response.nextCursor;
+				deps.logger?.debug(
+					`Pull page applied (changes=${sorted.length}, applied=${applied.applied}, skipped=${applied.skipped}, cursor=${response.nextCursor}).`,
+				);
 				if (!response.hasMore) {
 					break;
 				}
@@ -263,14 +267,16 @@ export function createSyncCoordinator(deps: SyncCoordinatorDeps): SyncCoordinato
 				continue;
 			}
 			await api.push(apiKey, { deviceId, sessions: items.map((item) => item.payload) });
+			deps.logger?.debug(`Push batch sent (sessions=${items.length}).`);
 			const rows: SyncedMarkRow[] = items.map(({ record }) => ({
 				sessionUuid: record.sessionUuid,
 				syncVersion: record.syncVersion,
 				lastModified: record.lastModified,
 			}));
 			const pushedAt = localNow();
-			await deps.storage.markSyncedIfUnchanged(rows, owner, pushedAt);
+			const marked = await deps.storage.markSyncedIfUnchanged(rows, owner, pushedAt);
 			await deps.storage.setPushAt(ownerUserId, deviceId, pushedAt);
+			deps.logger?.debug(`Push batch completed (sessions=${items.length}, marked=${marked}).`);
 		}
 
 		await pullPass(false);
@@ -309,10 +315,11 @@ export function createSyncCoordinator(deps: SyncCoordinatorDeps): SyncCoordinato
 				}
 				const appError = classifySyncFailure(error);
 				await recordFailureSafely(appError);
-				deps.logger?.warn('Sync failed.', appError.code);
+				deps.logger?.warn('Sync failed.', errorLogTag(appError));
 				return { outcome: 'failed', error: appError };
 			}
 			await clearFailureSafely();
+			deps.logger?.info('Sync round completed.');
 			return { outcome: 'completed' };
 		} finally {
 			inFlight = false;

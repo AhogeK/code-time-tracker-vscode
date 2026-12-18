@@ -35,9 +35,23 @@ suite('Extension Test Suite', () => {
 			'code-time-tracker-vscode.testConnection',
 			'code-time-tracker-vscode.unbindApiKey',
 			'code-time-tracker-vscode.syncNow',
+			'code-time-tracker-vscode.showSyncStatus',
+			'code-time-tracker-vscode.copyDiagnostics',
 		]) {
 			assert.ok(commands.includes(command), command);
 		}
+	});
+
+	test('should copy disabled-storage diagnostics in the test host', async () => {
+		await vscode.commands.executeCommand('code-time-tracker-vscode.copyDiagnostics');
+		const text = await vscode.env.clipboard.readText();
+		assert.ok(text.includes('Code Time Tracker Diagnostics'));
+		assert.ok(text.includes('Storage: disabled'));
+		assert.ok(!text.includes('cttak_'));
+	});
+
+	test('should resolve the showSyncStatus command in the test host', async () => {
+		await vscode.commands.executeCommand('code-time-tracker-vscode.showSyncStatus');
 	});
 
 	test('should refresh the status bar and any open panel through the shared refresh path', async () => {

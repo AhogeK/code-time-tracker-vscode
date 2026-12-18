@@ -1,6 +1,6 @@
 import * as assert from 'assert';
-import { APP_ERROR_CODES, AppError } from '../common/errors';
-import { projectPublicFailure } from '../ui/public-errors';
+import { APP_ERROR_CODES, AppError, type AppErrorCode } from '../common/errors';
+import { projectPublicFailure, publicMessageForCode } from '../ui/public-errors';
 
 suite('Public error projection', () => {
 	test('should map known app error codes to fixed text without raw message or hint', () => {
@@ -52,5 +52,14 @@ suite('Public error projection', () => {
 			assert.ok(!/[\u0000-\u001f\u007f]/.test(failure.message), code);
 			assert.ok(!failure.message.includes('/tmp/path'), code);
 		}
+	});
+
+	test('should derive the public message directly from a code with an UNKNOWN fallback', () => {
+		for (const code of APP_ERROR_CODES) {
+			const failure = projectPublicFailure(new AppError({ code, message: 'internal' }));
+			assert.strictEqual(publicMessageForCode(code), failure.message);
+		}
+		const unknown = publicMessageForCode('NOT_A_REAL_CODE' as AppErrorCode);
+		assert.strictEqual(unknown, 'Code Time Tracker could not complete the request.');
 	});
 });

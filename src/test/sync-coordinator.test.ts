@@ -518,6 +518,7 @@ function makeHarness(options: HarnessOptions = {}) {
 	const logs = {
 		warns: [] as Array<{ message: string; detail?: unknown }>,
 		infos: [] as string[],
+		debugs: [] as string[],
 	};
 	const coordinator: SyncCoordinator = createSyncCoordinator({
 		getSettings: () => settings,
@@ -530,6 +531,9 @@ function makeHarness(options: HarnessOptions = {}) {
 		ideVersion: '1.151.0',
 		now: () => new Date(nowMs),
 		logger: {
+			debug(message) {
+				logs.debugs.push(message);
+			},
 			warn(message, detail) {
 				logs.warns.push(detail === undefined ? { message } : { message, detail });
 			},
@@ -571,6 +575,10 @@ suite('Sync coordinator', () => {
 		});
 		assert.strictEqual(disabled.bindingState.statusCalls, 0);
 		assert.strictEqual(disabled.storage.cursorWrites.length, 0);
+		assert.strictEqual(disabled.api.pullCalls.length, 0);
+		assert.strictEqual(disabled.api.pushCalls.length, 0);
+		assert.deepStrictEqual(disabled.logs.debugs, []);
+		assert.deepStrictEqual(disabled.logs.infos, []);
 
 		const unbound = makeHarness({ binding: { bound: false } });
 		assert.deepStrictEqual(await unbound.coordinator.syncOnce(), {
@@ -579,6 +587,58 @@ suite('Sync coordinator', () => {
 		});
 		assert.strictEqual(unbound.bindingState.recoveryCalls, 0);
 		assert.strictEqual(unbound.bindingState.recordFailureCalls, 0);
+		assert.strictEqual(unbound.api.pullCalls.length, 0);
+		assert.strictEqual(unbound.api.pushCalls.length, 0);
+		assert.deepStrictEqual(unbound.logs.debugs, []);
+		assert.deepStrictEqual(unbound.logs.infos, []);
+	});
+
+	test('should log round start, pull page, push batch and completion counts', async () => {
+		const harness = makeHarness();
+		harness.storage.putRecord(baseRecord({ sessionUuid: SESSION_B }));
+		assert.deepStrictEqual(await harness.coordinator.syncOnce(), { outcome: 'completed' });
+		assert.deepStrictEqual(harness.logs.debugs, [
+			'Sync round started.',
+			'Pull page applied (changes=0, applied=0, skipped=0, cursor=0).',
+			'Push batch sent (sessions=1).',
+			'Push batch completed (sessions=1, marked=1).',
+			'Pull page applied (changes=0, applied=0, skipped=0, cursor=0).',
+		]);
+		assert.deepStrictEqual(harness.logs.infos, ['Sync round completed.']);
+		assert.deepStrictEqual(harness.logs.warns, []);
+
+		const pulled = makeHarness({ state: { cursorResetPending: true } });
+		pulled.api.setPullHandler(() => ({
+			changes: [syncChange()],
+			nextCursor: 1,
+			hasMore: false,
+		}));
+		assert.deepStrictEqual(await pulled.coordinator.syncOnce(), { outcome: 'completed' });
+		assert.ok(
+			pulled.logs.debugs.includes('Pull page applied (changes=1, applied=1, skipped=0, cursor=1).'),
+		);
+	});
+
+	test('should log a safe terminal failure tag without sensitive data', async () => {
+		const harness = makeHarness();
+		harness.api.setPullHandler(() => {
+			throw new AppError({
+				code: 'SYNC_SERVER',
+				message: `raw ${SERVER_URL} ${API_KEY} /tmp/private/path`,
+				traceId: 'trace-abc123',
+			});
+		});
+		const result = await harness.coordinator.syncOnce();
+		assert.strictEqual(result.outcome, 'failed');
+		assert.deepStrictEqual(harness.logs.debugs, ['Sync round started.']);
+		assert.deepStrictEqual(harness.logs.infos, []);
+		assert.deepStrictEqual(harness.logs.warns, [
+			{ message: 'Sync failed.', detail: 'SYNC_SERVER traceId=trace-abc123' },
+		]);
+		const logText = JSON.stringify(harness.logs);
+		assert.ok(!logText.includes(SERVER_URL));
+		assert.ok(!logText.includes(API_KEY));
+		assert.ok(!logText.includes('/tmp/private'));
 	});
 
 	test('should fail and record SYNC_NOT_CONFIGURED when bound status has no server user id', async () => {

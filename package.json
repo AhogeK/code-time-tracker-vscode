@@ -58,6 +58,14 @@
       {
         "command": "code-time-tracker-vscode.syncNow",
         "title": "Code Time Tracker: Sync Now"
+      },
+      {
+        "command": "code-time-tracker-vscode.showSyncStatus",
+        "title": "Code Time Tracker: Show Sync Status"
+      },
+      {
+        "command": "code-time-tracker-vscode.copyDiagnostics",
+        "title": "Code Time Tracker: Copy Diagnostics"
       }
     ],
     "configuration": {
