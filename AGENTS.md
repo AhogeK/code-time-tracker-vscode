@@ -44,7 +44,7 @@
 - `memory-bank/index.yaml` 是定位层，只写 `answers`、`read_when`、`source_of_truth` 与路径；
   **不记录行数**。新增、删除、改名知识文件或改变职责时同轮更新；索引没有 = 该知识尚未沉淀。
 - `docs/` 只放面向用户的英文文档；`.omp/` 只放 AI 工作产物且被 gitignore：
-  类别用 `plans` / `design` / `reports` / `research` / `notes` / `acceptance` / `requirements`，
+  类别用 `plans` / `design` / `reports` / `research` / `notes` / `acceptance` / `release` / `requirements`，
   主题目录 kebab-case；`.omp/README.md` 是目录约定权威。禁止把实施计划写进 `docs/` 或仓库根。
 - `.omp/plans/code-time-tracker-vscode-development-plan/plan.md` 是长期人机共读主计划（中文，
   随 `.omp/` 不提交）；`.omp/plans/<topic>/plan.md` 放一次任务的执行计划，不替代主计划。
