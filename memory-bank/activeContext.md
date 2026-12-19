@@ -9,7 +9,7 @@
 - **阶段**：P0–P9 全部完成并交付（v0.11.0）；后续候选见主计划 P10（待单独评估）
 - **版本**：`0.11.0`（`package.json`；`CHANGELOG`、`README` Status、master tag `v0.11.0` + GitHub Release 已同步）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
-- **验证**：远端 Mac 真实宿主套件在 VS Code 1.137.0 / 1.151.0 均 **542 passing**；`preflight.sh`、`verify:vsix` 通过；P9 安装验收见 `.omp/acceptance/p9-release/`（截图 16 张 + stub 日志 + 测试矩阵/兼容性记录）；P8/P7 验收见对应 `.omp/acceptance/`。
+- **验证**：远端 Mac 真实宿主套件在 VS Code 1.137.0 / 1.151.0 均 **542 passing**；`preflight.sh`、`verify:vsix` 通过；P9 安装验收见 `.omp/acceptance/p9-release/`（截图 16 张 + stub 日志 + 测试矩阵/兼容性记录）；P8/P7 验收见对应 `.omp/acceptance/`；API Key 跨重启持久化复验见 `p9-release/keychain-persistence/`。
 - **最近合并**：P9 统计面板体验修复 + 打包发布 → `develop`（PR #21，merge `0ed67db`）；`master` 交付 PR #22 → `96420c1` + annotated tag `v0.11.0` + GitHub Release（VSIX 85,659 bytes，SHA-256 `a65ad9d0…3e437`）。
 
 ## 领域索引
@@ -55,6 +55,17 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] API Key 跨重启持久化复验通过（解除 P9 唯一产品侧遗留限制）
+
+- **结论**：在 macOS 真实 GUI 会话（登录钥匙串可达）上，绑定后的 API Key **跨 VS Code 重启保留**：重启后扩展自行
+  `GET /users/me` → `POST /devices` → `POST /sync/pull` 重新鉴权，状态提示 `Sync status: up to date.`。
+  P9 记录里的「隔离 HOME 导致钥匙串不可用」是**验收沙箱限制，不是产品缺陷**。
+- **关键环境事实**（复用价值高）：SSH 会话启动的 VS Code 无法访问登录钥匙串
+  （`errSecInteractionNotAllowed -25308`）；`launchctl asuser` / `launchctl setenv` 在该机需要 root，
+  因此无法给 `open` 启动的实例注入数据库覆盖变量；可行解是**从 GUI 会话内的终端启动宿主**。
+- **证据**：`.omp/acceptance/p9-release/keychain-persistence/`（截图 + stub 日志 + 扩展日志）。
+- **清理**：桩进程按 PID 停止、`/tmp/ctt-persist` 删除、真实共享库 mtime 未变、密钥经产品 Unbind 命令删除。
 
 ## [2026-12-19] P9 打包发布与统计面板体验修复完成（v0.11.0，PR #21 / master PR #22 / tag v0.11.0）
 
@@ -146,5 +157,5 @@
   服务端 watermark 限制，已记录在 `sync-client` practices 与设计 risk）。
 - **P7 残留观察**：多页 `hasMore`/replay 400/设备自愈/429/账号切换/push-loses 由单测与 loopback 覆盖，
   未做交互式真机；scheduler 退避在内存中（重启重置）；`pendingReplay` 在 VS Code globalState（无 schema 变更）。
-- **P9 观察项**：隔离 `HOME` 的安装验收无法验证 macOS Keychain 持久化；Linux/Windows 未实机；VSIX 未签名；Marketplace/Open VSX 发布需用户发布凭据（均已在兼容性记录声明）。
+- **P9 观察项**：macOS Keychain 持久化已于 2026-12-20 在真实 GUI 会话复验通过（`.omp/acceptance/p9-release/keychain-persistence/`）；仍未实机验证的是 Linux/Windows；VSIX 未签名；Marketplace/Open VSX 发布需用户发布凭据（均已在兼容性记录声明）。
 - **技能索引**：任何时候新增/删除技能后，按 §7 重跑校验命令。
