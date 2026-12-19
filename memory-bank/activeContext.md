@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- **阶段**：P0–P9 全部完成并交付（v0.11.0）；后续候选见主计划 P10（待单独评估）
-- **版本**：`0.11.0`（`package.json`；`CHANGELOG`、`README` Status、master tag `v0.11.0` + GitHub Release 已同步）
+- **阶段**：P0–P9 完成并交付；P10 已评估，先落地 **P10.3a 统计面板项目筛选**（v0.12.0）；P10 其他候选见主计划
+- **版本**：`0.12.0`（`package.json`；`CHANGELOG`、`README` Status 已同步，master tag/Release 见对应提交）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
-- **验证**：远端 Mac 真实宿主套件在 VS Code 1.137.0 / 1.151.0 均 **542 passing**；`preflight.sh`、`verify:vsix` 通过；P9 安装验收见 `.omp/acceptance/p9-release/`（截图 16 张 + stub 日志 + 测试矩阵/兼容性记录）；P8/P7 验收见对应 `.omp/acceptance/`；API Key 跨重启持久化复验见 `p9-release/keychain-persistence/`。
-- **最近合并**：P9 统计面板体验修复 + 打包发布 → `develop`（PR #21，merge `0ed67db`）；`master` 交付 PR #22 → `96420c1` + annotated tag `v0.11.0` + GitHub Release（VSIX 85,659 bytes，SHA-256 `a65ad9d0…3e437`）。
+- **验证**：远端 Mac 真实宿主套件 **558 passing**（VS Code 1.151.1，含 P10.3a 新增 16 项；P9 时为 542）；`preflight.sh`、`verify:vsix` 通过；P10.3a 验收见 `.omp/acceptance/p10-stats-filters/`；P9 安装验收与 API Key 持久化复验见 `.omp/acceptance/p9-release/`。
+- **最近合并**：P10.3a 项目筛选 → `develop`（PR #23，merge `2312ec6`）；P9 发布交付见 `0ed67db` / `96420c1` / tag `v0.11.0`。
 
 ## 领域索引
 
@@ -55,6 +55,27 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] P10.3a 统计面板项目筛选完成（v0.12.0）
+
+- **产品**：统计面板顶部新增持久化项目筛选栏（label + 输入框 + 建议列表 + Apply/Clear + 生效标签），
+  筛选后所有视图按项目重算；空输入或 Clear 回到全部项目；无效输入在字段旁提示。数据路径复用既有
+  `computeStatsViewSnapshot(owner, nowMs, projectName?)`，**不改存储、不改 schema、无新依赖**。
+- **实现要点**：协议新增 `filter` 请求与 `snapshot.projectName`（按变体精确键集、三态校验器
+  `normalizeProjectFilter` = 字符串/null/undefined）；控制器沿用单飞 + 一次排队重跑与 generation
+  丢弃，调用 provider 用 `projectFilter ?? undefined`（未筛选时 RPC 载荷与旧版逐字节一致）；筛选在
+  面板关闭时重置、在 webview 重载时保留；DOM 无关的决策（标签文案、建议列表排除 `Other` 聚合且上限
+  11、空状态文案）落在 `render-model.ts`；筛选栏挂在持久 chrome（`#data` 之外），刷新不丢未应用的输入。
+- **共享常量**：`MAX_PROJECT_NAME_LENGTH` → `src/common/project-name.ts`（webview 与 storage 共用）；
+  `OTHER_AGGREGATE_LABEL` 由 `src/stats/view-snapshot.ts` 导出。
+- **评审**：设计评审两轮（round 1 提出 4 项阻断：协议键集顺序、render 不可测边界、`Other` 聚合进入
+  建议列表、筛选栏在会被替换的 `#data` 内；round 2 APPROVE）；实现评审两路（逻辑 + 标准/可访问性/
+  安全）均 APPROVE，修复轮 7 项后复审均 APPROVE；共 18 个变异测试，行为破坏型全部被测试杀死。
+- **验证**：`pnpm run compile` / `compile-tests` / `preflight.sh` 通过；远端宿主套件 **558 passing**
+  （develop 基线 542 + 16）；真实宿主验收（隔离双项目库）截图见 `.omp/acceptance/p10-stats-filters/`
+  （筛选后今日/总计 2h05m/3h15m → 1h15m，Clear 恢复；窄栏排版打磨后 Apply/Clear 同排）。
+- **边界**：仍不做设备/IDE 维度筛选与服务端统计读路径（服务端已支持 `DEVICES`/`IDES`，需新增读
+  API）；失败筛选加载后标签为空，下一次成功快照自愈；带筛选重载后建议列表为空（可自由输入）。
 
 ## [2026-12-20] API Key 跨重启持久化复验通过（解除 P9 唯一产品侧遗留限制）
 
@@ -149,7 +170,7 @@
 
 ## 待办线索
 
-- **下一步**：P0–P9 已交付；后续优先候选见主计划 P10（多窗口/Remote 归属、备份、更多筛选、词表自动更新、国际化等），出现需求再单独评估。
+- **下一步**：P10.3a 已交付；P10 其他候选见主计划（Remote 归属需等 `../code-time-tracker` 的数据库引导契约、词表自动更新需等 ctt-server 公告端点、备份增强、国际化均待评估）；两份需求报告在 `.omp/requirements/` 待用户转达。
 - **P8 边界**：同步状态未进统计 Webview 面板（tooltip/菜单/命令/诊断覆盖）；日志缓冲仅在内存；
   后台同步失败按设计不弹 toast；状态栏 tooltip 悬停未做交互式验收（由单测覆盖）。
 - **P0/P1 遗留观察项**：代理支持在 P6 决策（明确支持或报错，不静默绕过）；`DEVICE_001` 需求待服务端能力；

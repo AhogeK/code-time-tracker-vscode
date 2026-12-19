@@ -1,7 +1,7 @@
 # ui — references
 
-> 来源：P4 源码（`src/ui/**`、`src/webview/**`、`src/stats/view-snapshot.ts`、`src/common/duration.ts`）+ P8 可观测性（`src/common/{logger,diagnostics,redact}.ts`、`src/ui/{sync-status-model,observability-commands}.ts`）+ 测试文件
-> 最后确认：2026-12-19 ｜ 适用范围：文件、常量、协议、命令与测试速查 ｜ 状态：**已核实**
+> 来源：P4 源码（`src/ui/**`、`src/webview/**`、`src/stats/view-snapshot.ts`、`src/common/duration.ts`）+ P8 可观测性（`src/common/{logger,diagnostics,redact}.ts`、`src/ui/{sync-status-model,observability-commands}.ts`）+ P10.3a 统计面板项目筛选（`src/webview/{protocol,render-model,render,main}.ts`、`src/ui/statistics-panel.ts`、`src/common/project-name.ts`）+ 测试文件
+> 最后确认：2026-12-20 ｜ 适用范围：文件、常量、协议、命令与测试速查 ｜ 状态：**已核实**
 
 ## 文件映射
 
@@ -23,13 +23,14 @@
 | `src/common/diagnostics.ts` | `buildDiagnosticsReport`、`MAX_DIAGNOSTIC_LOG_LINES=100`、`MAX_DIAGNOSTICS_CHARS=16_000` |
 | `src/common/redact.ts` | `redactSecrets` 全套遮蔽（key/Authorization/Bearer/email/家目录/URL/标签 ID/UUID，保留独立 `traceId=`） |
 | `src/sync/error-classification.ts` | `isTerminalSyncError`（scheduler 复用并再导出；sync-status-model 共用） |
-| `src/webview/main.ts` | `acquireVsCodeApi` 握手，`ready`/`refresh` 发送与 loading/snapshot/error 应用 |
-| `src/webview/protocol.ts` | `WebviewRequestMessage`、`ExtensionToWebviewMessage`、`parseWebviewMessage`、`parseExtensionMessage`、`MAX_ERROR_MESSAGE_LENGTH=300` |
-| `src/webview/render.ts` | `createApp`、`renderLoading`、`renderError`、`renderSnapshot`、八类视图 DOM/SVG 渲染（无 innerHTML） |
-| `src/webview/render-model.ts` | 纯图表数据/标签/百分比/周小时与时段零填充辅助 |
-| `src/webview/styles.css` | 主题变量、语义布局、折行与窄宽度规则、reduced-motion |
-| `src/stats/view-snapshot.ts` | `MAX_DISTRIBUTION_ENTRIES=12`、`MAX_STREAK_DAYS`、`toViewSnapshot`、`parseSummaryStats`、`parseStatsSnapshot` |
+| `src/webview/main.ts` | `acquireVsCodeApi` 握手，`ready`/`refresh`/`filter` 发送与 loading/snapshot/error 应用（`renderSnapshot` 透传 `projectName`） |
+| `src/webview/protocol.ts` | `WebviewRequestMessage`（含 `filter`）、`ExtensionToWebviewMessage`（snapshot 带 `projectName`）、`parseWebviewMessage`、`parseExtensionMessage`、`normalizeProjectFilter`（三态：字符串/null/undefined）、`MAX_ERROR_MESSAGE_LENGTH=300` |
+| `src/webview/render.ts` | `ProjectFilterBar`（label/input/datalist/Apply/Clear/chip/校验提示，挂在持久 chrome）、`createApp`、`renderLoading`、`renderError`、`renderSnapshot`、八类视图 DOM/SVG 渲染（无 innerHTML） |
+| `src/webview/render-model.ts` | 纯图表数据/标签/百分比/周小时与时段零填充辅助；`buildProjectFilterState`、`collectProjectOptions`（排除 `OTHER_AGGREGATE_LABEL`、上限 `MAX_DISTRIBUTION_ENTRIES-1`）、`buildEmptyStateCopy`（按筛选区分文案） |
+| `src/webview/styles.css` | 主题变量、语义布局、折行与窄宽度规则（`@media (max-width: 420px)` 筛选栏换行、`.filter-actions` 保持同排）、reduced-motion |
+| `src/stats/view-snapshot.ts` | `MAX_DISTRIBUTION_ENTRIES=12`、`OTHER_AGGREGATE_LABEL`（导出，聚合标签唯一来源）、`MAX_STREAK_DAYS`、`toViewSnapshot`、`parseSummaryStats`、`parseStatsSnapshot` |
 | `src/common/duration.ts` | `formatClockDuration`、`formatCompactDuration`、`formatPercent`、`escapeMarkdownInline` |
+| `src/common/project-name.ts` | `MAX_PROJECT_NAME_LENGTH=255`：webview 筛选输入/协议校验与 storage 项目名边界的唯一来源 |
 
 ## 命令与设置
 
@@ -46,10 +47,12 @@
 
 ## 协议与常量
 
-- Webview → 扩展：`{type:'ready'}` | `{type:'refresh'}`（精确键）。
+- Webview → 扩展：`{type:'ready'}` | `{type:'refresh'}`（精确键 `['type']`）|
+  `{type:'filter', projectName: string | null}`（精确键 `['type','projectName']`；空输入发送 `null`；
+  `normalizeProjectFilter` 裁剪后 1..255 字符、无控制字符，否则为无效）。
 - 扩展 → Webview：`{type:'loading'}` |
-  `{type:'snapshot', snapshot: StatsSnapshot, generatedAtMs: number}` |
-  `{type:'error', code: AppErrorCode | 'UNKNOWN', message: string}`。
+  `{type:'snapshot', snapshot: StatsSnapshot, generatedAtMs: number, projectName: string | null}`（缺
+  `projectName` 视为无效消息）| `{type:'error', code: AppErrorCode | 'UNKNOWN', message: string}`。
 - CSP：`default-src 'none'; base-uri 'none'; form-action 'none'; style-src ${cspSource}; script-src 'nonce-${nonce}';`
 - 快照：`toViewSnapshot` 只裁剪 `languages`/`projects` 至 12 项（`Other` 聚合剩余秒数）；严格 parser 拒绝
   未知/原型键、非 plain object、非法数字/数组长度/日期/名称；`MIN_WALL_CLOCK_MS`=0 时允许 1969 年日期。
@@ -67,11 +70,11 @@
 | `src/test/current-project.test.ts` | 非 file/untitled 拒绝、workspace/目录项目名、无 editor |
 | `src/test/stats-provider.test.ts` | initialize 先行、墙钟 nowMs、真实 epoch generatedAt、初始化失败传播 |
 | `src/test/statistics-html.test.ts` | CSP 精确指令、nonce 唯一、无远程/inline/unsafe、属性转义 |
-| `src/test/statistics-panel.test.ts` | 单例/reveal/handshake、generation/stale、单飞队列、错误公开文案、dispose/用户关闭重开、随机 nonce |
-| `src/test/protocol.test.ts` | webview/extension 消息精确键、原型键、错误长度/控制字符、快照解析拒绝 |
+| `src/test/statistics-panel.test.ts` | 单例/reveal/handshake、generation/stale、单飞队列、错误公开文案、dispose/用户关闭重开、随机 nonce；项目筛选经 provider 传递（未筛选传 `undefined`）、`ready`/`refresh` 保留筛选、关闭重置、在途切换只发布最新筛选的快照 |
+| `src/test/protocol.test.ts` | webview/extension 消息精确键、原型键、错误长度/控制字符、快照解析拒绝；`filter` 请求与 `snapshot.projectName` 必需、`normalizeProjectFilter` 三态与 255/256 边界、非 plain object 拒绝 |
 | `src/test/view-snapshot.test.ts` | 分布裁剪/Other 合并/总和守恒、严格 parser、最小墙钟边界往返、≤48 KiB |
 | `src/test/extension.test.ts` | 注册命令、隔离 DB、`refreshStatisticsSurfaces` 双 surface/disabled 路径 |
-| `src/test/render-model.test.ts` | 图表建模/零填充/标签/百分比 |
+| `src/test/render-model.test.ts` | 图表建模/零填充/标签/百分比；筛选标签文案、建议列表排除 `Other` 聚合并按当前未筛选分布替换、按筛选区分的空状态文案 |
 | `src/test/logger.test.ts` | 日志脱敏、缓冲环形/容量/600 截断、注入时钟、`errorLogTag` |
 | `src/test/redact.test.ts` | key/headers/email/家目录/查询/JSON/URL/标签 ID/UUID（保留 `traceId=`） |
 | `src/test/diagnostics.test.ts` | 诊断格式、允许列表、派生文案、时间戳校验、脱敏与 16k 上限、哨兵排除 |
