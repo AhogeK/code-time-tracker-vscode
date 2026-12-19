@@ -29,3 +29,23 @@ memory-bank/**
 .claude/**
 .opencode/**
 scripts/**
+
+# Build/release artifacts and local environment files
+.npmrc
+.worktrees/**
+.plans/**
+.omo/**
+.sisyphus/**
+.gstack/**
+.codegraph/**
+.github/**
+docs/**
+*.vsix
+**/*.vsix
+**/.DS_Store
+pnpm-lock.yaml
+pnpm-workspace.yaml
+.vscodeignore
+.env
+.env.*
+*.log
