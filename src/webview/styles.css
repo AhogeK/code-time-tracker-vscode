@@ -124,8 +124,20 @@ figure figcaption {
 
 .summary-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr));
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 0.6rem;
+}
+
+@media (min-width: 640px) {
+	.summary-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 1000px) {
+	.summary-grid {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
 }
 
 .summary-card {
@@ -150,19 +162,33 @@ figure figcaption {
 	overflow-wrap: anywhere;
 }
 
-.view-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+.stats-layout {
+	display: flex;
+	flex-direction: column;
 	gap: 1rem;
+}
+
+.charts-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+	gap: 1rem;
+}
+
+.distributions-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1rem;
+}
+
+@media (min-width: 700px) {
+	.distributions-grid {
+		grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr));
+	}
 }
 
 figure.card {
 	display: flex;
 	flex-direction: column;
-}
-
-.card-wide {
-	grid-column: 1 / -1;
 }
 
 .heatmap-scroll,
@@ -171,6 +197,10 @@ figure.card {
 	max-width: 100%;
 	border: 1px solid var(--ctt-border);
 	border-radius: 3px;
+}
+
+.heatmap-scroll {
+	padding: 0.35rem;
 }
 
 .table-scroll {
@@ -213,33 +243,93 @@ details[open] summary {
 	margin-bottom: 0.4rem;
 }
 
-.chart-svg {
-	display: block;
+.bar-chart {
+	margin-top: 0.25rem;
+}
+
+.bar-plot {
+	display: flex;
+	align-items: flex-end;
+	gap: 2px;
+	height: 9rem;
+	border-bottom: 1px solid var(--ctt-border);
+}
+
+.bar-column {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 100%;
+	display: flex;
+	align-items: flex-end;
+}
+
+.bar {
 	width: 100%;
-	height: auto;
+	min-height: 0;
+	background: var(--ctt-accent);
+	border-radius: 2px 2px 0 0;
 }
 
-.chart-svg .bar {
-	fill: var(--ctt-accent);
+.bar-column:hover .bar {
+	background: var(--ctt-green);
 }
 
-.chart-svg .bar:hover {
-	fill: var(--ctt-green);
+.bar-axis {
+	display: flex;
+	gap: 2px;
+	margin-top: 0.25rem;
+}
+
+.bar-tick {
+	flex: 1 1 0;
+	min-width: 0;
+	color: var(--ctt-muted);
+	font-size: 0.7em;
+	text-align: center;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.year-layout {
+	--year-cell: clamp(0.8rem, 1.2vw, 1.35rem);
+	display: flex;
+	gap: 0.35rem;
+	min-width: max-content;
+}
+
+.year-weekdays {
+	display: grid;
+	grid-template-rows: repeat(7, var(--year-cell));
+	gap: 3px;
+	color: var(--ctt-muted);
+	font-size: 0.72em;
+}
+
+.year-weekdays span {
+	display: flex;
+	align-items: center;
+	height: var(--year-cell);
+	line-height: 1;
 }
 
 .year-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(0.65rem, 1fr));
-	gap: 2px;
+	grid-auto-flow: column;
+	grid-template-rows: repeat(7, var(--year-cell));
+	grid-auto-columns: var(--year-cell);
+	gap: 3px;
 }
 
 .heat-cell {
 	display: block;
-	aspect-ratio: 1 / 1;
+	width: var(--year-cell);
+	height: var(--year-cell);
 	border-radius: 2px;
 	background: var(--ctt-border);
-	min-width: 0.65rem;
-	min-height: 0.65rem;
+}
+
+.heat-empty {
+	background: transparent;
 }
 
 .heat-0 {
@@ -264,20 +354,21 @@ details[open] summary {
 }
 
 .week-grid {
+	--week-cell: clamp(0.9rem, 2.2vw, 2rem);
 	display: flex;
 	flex-direction: column;
-	gap: 1px;
-	min-width: 22rem;
+	gap: 2px;
+	min-width: max-content;
 }
 
 .week-row {
 	display: flex;
 	align-items: center;
-	gap: 0.25rem;
+	gap: 0.4rem;
 }
 
 .week-label {
-	width: 2.2rem;
+	width: 2.4rem;
 	flex: 0 0 auto;
 	color: var(--ctt-muted);
 	font-size: 0.85em;
@@ -285,24 +376,27 @@ details[open] summary {
 
 .week-hours {
 	display: grid;
-	grid-template-columns: repeat(24, minmax(0.9rem, 1fr));
-	gap: 1px;
-	flex: 1 1 auto;
+	grid-template-columns: repeat(24, var(--week-cell));
+	gap: 2px;
+	flex: 0 0 auto;
 }
 
 .week-hour {
-	height: 0.95rem;
-	border-radius: 2px;
-	min-width: 0.9rem;
+	width: var(--week-cell);
+	height: var(--week-cell);
+	border-radius: 3px;
+	min-width: 0;
 }
 
 .week-hour-labels .week-hour {
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
 	background: transparent;
 	color: var(--ctt-muted);
-	font-size: 0.7em;
+	font-size: 0.68em;
 	height: auto;
-	text-align: center;
-	justify-content: center;
+	line-height: 1;
 }
 
 .bar-list {
@@ -342,6 +436,9 @@ details[open] summary {
 	display: block;
 	width: 100%;
 	height: 0.5rem;
+	border-radius: 3px;
+	background: color-mix(in srgb, var(--ctt-border) 45%, transparent);
+	overflow: hidden;
 }
 
 .bar-track rect {
