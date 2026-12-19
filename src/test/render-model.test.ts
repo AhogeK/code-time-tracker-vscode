@@ -121,12 +121,32 @@ suite('Render model', () => {
 		];
 		const monday = buildYearCalendar(points);
 		assert.strictEqual(monday.leadingBlanks, 0);
-		assert.strictEqual(monday.cells, points);
+		assert.strictEqual(monday.columns, 1);
+		assert.deepStrictEqual(monday.cells, points);
 
 		assert.strictEqual(buildYearCalendar([{ date: '2025-12-10', seconds: 1 }]).leadingBlanks, 2);
 		assert.strictEqual(buildYearCalendar([{ date: '2025-12-14', seconds: 1 }]).leadingBlanks, 6);
 		assert.strictEqual(buildYearCalendar([{ date: 'not-a-date', seconds: 1 }]).leadingBlanks, 0);
-		assert.deepStrictEqual(buildYearCalendar([]), { leadingBlanks: 0, cells: [] });
+		assert.deepStrictEqual(buildYearCalendar([]), {
+			leadingBlanks: 0,
+			cells: [],
+			columns: 0,
+			monthTicks: [],
+		});
+	});
+
+	test('should place month labels at the column where each month begins', () => {
+		const points: DailyPoint[] = [];
+		for (let day = 0; day < 39; day += 1) {
+			const stamp = new Date(Date.UTC(2025, 11, 8 + day)).toISOString().slice(0, 10);
+			points.push({ date: stamp, seconds: 60 });
+		}
+		const calendar = buildYearCalendar(points);
+		assert.strictEqual(calendar.columns, 6);
+		assert.deepStrictEqual(calendar.monthTicks, [
+			{ column: 0, label: 'Dec' },
+			{ column: 3, label: 'Jan' },
+		]);
 	});
 
 	test('should label daily bars on cadence without crowding short series', () => {
