@@ -29,6 +29,21 @@ export const WEEKDAY_LABELS: readonly string[] = [
 	'Sunday',
 ];
 
+export const MONTH_LABELS: readonly string[] = [
+	'Jan',
+	'Feb',
+	'Mar',
+	'Apr',
+	'May',
+	'Jun',
+	'Jul',
+	'Aug',
+	'Sep',
+	'Oct',
+	'Nov',
+	'Dec',
+];
+
 export interface WeekHourCell {
 	readonly dayOfWeek: number;
 	readonly hour: number;
@@ -104,6 +119,79 @@ export interface DailyBar {
 	readonly durationLabel: string;
 	/** 0..100 relative to the largest value in the series (0 when the series is empty). */
 	readonly heightPercent: number;
+}
+
+export const DAILY_AXIS_STEP = 5;
+export const HOURLY_AXIS_STEP = 3;
+
+export interface YearMonthTick {
+	readonly column: number;
+	readonly label: string;
+}
+
+export interface YearCalendar {
+	/** Monday-first blank cells needed before the first date's weekday column. */
+	readonly leadingBlanks: number;
+	readonly cells: readonly DailyPoint[];
+	/** Number of week columns (each column holds up to 7 days). */
+	readonly columns: number;
+	/** Month labels placed at the column where each month first appears. */
+	readonly monthTicks: readonly YearMonthTick[];
+}
+
+/** Aligns the daily points to a Monday-first 7-row calendar grid using UTC date math. */
+export function buildYearCalendar(points: readonly DailyPoint[]): YearCalendar {
+	const first = points[0];
+	let leadingBlanks = 0;
+	if (first !== undefined) {
+		const parsed = Date.parse(`${first.date}T00:00:00Z`);
+		if (Number.isFinite(parsed)) {
+			leadingBlanks = (new Date(parsed).getUTCDay() + 6) % 7;
+		}
+	}
+	const columns = Math.ceil((leadingBlanks + points.length) / DAYS_PER_WEEK);
+	const monthTicks: YearMonthTick[] = [];
+	let lastMonthKey = '';
+	let lastTickColumn = -1;
+	for (const [index, point] of points.entries()) {
+		const monthKey = point.date.slice(0, 7);
+		if (monthKey === lastMonthKey) {
+			continue;
+		}
+		lastMonthKey = monthKey;
+		const label = MONTH_LABELS[Number(point.date.slice(5, 7)) - 1];
+		if (label === undefined) {
+			continue;
+		}
+		const column = Math.floor((leadingBlanks + index) / DAYS_PER_WEEK);
+		if (column === lastTickColumn) {
+			continue;
+		}
+		lastTickColumn = column;
+		monthTicks.push({ column, label });
+	}
+	return { leadingBlanks, cells: points, columns, monthTicks };
+}
+
+function shortDateLabel(date: string): string {
+	const match = /^\d{4}-(\d{2}-\d{2})$/.exec(date);
+	return match?.[1] ?? date;
+}
+
+/** Axis labels for the daily bars: short dates on a fixed cadence so narrow widths never collide. */
+export function buildDailyAxisLabels(bars: readonly DailyBar[], step = DAILY_AXIS_STEP): string[] {
+	const safeStep = Math.max(1, Math.floor(step));
+	return bars.map((bar, index) => (index % safeStep === 0 ? shortDateLabel(bar.date) : ''));
+}
+
+/** Axis labels for the 24 hourly bars: two-digit hours every step-th slot, empty otherwise. */
+export function buildHourlyAxisLabels(step = HOURLY_AXIS_STEP): string[] {
+	const safeStep = Math.max(1, Math.floor(step));
+	const labels: string[] = [];
+	for (let hour = 0; hour < HOURS_PER_DAY; hour += 1) {
+		labels.push(hour % safeStep === 0 ? String(hour).padStart(2, '0') : '');
+	}
+	return labels;
 }
 
 /** Builds bar labels and relative heights (0–100) for a daily series. */

@@ -2,11 +2,14 @@ import { formatCompactDuration } from '../common/duration';
 import type { DailyPoint, DistributionEntry, HourlyPoint, StatsSnapshot, SummaryStats, WeekHourPoint } from '../stats/models';
 import {
 	WEEKDAY_LABELS,
+	buildDailyAxisLabels,
 	buildDailyBars,
 	buildDistributionBars,
+	buildHourlyAxisLabels,
 	buildHourlyBars,
 	buildTimeOfDayBars,
 	buildWeekHourGrid,
+	buildYearCalendar,
 	buildYearlySummaryText,
 } from './render-model';
 
@@ -214,7 +217,7 @@ function appendLegend(parent: HTMLElement): void {
 }
 
 function appendYearlySection(container: HTMLElement, snapshot: StatsSnapshot): void {
-	const section = element('section', 'card card-wide');
+	const section = element('section', 'card');
 	const heading = element('h2', undefined, 'Yearly Coding Activity');
 	const subtext = element(
 		'p',
@@ -223,17 +226,42 @@ function appendYearlySection(container: HTMLElement, snapshot: StatsSnapshot): v
 	);
 	section.append(heading, subtext);
 
+	const calendar = buildYearCalendar(snapshot.yearlyActivity.daily);
+	const scroll = element('div', 'heatmap-scroll');
+	const layout = element('div', 'year-layout');
+	const weekdays = element('div', 'year-weekdays');
+	weekdays.setAttribute('aria-hidden', 'true');
+	for (const label of WEEKDAY_LABELS) {
+		weekdays.append(element('span', undefined, label.slice(0, 3)));
+	}
+	const months = element('div', 'year-months');
+	months.setAttribute('aria-hidden', 'true');
+	months.style.gridTemplateColumns = `repeat(${Math.max(1, calendar.columns)}, var(--year-cell))`;
+	for (const tick of calendar.monthTicks) {
+		const label = element('span', 'year-month', tick.label);
+		label.style.gridColumn = String(tick.column + 1);
+		months.append(label);
+	}
 	const grid = element('div', 'year-grid');
 	grid.setAttribute('role', 'img');
 	grid.setAttribute('aria-label', 'Yearly coding activity heatmap; see data table below');
-	for (const point of snapshot.yearlyActivity.daily) {
+	for (let index = 0; index < calendar.leadingBlanks; index += 1) {
+		const blank = element('span', 'heat-cell heat-empty');
+		blank.setAttribute('aria-hidden', 'true');
+		grid.append(blank);
+	}
+	for (const point of calendar.cells) {
 		const level = heatLevel(point.seconds, [900, 3_600, 7_200]);
 		const cell = element('span', `heat-cell heat-${level}`);
 		cell.setAttribute('aria-hidden', 'true');
 		cell.title = `${point.date}: ${formatCompactDuration(point.seconds)}`;
 		grid.append(cell);
 	}
-	section.append(grid);
+	const calendarBody = element('div', 'year-calendar');
+	calendarBody.append(months, grid);
+	layout.append(weekdays, calendarBody);
+	scroll.append(layout);
+	section.append(scroll);
 	appendLegend(section);
 	appendDataTable(
 		section,
@@ -249,37 +277,28 @@ function appendBarChart(
 	values: readonly { readonly label: string; readonly title: string; readonly heightPercent: number }[],
 	ariaLabel: string,
 ): void {
-	const width = 300;
-	const height = 100;
-	const svg = svgElement('svg', {
-		class: 'chart-svg',
-		viewBox: `0 0 ${width} ${height}`,
-		role: 'img',
-		'aria-label': ariaLabel,
-		preserveAspectRatio: 'none',
-	});
 	if (values.length === 0) {
-		parent.append(svg);
+		parent.append(element('p', 'subtext', 'No recorded activity.'));
 		return;
 	}
-	const slot = width / values.length;
-	const barWidth = Math.max(slot - 2, 1);
-	for (let index = 0; index < values.length; index += 1) {
-		const value = values[index];
-		const barHeight = (value.heightPercent / 100) * (height - 4);
-		const rect = svgElement('rect', {
-			class: 'bar',
-			x: String(index * slot + 1),
-			y: String(height - barHeight),
-			width: String(barWidth),
-			height: String(Math.max(barHeight, 0)),
-		});
-		const titleNode = svgElement('title', {});
-		titleNode.textContent = value.title;
-		rect.append(titleNode);
-		svg.append(rect);
+	const chart = element('div', 'bar-chart');
+	chart.setAttribute('role', 'img');
+	chart.setAttribute('aria-label', ariaLabel);
+	const plot = element('div', 'bar-plot');
+	const axis = element('div', 'bar-axis');
+	axis.setAttribute('aria-hidden', 'true');
+	for (const value of values) {
+		const column = element('div', 'bar-column');
+		column.title = value.title;
+		const bar = element('div', 'bar');
+		const heightPercent = Math.max(0, Math.min(100, value.heightPercent));
+		bar.style.height = `${heightPercent}%`;
+		column.append(bar);
+		plot.append(column);
+		axis.append(element('span', 'bar-tick', value.label));
 	}
-	parent.append(svg);
+	chart.append(plot, axis);
+	parent.append(chart);
 }
 
 function appendRecentSection(container: HTMLElement, snapshot: StatsSnapshot): void {
@@ -288,10 +307,11 @@ function appendRecentSection(container: HTMLElement, snapshot: StatsSnapshot): v
 		`Total: ${formatCompactDuration(snapshot.recentActivity.totalSeconds)}`,
 	);
 	const bars = buildDailyBars(snapshot.recentActivity.daily);
+	const axisLabels = buildDailyAxisLabels(bars);
 	appendBarChart(
 		body,
-		bars.map((bar) => ({
-			label: bar.date,
+		bars.map((bar, index) => ({
+			label: axisLabels[index] ?? '',
 			title: `${bar.date}: ${bar.durationLabel}`,
 			heightPercent: bar.heightPercent,
 		})),
@@ -363,10 +383,11 @@ function appendWeekHourSection(container: HTMLElement, points: readonly WeekHour
 function appendHourlySection(container: HTMLElement, hours: readonly HourlyPoint[], activeDays: number): void {
 	const { figure, body } = chartFigure('Average Hourly Coding Duration', `Based on ${activeDays} active days`);
 	const bars = buildHourlyBars(hours);
+	const axisLabels = buildHourlyAxisLabels();
 	appendBarChart(
 		body,
 		bars.map((bar) => ({
-			label: formatHour(bar.hour),
+			label: axisLabels[bar.hour] ?? '',
 			title: `${formatHour(bar.hour)}: ${bar.durationLabel}`,
 			heightPercent: bar.heightPercent,
 		})),
@@ -474,20 +495,25 @@ export function renderSnapshot(app: AppHandles, snapshot: StatsSnapshot, generat
 		return;
 	}
 
-	const yearlyHost = element('div');
-	appendYearlySection(yearlyHost, snapshot);
-	const yearlySection = takeFirst(yearlyHost);
-	const grid = element('div', 'view-grid');
-	const addToGrid = (build: (host: HTMLElement) => void): void => {
+	const extractSection = (build: (host: HTMLElement) => void): HTMLElement => {
 		const host = element('div');
 		build(host);
-		grid.append(takeFirst(host));
+		return takeFirst(host);
 	};
-	addToGrid((host) => appendRecentSection(host, snapshot));
-	addToGrid((host) => appendWeekHourSection(host, snapshot.weekHour.points));
-	addToGrid((host) => appendHourlySection(host, snapshot.hourly.hours, snapshot.hourly.activeDays));
-	addToGrid((host) => appendDistributionSection(host, 'Language Distribution', snapshot.languages));
-	addToGrid((host) => appendDistributionSection(host, 'Project Distribution', snapshot.projects));
-	addToGrid((host) => appendTimeOfDaySection(host, snapshot.timeOfDay));
-	app.data.replaceChildren(summarySection, yearlySection, grid);
+	const layout = element('div', 'stats-layout');
+	const yearlySection = extractSection((host) => appendYearlySection(host, snapshot));
+	const chartGrid = element('div', 'charts-grid');
+	chartGrid.append(
+		extractSection((host) => appendRecentSection(host, snapshot)),
+		extractSection((host) => appendHourlySection(host, snapshot.hourly.hours, snapshot.hourly.activeDays)),
+	);
+	const weekHourSection = extractSection((host) => appendWeekHourSection(host, snapshot.weekHour.points));
+	const distributionGrid = element('div', 'distributions-grid');
+	distributionGrid.append(
+		extractSection((host) => appendDistributionSection(host, 'Language Distribution', snapshot.languages)),
+		extractSection((host) => appendDistributionSection(host, 'Project Distribution', snapshot.projects)),
+		extractSection((host) => appendTimeOfDaySection(host, snapshot.timeOfDay)),
+	);
+	layout.append(summarySection, yearlySection, chartGrid, weekHourSection, distributionGrid);
+	app.data.replaceChildren(layout);
 }
