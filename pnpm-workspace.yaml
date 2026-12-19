@@ -1,2 +1,5 @@
 allowBuilds:
   esbuild: true
+  # Official Microsoft signing dependency of dev-only @vscode/vsce@4.1.1;
+  # its postinstall copies the platform binary. Not shipped in the VSIX.
+  "@vscode/vsce-sign": true
