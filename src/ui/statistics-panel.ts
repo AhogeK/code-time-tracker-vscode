@@ -77,6 +77,7 @@ export class StatisticsPanelController {
 	private inFlight = false;
 	private pendingRerun = false;
 	private disposed = false;
+	private projectFilter: string | null = null;
 	private readonly nonceFactory: () => string;
 
 	constructor(private readonly options: StatisticsPanelControllerOptions) {
@@ -124,6 +125,7 @@ export class StatisticsPanelController {
 		this.loadToken += 1;
 		this.inFlight = false;
 		this.pendingRerun = false;
+		this.projectFilter = null;
 		const surface = this.surface;
 		this.surface = undefined;
 		this.messageSubscription?.dispose();
@@ -142,6 +144,9 @@ export class StatisticsPanelController {
 			this.options.onDebug?.('Ignored an invalid statistics webview message.');
 			return;
 		}
+		if (message.type === 'filter') {
+			this.projectFilter = message.projectName;
+		}
 		this.requestLoad();
 	}
 
@@ -153,6 +158,7 @@ export class StatisticsPanelController {
 		this.loadToken += 1;
 		this.inFlight = false;
 		this.pendingRerun = false;
+		this.projectFilter = null;
 		this.surface = undefined;
 		this.messageSubscription?.dispose();
 		this.messageSubscription = undefined;
@@ -178,14 +184,19 @@ export class StatisticsPanelController {
 		this.loadToken += 1;
 		const token = this.loadToken;
 		const generation = this.generation;
+		const projectFilter = this.projectFilter;
 		this.inFlight = true;
 		let message: ExtensionToWebviewMessage;
 		try {
-			const result = await this.options.provider.viewSnapshot(this.options.owner());
+			const result = await this.options.provider.viewSnapshot(
+				this.options.owner(),
+				projectFilter ?? undefined,
+			);
 			message = {
 				type: 'snapshot',
 				snapshot: result.snapshot,
 				generatedAtMs: result.generatedAtMs,
+				projectName: projectFilter,
 			};
 		} catch (error: unknown) {
 			const failure = projectPublicFailure(error);

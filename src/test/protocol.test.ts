@@ -49,15 +49,28 @@ suite('Webview protocol', () => {
 			type: 'snapshot',
 			snapshot,
 			generatedAtMs: 1_767_225_600_000,
+			projectName: null,
 		});
 		assert.ok(message !== null && message.type === 'snapshot');
 		assert.notStrictEqual(message.snapshot, snapshot);
-		assert.strictEqual(parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: -1 }), null);
-		assert.strictEqual(parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: 1.5 }), null);
-		assert.strictEqual(parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: '1' }), null);
-		assert.strictEqual(parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: 1, x: 1 }), null);
 		assert.strictEqual(
-			parseExtensionMessage({ type: 'snapshot', snapshot: { ...snapshot, extra: 1 }, generatedAtMs: 1 }),
+			parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: -1, projectName: null }),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: 1.5, projectName: null }),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: '1', projectName: null }),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: 1, projectName: null, x: 1 }),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({ type: 'snapshot', snapshot: { ...snapshot, extra: 1 }, generatedAtMs: 1, projectName: null }),
 			null,
 		);
 
@@ -87,5 +100,70 @@ suite('Webview protocol', () => {
 		);
 		assert.strictEqual(parseExtensionMessage({ type: 'other' }), null);
 		assert.strictEqual(parseExtensionMessage([]), null);
+	});
+
+	test('should carry the project filter in the snapshot message and require it', () => {
+		const snapshot = validSnapshot();
+		const filtered = parseExtensionMessage({
+			type: 'snapshot',
+			snapshot,
+			generatedAtMs: 1_767_225_600_000,
+			projectName: 'alpha',
+		});
+		assert.ok(filtered !== null && filtered.type === 'snapshot');
+		assert.strictEqual(filtered.projectName, 'alpha');
+		const unfiltered = parseExtensionMessage({
+			type: 'snapshot',
+			snapshot,
+			generatedAtMs: 1_767_225_600_000,
+			projectName: null,
+		});
+		assert.ok(unfiltered !== null && unfiltered.type === 'snapshot');
+		assert.strictEqual(unfiltered.projectName, null);
+		assert.strictEqual(
+			parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: 1_767_225_600_000 }),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({
+				type: 'snapshot',
+				snapshot,
+				generatedAtMs: 1_767_225_600_000,
+				projectName: '',
+			}),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({
+				type: 'snapshot',
+				snapshot,
+				generatedAtMs: 1_767_225_600_000,
+				projectName: 7,
+			}),
+			null,
+		);
+	});
+
+	test('should accept only exact filter requests with a valid project name', () => {
+		assert.deepStrictEqual(parseWebviewMessage({ type: 'filter', projectName: 'alpha' }), {
+			type: 'filter',
+			projectName: 'alpha',
+		});
+		assert.deepStrictEqual(parseWebviewMessage({ type: 'filter', projectName: '  alpha  ' }), {
+			type: 'filter',
+			projectName: 'alpha',
+		});
+		assert.deepStrictEqual(parseWebviewMessage({ type: 'filter', projectName: null }), {
+			type: 'filter',
+			projectName: null,
+		});
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: '' }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: '   ' }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: 'a'.repeat(256) }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: 'line\nbreak' }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: 42 }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: undefined }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter' }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: 'alpha', extra: true }), null);
 	});
 });

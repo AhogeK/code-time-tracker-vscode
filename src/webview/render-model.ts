@@ -3,13 +3,24 @@ import type {
 	DailyPoint,
 	DistributionEntry,
 	HourlyPoint,
+	StatsSnapshot,
 	StreakStats,
 	WeekHourPoint,
 } from '../stats/models';
+import { MAX_DISTRIBUTION_ENTRIES } from '../stats/view-snapshot';
+import { normalizeProjectFilter } from './protocol';
 
 export const DAYS_PER_WEEK = 7;
 export const HOURS_PER_DAY = 24;
 export const WEEK_HOUR_CELL_COUNT = DAYS_PER_WEEK * HOURS_PER_DAY;
+
+/**
+ * Label the statistics distribution uses to aggregate the projects beyond its cap. It is not a
+ * project name, so it is never offered as a filter suggestion.
+ */
+const DISTRIBUTION_AGGREGATE_LABEL = 'Other';
+/** Maximum number of project names the filter suggestions may hold. */
+export const MAX_PROJECT_FILTER_OPTIONS = MAX_DISTRIBUTION_ENTRIES - 1;
 
 export const TIME_OF_DAY_ORDER: readonly string[] = ['Night', 'Morning', 'Daytime', 'Evening'];
 export const TIME_OF_DAY_RANGES: Readonly<Record<string, string>> = {
@@ -238,4 +249,74 @@ function daysLabel(count: number): string {
 /** Yearly activity subtext including total active days (activeDays covers the 366-day window). */
 export function buildYearlySummaryText(activeDays: number, streaks: StreakStats): string {
 	return `Total Active Days: ${activeDays} · Max Streak: ${daysLabel(streaks.max)} · Current Streak: ${daysLabel(streaks.current)}`;
+}
+
+/** Filter state the webview renders for an incoming snapshot. */
+export interface ProjectFilterState {
+	/** Text of the active-filter chip, or null when no project filter is active. */
+	readonly chipText: string | null;
+	/** Project names offered as filter suggestions. */
+	readonly options: readonly string[];
+}
+
+/**
+ * Derives the filter state of a snapshot: the chip follows the filter carried by the message, and
+ * the suggestions keep the names seen in unfiltered snapshots because a filtered snapshot only
+ * reports the selected project.
+ */
+export function buildProjectFilterState(
+	projectName: string | null,
+	snapshot: StatsSnapshot,
+	knownOptions: readonly string[],
+): ProjectFilterState {
+	return {
+		chipText: projectName === null ? null : `Project: ${projectName}`,
+		options: projectName === null ? mergeProjectOptions(snapshot, knownOptions) : knownOptions,
+	};
+}
+
+/**
+ * Merges the project names of an unfiltered snapshot into the known suggestions, skipping the
+ * distribution aggregate label, values that cannot be used as a filter and duplicates.
+ */
+function mergeProjectOptions(
+	snapshot: StatsSnapshot,
+	knownOptions: readonly string[],
+): readonly string[] {
+	const merged = [...knownOptions];
+	for (const entry of snapshot.projects) {
+		const name = normalizeProjectFilter(entry.name);
+		if (typeof name !== 'string' || name === DISTRIBUTION_AGGREGATE_LABEL || merged.includes(name)) {
+			continue;
+		}
+		if (merged.length >= MAX_PROJECT_FILTER_OPTIONS) {
+			break;
+		}
+		merged.push(name);
+	}
+	return merged;
+}
+
+/** Copy of the empty state, aware of an active project filter. */
+export interface EmptyStateCopy {
+	readonly heading: string;
+	readonly detail: string;
+}
+
+/**
+ * Builds the empty-state copy: a filtered view must not claim that no activity was recorded at
+ * all, because only the selected project is empty.
+ */
+export function buildEmptyStateCopy(projectName: string | null): EmptyStateCopy {
+	if (projectName === null) {
+		return {
+			heading: 'No coding activity recorded yet',
+			detail:
+				'Edit files in VS Code to start tracking. Statistics appear here after the first tracked session.',
+		};
+	}
+	return {
+		heading: `No tracked activity for ${projectName}`,
+		detail: 'The selected project has no tracked sessions. Clear the project filter to see every project.',
+	};
 }
