@@ -1,15 +1,19 @@
 import * as assert from 'assert';
 import { AppError } from '../common/errors';
 import {
+	PUBLIC_CONFIG_PATH,
 	createSyncApi,
 	parseCurrentUser,
+	parsePublicConfig,
 	parsePullResponse,
 	parsePushResponse,
 	parseRegisteredDevice,
+	probePublicConfig,
 	SYNC_ENDPOINTS,
+	type ProbePublicConfigResult,
 } from '../sync/api';
 import { buildDeviceMetadata, withDeviceRecovery } from '../sync/device';
-import { SyncHttpError, type SyncFetchResponse } from '../sync/http';
+import { SyncHttpError, type SyncFetch, type SyncFetchResponse } from '../sync/http';
 import { canonicalizeServerUrl } from '../sync/server-url';
 import { syntheticKey } from './sync-test-helpers';
 
@@ -28,6 +32,14 @@ function response(status: number, data: unknown): SyncFetchResponse {
 		status,
 		headers: { get: () => null },
 		readText: async () => JSON.stringify(data),
+	};
+}
+
+function rawResponse(status: number, text: string): SyncFetchResponse {
+	return {
+		status,
+		headers: { get: () => null },
+		readText: async () => text,
 	};
 }
 
@@ -255,5 +267,145 @@ suite('Sync API client', () => {
 			() => malformed.push(KEY, pushRequest),
 			(error: unknown) => error instanceof SyncHttpError && error.code === 'SYNC_SERVER',
 		);
+	});
+
+	test('should validate public config data with an optional captcha site key', () => {
+		assert.deepStrictEqual(
+			parsePublicConfig({ termsVersion: '1.0.0', captchaSiteKey: 'site-key', extra: true }),
+			{ termsVersion: '1.0.0', captchaSiteKey: 'site-key' },
+		);
+		assert.deepStrictEqual(parsePublicConfig({ termsVersion: '1.0.0' }), {
+			termsVersion: '1.0.0',
+			captchaSiteKey: '',
+		});
+		assert.deepStrictEqual(parsePublicConfig({ termsVersion: '', captchaSiteKey: '' }), {
+			termsVersion: '',
+			captchaSiteKey: '',
+		});
+		for (const data of [
+			null,
+			[],
+			'text',
+			{ termsVersion: 1 },
+			{ captchaSiteKey: 'site-key' },
+			{ termsVersion: '1.0.0', captchaSiteKey: null },
+			{ termsVersion: '1.0.0', captchaSiteKey: 5 },
+		]) {
+			assert.strictEqual(parsePublicConfig(data), null);
+		}
+	});
+
+	test('should probe the public config without auth and accept missing captcha key', async () => {
+		const calls: Array<{
+			url: string;
+			headers: Readonly<Record<string, string>>;
+			redirect: string;
+		}> = [];
+		const result = await probePublicConfig(SERVER_VALUE, {
+			environment: {},
+			maxRetries: 0,
+			fetchImpl: async (url, init) => {
+				calls.push({ url, headers: init.headers, redirect: init.redirect });
+				return response(200, {
+					success: true,
+					message: 'Operation successful',
+					timestamp: '2026-12-20T00:00:00Z',
+					data: { termsVersion: '1.0.0', extra: true },
+				});
+			},
+		});
+		assert.deepStrictEqual(result, { ok: true });
+		assert.strictEqual(calls.length, 1);
+		assert.strictEqual(calls[0].url, `${SERVER_VALUE.baseUrl}${PUBLIC_CONFIG_PATH}`);
+		assert.strictEqual('Authorization' in calls[0].headers, false);
+		assert.strictEqual(calls[0].redirect, 'error');
+
+		const emptyKey = await probePublicConfig(SERVER_VALUE, {
+			environment: {},
+			maxRetries: 0,
+			fetchImpl: async () =>
+				response(200, { success: true, data: { termsVersion: '1.0.0', captchaSiteKey: '' } }),
+		});
+		assert.deepStrictEqual(emptyKey, { ok: true });
+	});
+
+	test('should map non-ctt-server responses and network failures', async () => {
+		const baseOptions = { environment: {}, maxRetries: 0, sleep: async () => undefined };
+		const scenarios: Array<[string, SyncFetch, ProbePublicConfigResult]> = [
+			['200 html', async () => rawResponse(200, '<html>not json</html>'), { ok: false, reason: 'not-ctt-server' }],
+			['404 envelope', async () => response(404, { success: false, data: null }), { ok: false, reason: 'not-ctt-server' }],
+			['500 envelope', async () => response(500, { success: false }), { ok: false, reason: 'not-ctt-server' }],
+			['401 envelope', async () => response(401, { success: false }), { ok: false, reason: 'not-ctt-server' }],
+			[
+				'200 success false',
+				async () => response(200, { success: false, data: { termsVersion: '1.0.0' } }),
+				{ ok: false, reason: 'not-ctt-server' },
+			],
+			['200 data array', async () => response(200, { success: true, data: [] }), { ok: false, reason: 'not-ctt-server' }],
+			[
+				'200 terms number',
+				async () => response(200, { success: true, data: { termsVersion: 1, captchaSiteKey: '' } }),
+				{ ok: false, reason: 'not-ctt-server' },
+			],
+			[
+				'200 captcha number',
+				async () => response(200, { success: true, data: { termsVersion: '1.0.0', captchaSiteKey: 7 } }),
+				{ ok: false, reason: 'not-ctt-server' },
+			],
+			[
+				'network rejection',
+				async () => {
+					throw new TypeError('fetch failed');
+				},
+				{ ok: false, reason: 'network' },
+			],
+		];
+		for (const [name, fetchImpl, expected] of scenarios) {
+			assert.deepStrictEqual(
+				await probePublicConfig(SERVER_VALUE, { ...baseOptions, fetchImpl }),
+				expected,
+				name,
+			);
+		}
+	});
+
+	test('should treat redirects and proxies as mapped probe failures before payload parsing', async () => {
+		let seenRedirect: string | undefined;
+		const redirectResult = await probePublicConfig(SERVER_VALUE, {
+			environment: {},
+			maxRetries: 0,
+			sleep: async () => undefined,
+			fetchImpl: async (_url, init) => {
+				seenRedirect = init.redirect;
+				throw new TypeError('redirect refused');
+			},
+		});
+		assert.strictEqual(seenRedirect, 'error');
+		assert.deepStrictEqual(redirectResult, { ok: false, reason: 'network' });
+
+		let proxyFetchCalls = 0;
+		const proxyResult = await probePublicConfig(SERVER_VALUE, {
+			environment: {},
+			maxRetries: 0,
+			httpProxy: () => 'http://proxy.example.test:8080',
+			fetchImpl: async () => {
+				proxyFetchCalls += 1;
+				return response(200, { success: true, data: { termsVersion: '1.0.0' } });
+			},
+		});
+		assert.deepStrictEqual(proxyResult, { ok: false, reason: 'proxy' });
+		assert.strictEqual(proxyFetchCalls, 0);
+
+		let environmentProxyCalls = 0;
+		const environmentProxyResult = await probePublicConfig(SERVER_VALUE, {
+			environment: { HTTPS_PROXY: 'http://proxy.example.test:8080' },
+			maxRetries: 0,
+			fetchImpl: async () => {
+				environmentProxyCalls += 1;
+				return response(200, { success: true, data: { termsVersion: '1.0.0' } });
+			},
+		});
+		assert.deepStrictEqual(environmentProxyResult, { ok: false, reason: 'proxy' });
+		assert.strictEqual(environmentProxyCalls, 0);
 	});
 });

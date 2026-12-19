@@ -3,6 +3,7 @@ import {
 	SyncHttpError,
 	type SyncHttpClientOptions,
 } from './http';
+import type { CanonicalServerUrl } from './server-url';
 import type {
 	SyncChange,
 	SyncChangeOp,
@@ -20,6 +21,23 @@ export const SYNC_ENDPOINTS = {
 	pull: '/api/v1/sync/pull',
 	push: '/api/v1/sync/push',
 } as const;
+
+export const PUBLIC_CONFIG_PATH = '/api/v1/config/public';
+export const PROBE_NOT_CTT_SERVER_MESSAGE = 'The server did not answer like a ctt-server.';
+
+export interface PublicConfig {
+	readonly termsVersion: string;
+	readonly captchaSiteKey: string;
+}
+
+export type ProbePublicConfigResult =
+	| { readonly ok: true }
+	| { readonly ok: false; readonly reason: 'proxy' | 'network' | 'not-ctt-server' };
+
+export type ProbePublicConfigOptions = Pick<
+	SyncHttpClientOptions,
+	'fetchImpl' | 'httpProxy' | 'environment' | 'timeoutMs' | 'maxRetries' | 'now' | 'sleep'
+>;
 
 export interface CurrentUser {
 	readonly id: string;
@@ -177,6 +195,50 @@ export function parsePullResponse(data: unknown): SyncPullResponse {
 export function parsePushResponse(data: unknown): SyncPushResponse {
 	const record = requirePlainRecord(data);
 	return { nextCursor: requireNonNegativeSafeInteger(record.nextCursor) };
+}
+
+/**
+ * Validates the public config data object. `captchaSiteKey` may be missing (Jackson `non_null`
+ * omits it when hCaptcha is unset) and is normalized to an empty string; extra fields are ignored.
+ */
+export function parsePublicConfig(data: unknown): PublicConfig | null {
+	if (!isPlainRecord(data)) {
+		return null;
+	}
+	if (typeof data.termsVersion !== 'string') {
+		return null;
+	}
+	if (data.captchaSiteKey !== undefined && typeof data.captchaSiteKey !== 'string') {
+		return null;
+	}
+	return { termsVersion: data.termsVersion, captchaSiteKey: data.captchaSiteKey ?? '' };
+}
+
+/**
+ * Probes a ctt-server's public config endpoint without any API key. Never throws: transport,
+ * proxy and payload mismatches are reported as a discriminated result for the settings panel.
+ */
+export async function probePublicConfig(
+	server: CanonicalServerUrl,
+	options: ProbePublicConfigOptions = {},
+): Promise<ProbePublicConfigResult> {
+	let data: unknown;
+	try {
+		const client = createSyncHttpClient({ ...options, server, expectedOrigin: server.origin });
+		data = await client.getPublic(PUBLIC_CONFIG_PATH);
+	} catch (error: unknown) {
+		if (error instanceof SyncHttpError) {
+			if (error.code === 'SYNC_PROXY_UNSUPPORTED') {
+				return { ok: false, reason: 'proxy' };
+			}
+			if (error.code === 'SYNC_NETWORK') {
+				return { ok: false, reason: 'network' };
+			}
+			return { ok: false, reason: 'not-ctt-server' };
+		}
+		return { ok: false, reason: 'network' };
+	}
+	return parsePublicConfig(data) === null ? { ok: false, reason: 'not-ctt-server' } : { ok: true };
 }
 
 export function createSyncApi(options: SyncHttpClientOptions): SyncApi {

@@ -1,5 +1,11 @@
 export const CONFIG_SECTION = 'codeTimeTracker';
 
+/** Public ctt-server base URL, mirroring the JetBrains plugin's generated default. */
+export const DEFAULT_SERVER_URL = 'https://ctt.ahogek.com/ctt-server';
+
+/** Public ctt-web API keys page, mirroring the JetBrains plugin's generated web console URL. */
+export const API_KEYS_PAGE_URL = 'https://ctt.ahogek.com/settings/api-keys';
+
 export type StatusBarPeriod = 'total' | 'today' | 'thisWeek' | 'thisMonth' | 'thisYear';
 
 export const STATUS_BAR_PERIODS: readonly StatusBarPeriod[] = ['total', 'today', 'thisWeek', 'thisMonth', 'thisYear'];
@@ -30,7 +36,7 @@ export interface ExtensionSettings {
 export const DEFAULT_SETTINGS: ExtensionSettings = Object.freeze({
 	idleThresholdSeconds: 60,
 	syncEnabled: false,
-	serverUrl: '',
+	serverUrl: DEFAULT_SERVER_URL,
 	syncIntervalMinutes: 5,
 	statusBarPeriod: 'today',
 	statusBarCurrentProjectOnly: false,

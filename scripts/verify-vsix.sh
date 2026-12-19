@@ -101,6 +101,8 @@ required=(
 	extension/dist/data-transfer-worker.js
 	extension/dist/webview/main.js
 	extension/dist/webview/main.css
+	extension/dist/webview/settings.js
+	extension/dist/webview/settings.css
 )
 missing=()
 for entry in "${required[@]}"; do
@@ -150,8 +152,8 @@ const props = pkg.contributes && pkg.contributes.configuration && pkg.contribute
 check(
 	Boolean(props) &&
 		Boolean(props['codeTimeTracker.sync.serverUrl']) &&
-		props['codeTimeTracker.sync.serverUrl'].default === '',
-	'codeTimeTracker.sync.serverUrl default must be ""',
+		props['codeTimeTracker.sync.serverUrl'].default === 'https://ctt.ahogek.com/ctt-server',
+	'codeTimeTracker.sync.serverUrl default must be "https://ctt.ahogek.com/ctt-server"',
 );
 if (failures.length > 0) {
 	console.error('verify-vsix failed: package.json contract violations:');

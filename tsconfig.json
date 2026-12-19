@@ -24,6 +24,7 @@
     },
     "exclude": [
         "src/webview/main.ts",
-        "src/webview/render.ts"
+        "src/webview/render.ts",
+        "src/webview/settings.ts"
     ]
 }

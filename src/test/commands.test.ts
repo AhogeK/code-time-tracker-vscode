@@ -237,7 +237,11 @@ suite('Commands and status bar menu', () => {
 	});
 
 	test('should reject invalid settings or keys and choose the configuration target', async () => {
-		const updates: { section: string; value: string | boolean; target: vscode.ConfigurationTarget | undefined }[] = [];
+		const updates: {
+			section: string;
+			value: string | boolean | number;
+			target: vscode.ConfigurationTarget | undefined;
+		}[] = [];
 		const writer = (workspaceValue: unknown): SettingWriter => ({
 			inspect: () => (workspaceValue === undefined ? {} : { workspaceValue }),
 			update: async (section, value, target) => {
@@ -247,10 +251,14 @@ suite('Commands and status bar menu', () => {
 		await updateWindowSetting('statusBarPeriod', 'thisWeek', writer(undefined));
 		await updateWindowSetting('statusBarCurrentProjectOnly', true, writer(undefined));
 		await updateWindowSetting('statusBarPeriod', 'total', writer('today'));
+		await updateWindowSetting('idleThresholdSeconds', 120, writer(undefined));
+		await updateWindowSetting('idleThresholdSeconds', 120, writer(90));
 		assert.deepStrictEqual(updates, [
 			{ section: 'statusBar.period', value: 'thisWeek', target: vscode.ConfigurationTarget.Global },
 			{ section: 'statusBar.currentProjectOnly', value: true, target: vscode.ConfigurationTarget.Global },
 			{ section: 'statusBar.period', value: 'total', target: vscode.ConfigurationTarget.Workspace },
+			{ section: 'tracking.idleThresholdSeconds', value: 120, target: vscode.ConfigurationTarget.Global },
+			{ section: 'tracking.idleThresholdSeconds', value: 120, target: vscode.ConfigurationTarget.Workspace },
 		]);
 
 		await assert.rejects(
@@ -262,10 +270,26 @@ suite('Commands and status bar menu', () => {
 			(error: unknown) => error instanceof AppError && error.code === 'CONFIG_INVALID',
 		);
 		await assert.rejects(
+			() => updateWindowSetting('idleThresholdSeconds', 9, writer(undefined)),
+			(error: unknown) => error instanceof AppError && error.code === 'CONFIG_INVALID',
+		);
+		await assert.rejects(
+			() => updateWindowSetting('idleThresholdSeconds', 3601, writer(undefined)),
+			(error: unknown) => error instanceof AppError && error.code === 'CONFIG_INVALID',
+		);
+		await assert.rejects(
+			() => updateWindowSetting('idleThresholdSeconds', 12.5, writer(undefined)),
+			(error: unknown) => error instanceof AppError && error.code === 'CONFIG_INVALID',
+		);
+		await assert.rejects(
+			() => updateWindowSetting('idleThresholdSeconds', '120' as never, writer(undefined)),
+			(error: unknown) => error instanceof AppError && error.code === 'CONFIG_INVALID',
+		);
+		await assert.rejects(
 			() => updateWindowSetting('evilKey' as WindowSettingKey, true, writer(undefined)),
 			(error: unknown) => error instanceof AppError && error.code === 'CONFIG_INVALID',
 		);
-		assert.strictEqual(updates.length, 3);
+		assert.strictEqual(updates.length, 5);
 	});
 
 	test('should open settings with the single deterministic query', async () => {
