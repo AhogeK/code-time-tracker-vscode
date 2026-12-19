@@ -234,6 +234,14 @@ function appendYearlySection(container: HTMLElement, snapshot: StatsSnapshot): v
 	for (const label of WEEKDAY_LABELS) {
 		weekdays.append(element('span', undefined, label.slice(0, 3)));
 	}
+	const months = element('div', 'year-months');
+	months.setAttribute('aria-hidden', 'true');
+	months.style.gridTemplateColumns = `repeat(${Math.max(1, calendar.columns)}, var(--year-cell))`;
+	for (const tick of calendar.monthTicks) {
+		const label = element('span', 'year-month', tick.label);
+		label.style.gridColumn = String(tick.column + 1);
+		months.append(label);
+	}
 	const grid = element('div', 'year-grid');
 	grid.setAttribute('role', 'img');
 	grid.setAttribute('aria-label', 'Yearly coding activity heatmap; see data table below');
@@ -249,7 +257,9 @@ function appendYearlySection(container: HTMLElement, snapshot: StatsSnapshot): v
 		cell.title = `${point.date}: ${formatCompactDuration(point.seconds)}`;
 		grid.append(cell);
 	}
-	layout.append(weekdays, grid);
+	const calendarBody = element('div', 'year-calendar');
+	calendarBody.append(months, grid);
+	layout.append(weekdays, calendarBody);
 	scroll.append(layout);
 	section.append(scroll);
 	appendLegend(section);
