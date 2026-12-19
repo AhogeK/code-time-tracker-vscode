@@ -1,6 +1,6 @@
 import * as os from 'os';
 import * as vscode from 'vscode';
-import { getSettings } from './common/config';
+import { getSettings, onDidChangeSettings } from './common/config';
 import type { DiagnosticsInput, DiagnosticsStorageState } from './common/diagnostics';
 import { AppError } from './common/errors';
 import { createLogBuffer, createLogger, type Logger } from './common/logger';
@@ -13,7 +13,7 @@ import { createWorkerTransferRunner } from './import-export/worker-client';
 import type { OwnerScope } from './storage/models';
 import { StorageClient } from './storage/client';
 import { TrackingController } from './tracking/controller';
-import { createSyncApi } from './sync/api';
+import { createSyncApi, probePublicConfig } from './sync/api';
 import { createSyncBindingService, type SyncBindingService } from './sync/binding';
 import { createSyncCoordinator, type SyncRunResult } from './sync/coordinator';
 import { buildDeviceMetadata } from './sync/device';
@@ -39,13 +39,21 @@ import { resolveCurrentProjectName } from './ui/current-project';
 import { projectPublicFailure, type PublicFailure } from './ui/public-errors';
 import { StatusBarController } from './ui/status-bar';
 import { describeSyncStatus, type SyncStatusSummary } from './ui/sync-status-model';
+import { SettingsActionUnavailableError } from './ui/settings-actions';
+import {
+	SETTINGS_PANEL_TITLE,
+	SETTINGS_PANEL_VIEW_TYPE,
+	SettingsPanelController,
+} from './ui/settings-panel';
 import {
 	STATISTICS_PANEL_TITLE,
 	STATISTICS_PANEL_VIEW_TYPE,
 	StatisticsPanelController,
-	createVscodePanelSurface,
 } from './ui/statistics-panel';
 import { createStatsProvider } from './ui/stats-provider';
+import { createVscodePanelSurface } from './ui/webview-surface';
+import type { ExtensionToWebviewMessage } from './webview/protocol';
+import type { SettingsExtensionMessage } from './webview/settings-protocol';
 
 export const OUTPUT_CHANNEL_NAME = 'Code Time Tracker';
 
@@ -70,6 +78,7 @@ let activeController: TrackingController | undefined;
 let activeScheduler: SyncScheduler | undefined;
 let activeStatusBar: StatusBarController | undefined;
 let activePanel: StatisticsPanelController | undefined;
+let activeSettingsPanel: SettingsPanelController | undefined;
 let activeDatabasePath: string | undefined;
 let deactivating = false;
 
@@ -153,8 +162,12 @@ export function activate(context: vscode.ExtensionContext): void {
 	});
 	const packageVersion =
 		typeof context.extension.packageJSON?.version === 'string' ? context.extension.packageJSON.version : '0.0.0';
+	const getHttpProxy = (): unknown => vscode.workspace.getConfiguration('http').get('proxy');
+	const resourcesRoot = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
 	let binding: SyncBindingService | undefined;
 	let syncBindingReady = false;
+	let storageClient: StorageClient | undefined;
+	let ownerProvider: () => OwnerScope = () => ({ kind: 'unbound' });
 	const collectDiagnostics = async (): Promise<DiagnosticsInput> => {
 		const settings = getSettings();
 		const activeBinding = syncBindingReady ? binding : undefined;
@@ -210,6 +223,127 @@ export function activate(context: vscode.ExtensionContext): void {
 	const showStorageDisabledError = (): void => {
 		void vscode.window.showErrorMessage(STORAGE_DISABLED_MESSAGE);
 	};
+	const settingsPanel = new SettingsPanelController({
+		createSurface: () => {
+			const webviewPanel = vscode.window.createWebviewPanel(
+				SETTINGS_PANEL_VIEW_TYPE,
+				SETTINGS_PANEL_TITLE,
+				vscode.ViewColumn.Active,
+				{
+					enableScripts: true,
+					localResourceRoots: [resourcesRoot],
+					retainContextWhenHidden: false,
+				},
+			);
+			return createVscodePanelSurface<SettingsExtensionMessage>(
+				webviewPanel,
+				vscode.Uri.joinPath(resourcesRoot, 'settings.js'),
+				vscode.Uri.joinPath(resourcesRoot, 'settings.css'),
+			);
+		},
+		getSettings,
+		saveSettings: async (next) => {
+			const configuration = vscode.workspace.getConfiguration(CONFIG_SECTION);
+			await configuration.update(
+				SETTING_KEYS.syncEnabled,
+				next.syncEnabled,
+				vscode.ConfigurationTarget.Global,
+			);
+			await configuration.update(
+				SETTING_KEYS.serverUrl,
+				next.serverUrl,
+				vscode.ConfigurationTarget.Global,
+			);
+			await configuration.update(
+				SETTING_KEYS.syncIntervalMinutes,
+				next.syncIntervalMinutes,
+				vscode.ConfigurationTarget.Global,
+			);
+			await updateWindowSetting('idleThresholdSeconds', next.idleThresholdSeconds);
+			await updateWindowSetting('statusBarPeriod', next.statusBarPeriod);
+			await updateWindowSetting('statusBarCurrentProjectOnly', next.statusBarCurrentProjectOnly);
+		},
+		probeServer: async (server) =>
+			await probePublicConfig(server, { httpProxy: getHttpProxy, environment: process.env }),
+		getSyncStatus: async () => {
+			const activeBinding = syncBindingReady ? binding : undefined;
+			return activeBinding === undefined ? undefined : await activeBinding.getStatus();
+		},
+		getPendingCount: async () => {
+			const activeClient = storageClient;
+			if (activeClient === undefined || storageStatus.status !== 'ready') {
+				return null;
+			}
+			try {
+				return (await activeClient.listDirty(ownerProvider())).length;
+			} catch (error: unknown) {
+				logger.warn(
+					'Pending session count could not be read.',
+					error instanceof AppError ? error.code : 'unknown',
+				);
+				return null;
+			}
+		},
+		bindApiKey: async (apiKey) => {
+			const activeBinding = syncBindingReady ? binding : undefined;
+			if (activeBinding === undefined) {
+				throw new SettingsActionUnavailableError(STORAGE_DISABLED_MESSAGE);
+			}
+			await activeBinding.bindApiKey(apiKey);
+			automation?.notifyBound();
+			await refreshSurfaces();
+		},
+		confirmUnbind: async () =>
+			(await vscode.window.showWarningMessage(
+				'Remove the stored API key from Code Time Tracker?',
+				{ modal: true },
+				'Unbind',
+			)) === 'Unbind',
+		unbindApiKey: async () => {
+			const activeBinding = syncBindingReady ? binding : undefined;
+			if (activeBinding === undefined) {
+				throw new SettingsActionUnavailableError(STORAGE_DISABLED_MESSAGE);
+			}
+			await activeBinding.unbindApiKey();
+			await refreshSurfaces();
+		},
+		runSyncNow: async (): Promise<SyncRunResult> =>
+			scheduler !== undefined
+				? scheduler.triggerNow('manual')
+				: { outcome: 'skipped', reason: 'unbound' },
+		openExternal: async (url) => {
+			try {
+				const opened = await vscode.env.openExternal(vscode.Uri.parse(url));
+				if (!opened) {
+					logger.warn('The external settings page could not be opened.');
+				}
+			} catch {
+				logger.warn('The external settings page could not be opened.');
+			}
+		},
+		openNativeSettings: async () => {
+			await openExtensionSettings();
+		},
+		onDebug: (message) => logger.debug(message),
+	});
+	activeSettingsPanel = settingsPanel;
+	context.subscriptions.push({
+		dispose: () => {
+			settingsPanel.dispose();
+		},
+	});
+	context.subscriptions.push(
+		onDidChangeSettings(() => {
+			settingsPanel.refresh();
+		}),
+	);
+	async function refreshSurfaces(): Promise<void> {
+		const failure = await refreshStatisticsSurfaces(statusBar, panel, showStorageDisabledError);
+		if (failure !== undefined) {
+			void vscode.window.showErrorMessage(failure.message);
+		}
+		settingsPanel.refresh();
+	}
 	const exportData = async (): Promise<void> => {
 		if (transferFlows === undefined) {
 			showStorageDisabledError();
@@ -267,11 +401,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 	};
 	const openSettings = async (): Promise<void> => {
-		try {
-			await openExtensionSettings();
-		} catch (error: unknown) {
-			void vscode.window.showErrorMessage(projectPublicFailure(error).message);
-		}
+		settingsPanel.open();
 	};
 	const showStatusBarMenu = async (): Promise<void> => {
 		if (statusBar === undefined) {
@@ -324,11 +454,11 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.Uri.joinPath(context.extensionUri, 'dist', 'storage-worker.js').fsPath,
 		databasePath,
 	);
+	storageClient = client;
 	storageStatus = { status: 'initializing' };
 	let syncOwnerUserId: string | undefined;
-	const ownerProvider = (): OwnerScope =>
+	ownerProvider = (): OwnerScope =>
 		syncOwnerUserId === undefined ? { kind: 'unbound' } : { kind: 'bound', userId: syncOwnerUserId };
-	const getHttpProxy = (): unknown => vscode.workspace.getConfiguration('http').get('proxy');
 	const getProxyIssue = (): string | undefined => proxyConfigurationIssue(getHttpProxy(), process.env);
 	const syncBinding = createSyncBindingService({
 		keyStore: new ApiKeyStore(context.secrets),
@@ -386,12 +516,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		showError: (message) => {
 			void vscode.window.showErrorMessage(message);
 		},
-		refresh: async () => {
-			const failure = await refreshStatisticsSurfaces(statusBar, panel, showStorageDisabledError);
-			if (failure !== undefined) {
-				void vscode.window.showErrorMessage(failure.message);
-			}
-		},
+		refresh: refreshSurfaces,
 		runSyncNow: async (): Promise<SyncRunResult> =>
 			scheduler !== undefined
 				? scheduler.triggerNow('manual')
@@ -400,7 +525,6 @@ export function activate(context: vscode.ExtensionContext): void {
 		logger,
 	});
 	const statsProvider = createStatsProvider(client);
-	const resourcesRoot = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
 	panel = new StatisticsPanelController({
 		createSurface: () => {
 			const webviewPanel = vscode.window.createWebviewPanel(
@@ -413,7 +537,7 @@ export function activate(context: vscode.ExtensionContext): void {
 					retainContextWhenHidden: false,
 				},
 			);
-			return createVscodePanelSurface(
+			return createVscodePanelSurface<ExtensionToWebviewMessage>(
 				webviewPanel,
 				vscode.Uri.joinPath(resourcesRoot, 'main.js'),
 				vscode.Uri.joinPath(resourcesRoot, 'main.css'),
@@ -523,6 +647,8 @@ export function activate(context: vscode.ExtensionContext): void {
 					const result = await coordinator.syncOnce();
 					if (result.outcome === 'completed' || result.outcome === 'failed') {
 						void statusBar?.refresh();
+						panel?.refresh();
+						settingsPanel.refresh();
 					}
 					return result;
 				},
@@ -587,6 +713,9 @@ export async function deactivate(): Promise<void> {
 	const panel = activePanel;
 	activePanel = undefined;
 	panel?.dispose();
+	const settingsPanel = activeSettingsPanel;
+	activeSettingsPanel = undefined;
+	settingsPanel?.dispose();
 	const current = state;
 	state = undefined;
 	if (!current) {

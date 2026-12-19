@@ -98,6 +98,8 @@ export interface SyncHttpClientOptions {
 export interface SyncHttpClient {
 	get(apiKey: string, path: string): Promise<unknown>;
 	post(apiKey: string, path: string, body: unknown): Promise<unknown>;
+	/** GET without an Authorization header for public endpoints such as the config probe. */
+	getPublic(path: string): Promise<unknown>;
 }
 
 export interface SyncHttpErrorOptions {
@@ -523,7 +525,7 @@ export function createSyncHttpClient(options: SyncHttpClientOptions): SyncHttpCl
 
 	const request = async (
 		method: 'GET' | 'POST',
-		apiKey: string,
+		apiKey: string | undefined,
 		path: string,
 		body?: unknown,
 	): Promise<unknown> => {
@@ -532,9 +534,11 @@ export function createSyncHttpClient(options: SyncHttpClientOptions): SyncHttpCl
 			throw configError('The sync endpoint path is invalid.');
 		}
 		const headers: Record<string, string> = {
-			Authorization: `Bearer ${apiKey}`,
 			Accept: 'application/json',
 		};
+		if (apiKey !== undefined) {
+			headers.Authorization = `Bearer ${apiKey}`;
+		}
 		let serialized: string | undefined;
 		if (method === 'POST') {
 			headers['Content-Type'] = 'application/json';
@@ -620,6 +624,7 @@ export function createSyncHttpClient(options: SyncHttpClientOptions): SyncHttpCl
 	return {
 		get: (apiKey, path) => request('GET', apiKey, path),
 		post: (apiKey, path, body) => request('POST', apiKey, path, body),
+		getPublic: (path) => request('GET', undefined, path),
 	};
 }
 

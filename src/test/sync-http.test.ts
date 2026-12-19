@@ -388,4 +388,47 @@ suite('Sync HTTP client', () => {
 			(error: unknown) => error instanceof SyncHttpError && error.code === 'SYNC_NETWORK',
 		);
 	});
+
+	test('should send public GETs without Authorization using the context path', async () => {
+		const { client, calls } = makeClient();
+		assert.deepStrictEqual(await client.getPublic('/api/v1/config/public'), { ok: true });
+		assert.strictEqual(calls.length, 1);
+		assert.strictEqual(calls[0].input, `${SERVER_VALUE.baseUrl}/api/v1/config/public`);
+		assert.strictEqual(calls[0].init.method, 'GET');
+		assert.strictEqual('Authorization' in calls[0].init.headers, false);
+		assert.strictEqual(calls[0].init.headers.Accept, 'application/json');
+		assert.strictEqual(calls[0].init.redirect, 'error');
+		assert.strictEqual(calls[0].init.credentials, 'omit');
+		assert.strictEqual(calls[0].init.body, undefined);
+	});
+
+	test('should fail closed on public path traversal and proxy before fetching', async () => {
+		const badPath = makeClient();
+		await assert.rejects(
+			() => badPath.client.getPublic('/api/v1/config/public?token=x'),
+			(error: unknown) => error instanceof SyncHttpError && error.code === 'CONFIG_INVALID',
+		);
+		await assert.rejects(
+			() => badPath.client.getPublic('/api/v1/config/../public'),
+			(error: unknown) => error instanceof SyncHttpError && error.code === 'CONFIG_INVALID',
+		);
+		assert.strictEqual(badPath.calls.length, 0);
+
+		const proxied = makeClient({ httpProxy: () => 'http://proxy.example.test:8080' });
+		await assert.rejects(
+			() => proxied.client.getPublic('/api/v1/config/public'),
+			(error: unknown) => error instanceof SyncHttpError && error.code === 'SYNC_PROXY_UNSUPPORTED',
+		);
+		assert.strictEqual(proxied.calls.length, 0);
+	});
+
+	test('should map malformed public envelopes to SYNC_SERVER without leaking payload', async () => {
+		const malformed = makeClient({
+			fetchImpl: async () => response(200, { success: false, data: { termsVersion: '1.0.0' } }),
+		});
+		await assert.rejects(
+			() => malformed.client.getPublic('/api/v1/config/public'),
+			(error: unknown) => error instanceof SyncHttpError && error.code === 'SYNC_SERVER',
+		);
+	});
 });

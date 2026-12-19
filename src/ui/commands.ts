@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { AppError } from '../common/errors';
 import {
 	CONFIG_SECTION,
+	SETTING_BOUNDS,
 	SETTING_KEYS,
 	STATUS_BAR_PERIODS,
 	type ExtensionSettings,
@@ -44,7 +45,9 @@ export const CONTRIBUTED_COMMAND_IDS = [
 /** Single deterministic query used by the Open Settings command. */
 export const SETTINGS_QUERY = 'codeTimeTracker';
 
-export type WindowSettingKey = 'statusBarPeriod' | 'statusBarCurrentProjectOnly';
+export type WindowSettingKey = 'statusBarPeriod' | 'statusBarCurrentProjectOnly' | 'idleThresholdSeconds';
+
+export type WindowSettingValue = StatusBarPeriod | boolean | number;
 
 export interface StatusBarMenuAction {
 	readonly kind:
@@ -129,7 +132,7 @@ export interface StatusBarMenuDeps {
 	readonly showLog: () => void;
 	readonly copyDiagnostics: () => Promise<void>;
 	readonly openSettings: () => Promise<void>;
-	readonly updateSetting: (key: WindowSettingKey, value: StatusBarPeriod | boolean) => Promise<void>;
+	readonly updateSetting: (key: WindowSettingKey, value: WindowSettingValue) => Promise<void>;
 	readonly pick: (
 		items: readonly StatusBarMenuItem[],
 		options: vscode.QuickPickOptions,
@@ -196,26 +199,31 @@ export async function runStatusBarMenu(deps: StatusBarMenuDeps): Promise<void> {
 /** Minimal configuration surface used by `updateWindowSetting` (injectable in tests). */
 export interface SettingWriter {
 	inspect(section: string): { readonly workspaceValue?: unknown } | undefined;
-	update(section: string, value: string | boolean, target?: vscode.ConfigurationTarget): Thenable<void>;
+	update(
+		section: string,
+		value: string | boolean | number,
+		target?: vscode.ConfigurationTarget,
+	): Thenable<void>;
 }
 
 const WINDOW_SETTING_SECTIONS: Readonly<Record<WindowSettingKey, string>> = {
 	statusBarPeriod: SETTING_KEYS.statusBarPeriod,
 	statusBarCurrentProjectOnly: SETTING_KEYS.statusBarCurrentProjectOnly,
+	idleThresholdSeconds: SETTING_KEYS.idleThresholdSeconds,
 };
 
 /**
- * Updates one of the two allowlisted status bar settings with type/value validation. Writes to
- * the workspace only when the user already overrides the setting there, otherwise Global, so a
- * status bar click never creates or modifies repository `.vscode/settings.json`.
+ * Updates one of the three allowlisted window-scope settings with type/value validation. Writes
+ * to the workspace only when the user already overrides the setting there, otherwise Global, so
+ * a status bar click or settings-panel save never modifies unrelated repository settings files.
  */
 export async function updateWindowSetting(
 	key: WindowSettingKey,
-	value: StatusBarPeriod | boolean,
+	value: WindowSettingValue,
 	writer: SettingWriter = vscode.workspace.getConfiguration(CONFIG_SECTION),
 ): Promise<void> {
 	let section: string;
-	let normalized: string | boolean;
+	let normalized: string | boolean | number;
 	switch (key) {
 		case 'statusBarPeriod': {
 			if (typeof value !== 'string' || !(STATUS_BAR_PERIODS as readonly string[]).includes(value)) {
@@ -233,8 +241,22 @@ export async function updateWindowSetting(
 			normalized = value;
 			break;
 		}
+		case 'idleThresholdSeconds': {
+			const bounds = SETTING_BOUNDS.idleThresholdSeconds;
+			if (
+				typeof value !== 'number' ||
+				!Number.isInteger(value) ||
+				value < bounds.min ||
+				value > bounds.max
+			) {
+				throw new AppError({ code: 'CONFIG_INVALID', message: 'Invalid idle threshold.' });
+			}
+			section = WINDOW_SETTING_SECTIONS.idleThresholdSeconds;
+			normalized = value;
+			break;
+		}
 		default:
-			throw new AppError({ code: 'CONFIG_INVALID', message: 'Invalid status bar setting.' });
+			throw new AppError({ code: 'CONFIG_INVALID', message: 'Invalid window setting.' });
 	}
 	const inspected = writer.inspect(section);
 	const target =
