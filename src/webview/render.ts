@@ -1,4 +1,5 @@
 import { formatCompactDuration } from '../common/duration';
+import { MAX_PROJECT_NAME_LENGTH } from '../common/project-name';
 import type { DailyPoint, DistributionEntry, HourlyPoint, StatsSnapshot, SummaryStats, WeekHourPoint } from '../stats/models';
 import {
 	WEEKDAY_LABELS,
@@ -14,7 +15,7 @@ import {
 	buildYearCalendar,
 	buildYearlySummaryText,
 } from './render-model';
-import { MAX_PROJECT_FILTER_LENGTH } from './protocol';
+import { normalizeProjectFilter } from './protocol';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const FILTER_INPUT_ID = 'ctt-project-filter';
@@ -60,17 +61,21 @@ function formatHour(hour: number): string {
 }
 
 /**
- * Persistent project filter bar: a labelled input backed by the known project names, Apply and
- * Clear actions, and the chip that shows the filter the rendered data belongs to.
+ * Persistent project filter control: a labelled input backed by the known project names, Apply and
+ * Clear actions, the validation message, and the chip that shows the filter the rendered data
+ * belongs to. The input only follows a confirmed filter, so unapplied typing survives a refresh.
  */
 export class ProjectFilterBar {
 	readonly bar: HTMLElement;
 	private readonly input: HTMLInputElement;
 	private readonly options: HTMLDataListElement;
+	private readonly message: HTMLElement;
 	private readonly chip: HTMLElement;
 	private knownOptions: readonly string[] = [];
+	private confirmedProject: string | null = null;
 
 	constructor(private readonly onFilter: (projectName: string | null) => void) {
+		const section = element('div', 'filter-section');
 		const bar = element('section', 'filter-bar');
 		bar.setAttribute('aria-label', 'Project filter');
 		const label = element('label', 'filter-label', 'Project');
@@ -79,7 +84,7 @@ export class ProjectFilterBar {
 		input.id = FILTER_INPUT_ID;
 		input.type = 'text';
 		input.autocomplete = 'off';
-		input.maxLength = MAX_PROJECT_FILTER_LENGTH;
+		input.maxLength = MAX_PROJECT_NAME_LENGTH;
 		input.placeholder = 'All projects';
 		input.setAttribute('list', FILTER_OPTIONS_ID);
 		const options = element('datalist');
@@ -87,7 +92,7 @@ export class ProjectFilterBar {
 		const applyButton = element('button', 'filter-apply', 'Apply');
 		applyButton.type = 'button';
 		applyButton.addEventListener('click', () => {
-			this.requestFilter(this.requestedFilter());
+			this.applyRequestedFilter();
 		});
 		const clearButton = element('button', 'filter-clear', 'Clear');
 		clearButton.type = 'button';
@@ -97,16 +102,19 @@ export class ProjectFilterBar {
 		input.addEventListener('keydown', (event) => {
 			if (event.key === 'Enter') {
 				event.preventDefault();
-				this.requestFilter(this.requestedFilter());
+				this.applyRequestedFilter();
 			}
 		});
 		const chip = element('span', 'filter-chip');
 		chip.setAttribute('aria-live', 'polite');
-		chip.hidden = true;
 		bar.append(label, input, options, applyButton, clearButton, chip);
-		this.bar = bar;
+		const message = element('p', 'filter-message');
+		message.setAttribute('aria-live', 'polite');
+		section.append(bar, message);
+		this.bar = section;
 		this.input = input;
 		this.options = options;
+		this.message = message;
 		this.chip = chip;
 	}
 
@@ -115,8 +123,11 @@ export class ProjectFilterBar {
 		const state = buildProjectFilterState(projectName, snapshot, this.knownOptions);
 		this.knownOptions = state.options;
 		this.chip.textContent = state.chipText ?? '';
-		this.chip.hidden = state.chipText === null;
-		this.input.value = projectName ?? '';
+		if (projectName !== this.confirmedProject) {
+			this.confirmedProject = projectName;
+			this.input.value = projectName ?? '';
+			this.message.textContent = '';
+		}
 		this.options.replaceChildren(
 			...state.options.map((name) => {
 				const option = element('option');
@@ -126,12 +137,23 @@ export class ProjectFilterBar {
 		);
 	}
 
-	private requestedFilter(): string | null {
-		const trimmed = this.input.value.trim();
-		return trimmed.length > 0 ? trimmed : null;
+	private applyRequestedFilter(): void {
+		const requested = this.requestedFilter();
+		if (requested === undefined) {
+			this.message.textContent = `Project names must be 1–${MAX_PROJECT_NAME_LENGTH} characters without control characters.`;
+			return;
+		}
+		this.requestFilter(requested);
+	}
+
+	/** Returns the filter to request: `null` clears, a string applies, `undefined` is invalid input. */
+	private requestedFilter(): string | null | undefined {
+		const raw = this.input.value;
+		return raw.trim().length === 0 ? null : normalizeProjectFilter(raw);
 	}
 
 	private requestFilter(projectName: string | null): void {
+		this.message.textContent = '';
 		this.input.value = projectName ?? '';
 		this.onFilter(projectName);
 	}

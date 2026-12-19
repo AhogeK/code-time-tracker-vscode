@@ -1,6 +1,6 @@
 import * as assert from 'assert';
 import type { StatsSnapshot } from '../stats/models';
-import { parseExtensionMessage, parseWebviewMessage } from '../webview/protocol';
+import { normalizeProjectFilter, parseExtensionMessage, parseWebviewMessage } from '../webview/protocol';
 
 function validSnapshot(): StatsSnapshot {
 	const daily = (count: number, start: number) =>
@@ -165,5 +165,30 @@ suite('Webview protocol', () => {
 		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: undefined }), null);
 		assert.strictEqual(parseWebviewMessage({ type: 'filter' }), null);
 		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: 'alpha', extra: true }), null);
+	});
+
+	test('should reject non-plain objects that mimic a webview request', () => {
+		class FilterLike {
+			readonly type = 'filter';
+			readonly projectName = 'alpha';
+		}
+		class ReadyLike {
+			readonly type = 'ready';
+		}
+		assert.strictEqual(parseWebviewMessage(new FilterLike()), null);
+		assert.strictEqual(parseWebviewMessage(new ReadyLike()), null);
+	});
+
+	test('should normalize project filter values with a three-way result', () => {
+		assert.strictEqual(normalizeProjectFilter(null), null);
+		assert.strictEqual(normalizeProjectFilter('  alpha  '), 'alpha');
+		assert.strictEqual(normalizeProjectFilter(''), undefined);
+		assert.strictEqual(normalizeProjectFilter('   '), undefined);
+		assert.strictEqual(normalizeProjectFilter('a'.repeat(255)), 'a'.repeat(255));
+		assert.strictEqual(normalizeProjectFilter('a'.repeat(256)), undefined);
+		assert.strictEqual(normalizeProjectFilter('a\u0007b'), undefined);
+		assert.strictEqual(normalizeProjectFilter(42), undefined);
+		assert.strictEqual(normalizeProjectFilter(undefined), undefined);
+		assert.strictEqual(normalizeProjectFilter({ projectName: 'alpha' }), undefined);
 	});
 });
