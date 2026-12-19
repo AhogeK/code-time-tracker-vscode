@@ -105,9 +105,11 @@ export class ProjectFilterBar {
 				this.applyRequestedFilter();
 			}
 		});
+		const actions = element('div', 'filter-actions');
+		actions.append(applyButton, clearButton);
 		const chip = element('span', 'filter-chip');
 		chip.setAttribute('aria-live', 'polite');
-		bar.append(label, input, options, applyButton, clearButton, chip);
+		bar.append(label, input, options, actions, chip);
 		const message = element('p', 'filter-message');
 		message.setAttribute('aria-live', 'polite');
 		section.append(bar, message);
