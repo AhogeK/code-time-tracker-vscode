@@ -138,6 +138,14 @@ summary:focus-visible {
 	}
 }
 
+/* Keeps Apply and Clear on one line when the bar wraps at narrow widths. */
+.filter-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex: 0 0 auto;
+}
+
 .filter-label {
 	font-weight: 600;
 }
