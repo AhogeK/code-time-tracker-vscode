@@ -1,17 +1,33 @@
 import * as assert from 'assert';
-import type { DailyPoint, HourlyPoint } from '../stats/models';
+import type { DailyPoint, DistributionEntry, HourlyPoint, StatsSnapshot } from '../stats/models';
 import {
+	MAX_PROJECT_FILTER_OPTIONS,
 	WEEK_HOUR_CELL_COUNT,
 	buildDailyAxisLabels,
 	buildDailyBars,
 	buildDistributionBars,
+	buildEmptyStateCopy,
 	buildHourlyAxisLabels,
 	buildHourlyBars,
+	buildProjectFilterState,
 	buildTimeOfDayBars,
 	buildWeekHourGrid,
 	buildYearCalendar,
 	buildYearlySummaryText,
 } from '../webview/render-model';
+
+function snapshotWithProjects(projects: readonly DistributionEntry[]): StatsSnapshot {
+	return {
+		summary: { today: 0, dailyAverage: 0, thisWeek: 0, thisMonth: 0, thisYear: 0, total: 0 },
+		yearlyActivity: { daily: [], activeDays: 0, streaks: { current: 0, max: 0 } },
+		recentActivity: { daily: [], totalSeconds: 0 },
+		weekHour: { points: [], weekdayCounts: [] },
+		hourly: { hours: [], activeDays: 0 },
+		languages: [],
+		projects,
+		timeOfDay: [],
+	};
+}
 
 suite('Render model', () => {
 	test('should zero-fill the 7x24 week-hour grid in chronological order', () => {
@@ -176,5 +192,61 @@ suite('Render model', () => {
 		assert.strictEqual(labels[21], '21');
 		assert.strictEqual(labels[1], '');
 		assert.strictEqual(labels[23], '');
+	});
+
+	test('should show the filter chip only while a project filter is active', () => {
+		const snapshot = snapshotWithProjects([{ name: 'alpha', seconds: 30 }]);
+		assert.strictEqual(buildProjectFilterState('alpha', snapshot, []).chipText, 'Project: alpha');
+		assert.strictEqual(buildProjectFilterState(null, snapshot, []).chipText, null);
+	});
+
+	test('should never offer the distribution aggregate label as a filter suggestion', () => {
+		const snapshot = snapshotWithProjects([
+			{ name: 'Other', seconds: 30 },
+			{ name: 'alpha', seconds: 20 },
+		]);
+		const state = buildProjectFilterState(null, snapshot, []);
+		assert.deepStrictEqual(state.options, ['alpha']);
+	});
+
+	test('should keep the known projects from unfiltered snapshots while a filter is active', () => {
+		const unfiltered = buildProjectFilterState(
+			null,
+			snapshotWithProjects([
+				{ name: 'alpha', seconds: 30 },
+				{ name: 'beta', seconds: 20 },
+			]),
+			[],
+		);
+		assert.deepStrictEqual(unfiltered.options, ['alpha', 'beta']);
+		const filtered = buildProjectFilterState(
+			'gamma',
+			snapshotWithProjects([{ name: 'gamma', seconds: 30 }]),
+			unfiltered.options,
+		);
+		assert.deepStrictEqual(filtered.options, ['alpha', 'beta']);
+		assert.strictEqual(filtered.chipText, 'Project: gamma');
+	});
+
+	test('should bound the filter suggestions to the distribution cap', () => {
+		const projects = [
+			{ name: 'Other', seconds: 100 },
+			...Array.from({ length: MAX_PROJECT_FILTER_OPTIONS + 4 }, (_, index) => ({
+				name: `project-${index}`,
+				seconds: index,
+			})),
+		];
+		const state = buildProjectFilterState(null, snapshotWithProjects(projects), []);
+		assert.strictEqual(state.options.length, MAX_PROJECT_FILTER_OPTIONS);
+		assert.ok(!state.options.includes('Other'));
+	});
+
+	test('should use a filter aware empty state copy', () => {
+		const unfiltered = buildEmptyStateCopy(null);
+		const filtered = buildEmptyStateCopy('alpha');
+		assert.strictEqual(unfiltered.heading, 'No coding activity recorded yet');
+		assert.notStrictEqual(filtered.heading, unfiltered.heading);
+		assert.ok(!filtered.heading.includes('No coding activity recorded yet'));
+		assert.ok(filtered.heading.includes('alpha'));
 	});
 });
