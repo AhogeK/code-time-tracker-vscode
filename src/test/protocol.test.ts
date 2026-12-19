@@ -1,6 +1,6 @@
 import * as assert from 'assert';
 import type { StatsSnapshot } from '../stats/models';
-import { parseExtensionMessage, parseWebviewMessage } from '../webview/protocol';
+import { normalizeProjectFilter, parseExtensionMessage, parseWebviewMessage } from '../webview/protocol';
 
 function validSnapshot(): StatsSnapshot {
 	const daily = (count: number, start: number) =>
@@ -49,15 +49,28 @@ suite('Webview protocol', () => {
 			type: 'snapshot',
 			snapshot,
 			generatedAtMs: 1_767_225_600_000,
+			projectName: null,
 		});
 		assert.ok(message !== null && message.type === 'snapshot');
 		assert.notStrictEqual(message.snapshot, snapshot);
-		assert.strictEqual(parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: -1 }), null);
-		assert.strictEqual(parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: 1.5 }), null);
-		assert.strictEqual(parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: '1' }), null);
-		assert.strictEqual(parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: 1, x: 1 }), null);
 		assert.strictEqual(
-			parseExtensionMessage({ type: 'snapshot', snapshot: { ...snapshot, extra: 1 }, generatedAtMs: 1 }),
+			parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: -1, projectName: null }),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: 1.5, projectName: null }),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: '1', projectName: null }),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: 1, projectName: null, x: 1 }),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({ type: 'snapshot', snapshot: { ...snapshot, extra: 1 }, generatedAtMs: 1, projectName: null }),
 			null,
 		);
 
@@ -87,5 +100,95 @@ suite('Webview protocol', () => {
 		);
 		assert.strictEqual(parseExtensionMessage({ type: 'other' }), null);
 		assert.strictEqual(parseExtensionMessage([]), null);
+	});
+
+	test('should carry the project filter in the snapshot message and require it', () => {
+		const snapshot = validSnapshot();
+		const filtered = parseExtensionMessage({
+			type: 'snapshot',
+			snapshot,
+			generatedAtMs: 1_767_225_600_000,
+			projectName: 'alpha',
+		});
+		assert.ok(filtered !== null && filtered.type === 'snapshot');
+		assert.strictEqual(filtered.projectName, 'alpha');
+		const unfiltered = parseExtensionMessage({
+			type: 'snapshot',
+			snapshot,
+			generatedAtMs: 1_767_225_600_000,
+			projectName: null,
+		});
+		assert.ok(unfiltered !== null && unfiltered.type === 'snapshot');
+		assert.strictEqual(unfiltered.projectName, null);
+		assert.strictEqual(
+			parseExtensionMessage({ type: 'snapshot', snapshot, generatedAtMs: 1_767_225_600_000 }),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({
+				type: 'snapshot',
+				snapshot,
+				generatedAtMs: 1_767_225_600_000,
+				projectName: '',
+			}),
+			null,
+		);
+		assert.strictEqual(
+			parseExtensionMessage({
+				type: 'snapshot',
+				snapshot,
+				generatedAtMs: 1_767_225_600_000,
+				projectName: 7,
+			}),
+			null,
+		);
+	});
+
+	test('should accept only exact filter requests with a valid project name', () => {
+		assert.deepStrictEqual(parseWebviewMessage({ type: 'filter', projectName: 'alpha' }), {
+			type: 'filter',
+			projectName: 'alpha',
+		});
+		assert.deepStrictEqual(parseWebviewMessage({ type: 'filter', projectName: '  alpha  ' }), {
+			type: 'filter',
+			projectName: 'alpha',
+		});
+		assert.deepStrictEqual(parseWebviewMessage({ type: 'filter', projectName: null }), {
+			type: 'filter',
+			projectName: null,
+		});
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: '' }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: '   ' }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: 'a'.repeat(256) }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: 'line\nbreak' }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: 42 }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: undefined }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter' }), null);
+		assert.strictEqual(parseWebviewMessage({ type: 'filter', projectName: 'alpha', extra: true }), null);
+	});
+
+	test('should reject non-plain objects that mimic a webview request', () => {
+		class FilterLike {
+			readonly type = 'filter';
+			readonly projectName = 'alpha';
+		}
+		class ReadyLike {
+			readonly type = 'ready';
+		}
+		assert.strictEqual(parseWebviewMessage(new FilterLike()), null);
+		assert.strictEqual(parseWebviewMessage(new ReadyLike()), null);
+	});
+
+	test('should normalize project filter values with a three-way result', () => {
+		assert.strictEqual(normalizeProjectFilter(null), null);
+		assert.strictEqual(normalizeProjectFilter('  alpha  '), 'alpha');
+		assert.strictEqual(normalizeProjectFilter(''), undefined);
+		assert.strictEqual(normalizeProjectFilter('   '), undefined);
+		assert.strictEqual(normalizeProjectFilter('a'.repeat(255)), 'a'.repeat(255));
+		assert.strictEqual(normalizeProjectFilter('a'.repeat(256)), undefined);
+		assert.strictEqual(normalizeProjectFilter('a\u0007b'), undefined);
+		assert.strictEqual(normalizeProjectFilter(42), undefined);
+		assert.strictEqual(normalizeProjectFilter(undefined), undefined);
+		assert.strictEqual(normalizeProjectFilter({ projectName: 'alpha' }), undefined);
 	});
 });

@@ -116,12 +116,12 @@ async function flushMicrotasks(): Promise<void> {
 function setup(overrides: Partial<StatisticsPanelControllerOptions> = {}): {
 	controller: StatisticsPanelController;
 	surfaces: FakeSurface[];
-	requests: { owner: OwnerScope }[];
+	requests: { owner: OwnerScope; projectName: string | undefined }[];
 	pending: PendingView[];
 	debugMessages: string[];
 } {
 	const surfaces: FakeSurface[] = [];
-	const requests: { owner: OwnerScope }[] = [];
+	const requests: { owner: OwnerScope; projectName: string | undefined }[] = [];
 	const pending: PendingView[] = [];
 	const debugMessages: string[] = [];
 	const options: StatisticsPanelControllerOptions = {
@@ -131,8 +131,8 @@ function setup(overrides: Partial<StatisticsPanelControllerOptions> = {}): {
 			return surface;
 		},
 		provider: {
-			viewSnapshot: (owner) => {
-				requests.push({ owner });
+			viewSnapshot: (owner, projectName) => {
+				requests.push({ owner, projectName });
 				const deferred = pendingView();
 				pending.push(deferred);
 				return deferred.promise;
@@ -160,7 +160,7 @@ suite('Statistics panel controller', () => {
 
 		surface.emitMessage({ type: 'ready' });
 		assert.strictEqual(requests.length, 1);
-		assert.deepStrictEqual(requests[0], { owner: OWNER });
+		assert.deepStrictEqual(requests[0], { owner: OWNER, projectName: undefined });
 		assert.deepStrictEqual(surface.messages, [{ type: 'loading' }]);
 
 		pending[0].resolve({ snapshot: snapshotWithTotal(42), generatedAtMs: 1_700_000_000_000 });
@@ -264,6 +264,130 @@ suite('Statistics panel controller', () => {
 		assert.strictEqual(requests.length, 0);
 		assert.strictEqual(debugMessages.length, 3);
 		assert.ok(debugMessages.every((message) => !message.includes('evil')));
+		controller.dispose();
+	});
+
+	test('should filter the provider call and echo the filter in the snapshot', async () => {
+		const { controller, surfaces, requests, pending } = setup();
+		controller.show();
+		const surface = surfaces[0];
+		surface.emitMessage({ type: 'filter', projectName: 'alpha' });
+		assert.strictEqual(requests.length, 1);
+		assert.deepStrictEqual(requests[0], { owner: OWNER, projectName: 'alpha' });
+
+		pending[0].resolve({ snapshot: snapshotWithTotal(3), generatedAtMs: 7 });
+		await flushMicrotasks();
+		const snapshots = surface.messages.filter((message) => message.type === 'snapshot');
+		assert.strictEqual(snapshots.length, 1);
+		if (snapshots[0].type === 'snapshot') {
+			assert.strictEqual(snapshots[0].projectName, 'alpha');
+			assert.strictEqual(snapshots[0].snapshot.summary.total, 3);
+		}
+		controller.dispose();
+	});
+
+	test('should keep the filter on refresh and reuse it when the webview becomes ready again', async () => {
+		const { controller, surfaces, requests, pending } = setup();
+		controller.show();
+		const surface = surfaces[0];
+		surface.emitMessage({ type: 'filter', projectName: 'alpha' });
+		pending[0].resolve({ snapshot: snapshotWithTotal(1), generatedAtMs: 1 });
+		await flushMicrotasks();
+
+		surface.emitMessage({ type: 'refresh' });
+		assert.strictEqual(requests.length, 2);
+		assert.strictEqual(requests[1].projectName, 'alpha');
+		pending[1].resolve({ snapshot: snapshotWithTotal(1), generatedAtMs: 2 });
+		await flushMicrotasks();
+
+		surface.emitMessage({ type: 'ready' });
+		assert.strictEqual(requests.length, 3);
+		assert.strictEqual(requests[2].projectName, 'alpha');
+		controller.dispose();
+	});
+
+	test('should drop a snapshot for an outdated filter and post the rerun instead', async () => {
+		const { controller, surfaces, requests, pending } = setup();
+		controller.show();
+		const surface = surfaces[0];
+		surface.emitMessage({ type: 'ready' });
+		surface.emitMessage({ type: 'filter', projectName: 'alpha' });
+		assert.strictEqual(requests.length, 1);
+
+		pending[0].resolve({ snapshot: snapshotWithTotal(1), generatedAtMs: 1 });
+		await flushMicrotasks();
+		assert.strictEqual(surface.messages.some((message) => message.type === 'snapshot'), false);
+		assert.strictEqual(requests.length, 2);
+		assert.strictEqual(requests[1].projectName, 'alpha');
+
+		pending[1].resolve({ snapshot: snapshotWithTotal(2), generatedAtMs: 2 });
+		await flushMicrotasks();
+		const snapshots = surface.messages.filter((message) => message.type === 'snapshot');
+		assert.strictEqual(snapshots.length, 1);
+		if (snapshots[0].type === 'snapshot') {
+			assert.strictEqual(snapshots[0].projectName, 'alpha');
+			assert.strictEqual(snapshots[0].snapshot.summary.total, 2);
+		}
+		controller.dispose();
+	});
+
+	test('should post only the rerun snapshot with the latest filter when the filter changes in flight', async () => {
+		const { controller, surfaces, requests, pending } = setup();
+		controller.show();
+		const surface = surfaces[0];
+		surface.emitMessage({ type: 'filter', projectName: 'alpha' });
+		surface.emitMessage({ type: 'filter', projectName: 'beta' });
+		assert.strictEqual(requests.length, 1);
+		assert.strictEqual(requests[0].projectName, 'alpha');
+
+		pending[0].resolve({ snapshot: snapshotWithTotal(1), generatedAtMs: 1 });
+		await flushMicrotasks();
+		assert.strictEqual(surface.messages.some((message) => message.type === 'snapshot'), false);
+		assert.strictEqual(requests.length, 2);
+		assert.strictEqual(requests[1].projectName, 'beta');
+
+		pending[1].resolve({ snapshot: snapshotWithTotal(2), generatedAtMs: 2 });
+		await flushMicrotasks();
+		const snapshots = surface.messages.filter((message) => message.type === 'snapshot');
+		assert.strictEqual(snapshots.length, 1);
+		if (snapshots[0].type === 'snapshot') {
+			assert.strictEqual(snapshots[0].projectName, 'beta');
+		}
+		controller.dispose();
+	});
+
+	test('should ignore an invalid filter request and keep the current filter', async () => {
+		const { controller, surfaces, requests, pending, debugMessages } = setup();
+		controller.show();
+		const surface = surfaces[0];
+		surface.emitMessage({ type: 'filter', projectName: '' });
+		surface.emitMessage({ type: 'filter', projectName: 7 });
+		assert.strictEqual(requests.length, 0);
+		assert.strictEqual(debugMessages.length, 2);
+
+		surface.emitMessage({ type: 'filter', projectName: 'alpha' });
+		pending[0].resolve({ snapshot: snapshotWithTotal(1), generatedAtMs: 1 });
+		await flushMicrotasks();
+		surface.emitMessage({ type: 'filter', projectName: 'beta' });
+		assert.strictEqual(requests.length, 2);
+		assert.strictEqual(requests[1].projectName, 'beta');
+		controller.dispose();
+	});
+
+	test('should reset the filter when the user closes the panel', async () => {
+		const { controller, surfaces, requests, pending } = setup();
+		controller.show();
+		const first = surfaces[0];
+		first.emitMessage({ type: 'filter', projectName: 'alpha' });
+		pending[0].resolve({ snapshot: snapshotWithTotal(1), generatedAtMs: 1 });
+		await flushMicrotasks();
+
+		first.closeByUser();
+		controller.show();
+		const second = surfaces[1];
+		second.emitMessage({ type: 'ready' });
+		assert.strictEqual(requests.length, 2);
+		assert.strictEqual(requests[1].projectName, undefined);
 		controller.dispose();
 	});
 

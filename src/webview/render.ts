@@ -1,25 +1,32 @@
 import { formatCompactDuration } from '../common/duration';
+import { MAX_PROJECT_NAME_LENGTH } from '../common/project-name';
 import type { DailyPoint, DistributionEntry, HourlyPoint, StatsSnapshot, SummaryStats, WeekHourPoint } from '../stats/models';
 import {
 	WEEKDAY_LABELS,
 	buildDailyAxisLabels,
 	buildDailyBars,
 	buildDistributionBars,
+	buildEmptyStateCopy,
 	buildHourlyAxisLabels,
 	buildHourlyBars,
+	buildProjectFilterState,
 	buildTimeOfDayBars,
 	buildWeekHourGrid,
 	buildYearCalendar,
 	buildYearlySummaryText,
 } from './render-model';
+import { normalizeProjectFilter } from './protocol';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const FILTER_INPUT_ID = 'ctt-project-filter';
+const FILTER_OPTIONS_ID = 'ctt-project-options';
 
 export interface AppHandles {
 	readonly status: HTMLElement;
 	readonly data: HTMLElement;
 	readonly refreshButton: HTMLButtonElement;
 	readonly updated: HTMLElement;
+	readonly filter: ProjectFilterBar;
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -53,11 +60,113 @@ function formatHour(hour: number): string {
 	return `${String(hour).padStart(2, '0')}:00`;
 }
 
-/** Builds the persistent chrome (live status region, header, data region, footer). */
+/**
+ * Persistent project filter control: a labelled input backed by the known project names, Apply and
+ * Clear actions, the validation message, and the chip that shows the filter the rendered data
+ * belongs to. The input only follows a confirmed filter, so unapplied typing survives a refresh.
+ */
+export class ProjectFilterBar {
+	readonly bar: HTMLElement;
+	private readonly input: HTMLInputElement;
+	private readonly options: HTMLDataListElement;
+	private readonly message: HTMLElement;
+	private readonly chip: HTMLElement;
+	private knownOptions: readonly string[] = [];
+	private confirmedProject: string | null = null;
+
+	constructor(private readonly onFilter: (projectName: string | null) => void) {
+		const section = element('div', 'filter-section');
+		const bar = element('section', 'filter-bar');
+		bar.setAttribute('aria-label', 'Project filter');
+		const label = element('label', 'filter-label', 'Project');
+		label.htmlFor = FILTER_INPUT_ID;
+		const input = element('input', 'filter-input');
+		input.id = FILTER_INPUT_ID;
+		input.type = 'text';
+		input.autocomplete = 'off';
+		input.maxLength = MAX_PROJECT_NAME_LENGTH;
+		input.placeholder = 'All projects';
+		input.setAttribute('list', FILTER_OPTIONS_ID);
+		const options = element('datalist');
+		options.id = FILTER_OPTIONS_ID;
+		const applyButton = element('button', 'filter-apply', 'Apply');
+		applyButton.type = 'button';
+		applyButton.addEventListener('click', () => {
+			this.applyRequestedFilter();
+		});
+		const clearButton = element('button', 'filter-clear', 'Clear');
+		clearButton.type = 'button';
+		clearButton.addEventListener('click', () => {
+			this.requestFilter(null);
+		});
+		input.addEventListener('keydown', (event) => {
+			if (event.key === 'Enter') {
+				event.preventDefault();
+				this.applyRequestedFilter();
+			}
+		});
+		const actions = element('div', 'filter-actions');
+		actions.append(applyButton, clearButton);
+		const chip = element('span', 'filter-chip');
+		chip.setAttribute('aria-live', 'polite');
+		bar.append(label, input, options, actions, chip);
+		const message = element('p', 'filter-message');
+		message.setAttribute('aria-live', 'polite');
+		section.append(bar, message);
+		this.bar = section;
+		this.input = input;
+		this.options = options;
+		this.message = message;
+		this.chip = chip;
+	}
+
+	/** Renders the filter state carried by an incoming snapshot message. */
+	applyState(projectName: string | null, snapshot: StatsSnapshot): void {
+		const state = buildProjectFilterState(projectName, snapshot, this.knownOptions);
+		this.knownOptions = state.options;
+		this.chip.textContent = state.chipText ?? '';
+		if (projectName !== this.confirmedProject) {
+			this.confirmedProject = projectName;
+			this.input.value = projectName ?? '';
+			this.message.textContent = '';
+		}
+		this.options.replaceChildren(
+			...state.options.map((name) => {
+				const option = element('option');
+				option.value = name;
+				return option;
+			}),
+		);
+	}
+
+	private applyRequestedFilter(): void {
+		const requested = this.requestedFilter();
+		if (requested === undefined) {
+			this.message.textContent = `Project names must be 1–${MAX_PROJECT_NAME_LENGTH} characters without control characters.`;
+			return;
+		}
+		this.requestFilter(requested);
+	}
+
+	/** Returns the filter to request: `null` clears, a string applies, `undefined` is invalid input. */
+	private requestedFilter(): string | null | undefined {
+		const raw = this.input.value;
+		return raw.trim().length === 0 ? null : normalizeProjectFilter(raw);
+	}
+
+	private requestFilter(projectName: string | null): void {
+		this.message.textContent = '';
+		this.input.value = projectName ?? '';
+		this.onFilter(projectName);
+	}
+}
+
+/** Builds the persistent chrome (live status region, header, filter bar, data region, footer). */
 export function createApp(
 	status: HTMLElement,
 	content: HTMLElement,
 	onRefresh: () => void,
+	onFilter: (projectName: string | null) => void,
 ): AppHandles {
 	content.replaceChildren();
 	const header = element('header', 'app-header');
@@ -71,13 +180,14 @@ export function createApp(
 	});
 	header.append(title, updated, refreshButton);
 
+	const filter = new ProjectFilterBar(onFilter);
 	const data = element('main');
 	data.id = 'data';
 	const footer = element('footer');
 	footer.textContent =
 		'Computed locally from the shared database. The ctt-server remains the source of truth.';
-	content.append(header, data, footer);
-	return { status, data, refreshButton, updated };
+	content.append(header, filter.bar, data, footer);
+	return { status, data, refreshButton, updated, filter };
 }
 
 /** Loading state: header stays mounted; only the data region changes. */
@@ -471,26 +581,26 @@ function takeFirst(host: HTMLElement): HTMLElement {
 	return first instanceof HTMLElement ? first : host;
 }
 
-/** Renders a snapshot into the data region, keeping the persistent header intact. */
-export function renderSnapshot(app: AppHandles, snapshot: StatsSnapshot, generatedAtMs: number): void {
+/** Renders a snapshot into the data region, keeping the persistent header and filter bar intact. */
+export function renderSnapshot(
+	app: AppHandles,
+	snapshot: StatsSnapshot,
+	generatedAtMs: number,
+	projectName: string | null,
+): void {
 	app.updated.textContent = `Last updated: ${formatLocalTime(generatedAtMs)}`;
 	app.status.textContent = 'Statistics updated.';
 	app.data.setAttribute('aria-busy', 'false');
+	app.filter.applyState(projectName, snapshot);
 
 	const summarySection = element('section', 'card');
 	summarySection.append(element('h2', undefined, 'Summary'));
 	appendSummaryCards(summarySection, snapshot.summary);
 
 	if (snapshot.summary.total === 0) {
+		const copy = buildEmptyStateCopy(projectName);
 		const empty = element('section', 'empty-state');
-		empty.append(
-			element('h2', undefined, 'No coding activity recorded yet'),
-			element(
-				'p',
-				undefined,
-				'Edit files in VS Code to start tracking. Statistics appear here after the first tracked session.',
-			),
-		);
+		empty.append(element('h2', undefined, copy.heading), element('p', undefined, copy.detail));
 		app.data.replaceChildren(summarySection, empty);
 		return;
 	}

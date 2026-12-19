@@ -6,7 +6,7 @@ Automatic coding-time tracking and local analytics for Visual Studio Code. Part 
 [ctt-web](https://github.com/AhogeK/ctt-web) dashboard, and the data format of the
 [JetBrains plugin](https://github.com/AhogeK/code-time-tracker).
 
-**Status: v0.11.0.** Automatic tracking with idle detection, a shared local SQLite database,
+**Status: v0.12.0.** Automatic tracking with idle detection, a shared local SQLite database,
 a status bar timer and statistics panel, JetBrains-compatible JSON import/export, optional
 cloud sync with a self-hosted ctt-server, and redacted logs and diagnostics. This release
 adds an installable VSIX distribution (GitHub Release only; not published to the VS Code
@@ -40,7 +40,7 @@ Open the status bar item's menu for quick actions, or run commands from the Comm
 | Feature / command | What it does |
 | --- | --- |
 | Status bar timer | Shows Total, Today, This Week, This Month, or This Year coding time, optionally limited to the current project. Hover for sync status; click for the status bar menu. |
-| **Show Statistics** | Opens the statistics panel: summary cards, yearly heatmap, 30-day bars, hourly views, and language, project and time-of-day distributions with data tables. |
+| **Show Statistics** | Opens the statistics panel: summary cards, yearly heatmap, 30-day bars, hourly views, and language, project and time-of-day distributions with data tables. A project filter above the tiles recomputes every view for one project and can be cleared again. |
 | **Refresh Statistics** | Recomputes the open statistics panel. |
 | **Export Data** | Writes active sessions (all, or an inclusive local date range) as JetBrains-compatible JSON v1. Only session fields are written. Caps: 20 MiB / 50,000 sessions. |
 | **Import Data** | Validates the whole file before writing, skips existing session UUIDs (case-insensitively), and keeps imported data as local changes for later sync. Same 20 MiB / 50,000-session caps. |
