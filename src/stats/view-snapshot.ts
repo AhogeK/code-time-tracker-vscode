@@ -21,7 +21,8 @@ const RECENT_DAYS = 30;
 const DAYS_PER_WEEK = 7;
 const HOURS_PER_DAY = 24;
 const WEEK_HOUR_POINTS = DAYS_PER_WEEK * HOURS_PER_DAY;
-const OTHER_LABEL = 'Other';
+/** Label of the aggregated entry that holds the projects beyond the distribution cap. */
+export const OTHER_AGGREGATE_LABEL = 'Other';
 const TIME_OF_DAY_NAMES: readonly string[] = ['Night', 'Morning', 'Daytime', 'Evening'];
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const FORBIDDEN_KEYS: readonly string[] = ['__proto__', 'constructor', 'prototype'];
@@ -44,11 +45,11 @@ function capDistribution(entries: readonly DistributionEntry[]): DistributionEnt
 	if (remainder <= 0) {
 		return kept;
 	}
-	const existing = kept.find((entry) => entry.name === OTHER_LABEL);
+	const existing = kept.find((entry) => entry.name === OTHER_AGGREGATE_LABEL);
 	if (existing !== undefined) {
 		existing.seconds += remainder;
 	} else {
-		kept.push({ name: OTHER_LABEL, seconds: remainder });
+		kept.push({ name: OTHER_AGGREGATE_LABEL, seconds: remainder });
 	}
 	// Stable sort keeps insertion order for equal seconds.
 	return kept.sort((left, right) => right.seconds - left.seconds);

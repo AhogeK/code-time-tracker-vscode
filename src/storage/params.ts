@@ -1,5 +1,6 @@
 import { isAbsolute } from 'path';
 import { AppError } from '../common/errors';
+import { MAX_PROJECT_NAME_LENGTH } from '../common/project-name';
 import {
 	MAX_EXPORT_QUERY_LIMIT,
 	type BoundOwnerScope,
@@ -153,7 +154,7 @@ export function parseInsertSessionParams(value: unknown): {
 		['projectName', 'language', 'platform', 'ideName', 'ideVersion', 'startTime', 'endTime'],
 		'insertSession.input',
 	);
-	const projectName = parseString(inputRecord.projectName, 'projectName', 255);
+	const projectName = parseString(inputRecord.projectName, 'projectName', MAX_PROJECT_NAME_LENGTH);
 	const language = parseString(inputRecord.language, 'language', 50);
 	const platform = parseString(inputRecord.platform, 'platform', 50);
 	const ideName = parseString(inputRecord.ideName, 'ideName', 100);
@@ -182,7 +183,7 @@ export function parseSaveSessionCheckpointParams(value: unknown): {
 	return {
 		input: {
 			sessionUuid: parseUuid(inputRecord.sessionUuid, 'sessionUuid'),
-			projectName: parseString(inputRecord.projectName, 'projectName', 255),
+			projectName: parseString(inputRecord.projectName, 'projectName', MAX_PROJECT_NAME_LENGTH),
 			language: parseString(inputRecord.language, 'language', 50),
 			platform: parseString(inputRecord.platform, 'platform', 50),
 			ideName: parseString(inputRecord.ideName, 'ideName', 100),
@@ -221,7 +222,7 @@ function parseProjectNameFilter(value: unknown): string | undefined {
 	if (
 		typeof value !== 'string' ||
 		value.length === 0 ||
-		value.length > 255 ||
+		value.length > MAX_PROJECT_NAME_LENGTH ||
 		value.trim().length === 0 ||
 		PROJECT_NAME_CONTROL_CHARS.test(value)
 	) {
@@ -369,7 +370,12 @@ function parseSyncedRecord(value: unknown, label: string): SyncedSessionInput {
 	);
 	return {
 		sessionUuid: parseUuid(record.sessionUuid, `${label}.sessionUuid`),
-		projectName: parseBoundedString(record.projectName, `${label}.projectName`, 255, true),
+		projectName: parseBoundedString(
+			record.projectName,
+			`${label}.projectName`,
+			MAX_PROJECT_NAME_LENGTH,
+			true,
+		),
 		language: parseBoundedString(record.language, `${label}.language`, 50, true),
 		platform: parseBoundedString(record.platform, `${label}.platform`, 50, true),
 		ideName: parseBoundedString(record.ideName, `${label}.ideName`, 100, true),
@@ -423,7 +429,12 @@ function parseImportRecord(value: unknown, label: string): ImportSessionInput {
 	return {
 		sessionUuid: parseUuid(record.sessionUuid, `${label}.sessionUuid`),
 		userId: parseString(record.userId, `${label}.userId`, 255),
-		projectName: parseBoundedString(record.projectName, `${label}.projectName`, 255, true),
+		projectName: parseBoundedString(
+			record.projectName,
+			`${label}.projectName`,
+			MAX_PROJECT_NAME_LENGTH,
+			true,
+		),
 		language: parseBoundedString(record.language, `${label}.language`, 50, true),
 		platform: parseBoundedString(record.platform, `${label}.platform`, 50, true),
 		ideName: parseBoundedString(record.ideName, `${label}.ideName`, 100, true),
