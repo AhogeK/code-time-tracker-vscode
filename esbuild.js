@@ -50,6 +50,7 @@ async function main() {
 		...sharedOptions,
 		entryPoints: {
 			main: 'src/webview/main.ts',
+			settings: 'src/webview/settings.ts',
 		},
 		format: 'iife',
 		platform: 'browser',

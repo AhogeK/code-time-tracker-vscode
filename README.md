@@ -51,7 +51,7 @@ Open the status bar item's menu for quick actions, or run commands from the Comm
 | **Show Sync Status** | Displays the current sync state, last sync time and last error. |
 | **Copy Diagnostics** | Copies a local, redacted diagnostics report (versions, storage status, sync state, last error with trace ID, recent logs) to the clipboard. |
 | **Show Log** | Focuses the redacted **Code Time Tracker** output channel. |
-| **Open Settings** | Opens this extension's settings. |
+| **Open Settings** | Opens the Code Time Tracker Settings panel (sync setup, API key binding, sync interval and status, tracking and status bar). The panel links to the native VS Code settings. |
 | **Open Status Bar Menu** | Opens the status bar quick menu. |
 
 ## Privacy and data
@@ -79,7 +79,8 @@ Open the status bar item's menu for quick actions, or run commands from the Comm
 
 Cloud sync is optional; tracking works without it.
 
-1. Set `codeTimeTracker.sync.serverUrl` to your self-hosted ctt-server base URL,
+1. The default `codeTimeTracker.sync.serverUrl` is the public ctt-server
+   (`https://ctt.ahogek.com/ctt-server`); override it with your self-hosted base URL,
    **including the `/ctt-server` context path**.
 2. Run **Code Time Tracker: Bind API Key** and paste a key created in ctt-web. Binding
    stores the key, registers the device and enables sync; unbinding disables it.
@@ -102,7 +103,7 @@ Troubleshooting).
 | --- | --- | --- | --- |
 | `codeTimeTracker.tracking.idleThresholdSeconds` | `60` | window | Seconds without editor activity before the current session stops extending (10–3600). |
 | `codeTimeTracker.sync.enabled` | `false` | application | Enable optional cloud sync. No automatic network requests while off; explicit Test Sync Connection can still probe a bound key. |
-| `codeTimeTracker.sync.serverUrl` | `""` | application | Base URL of your ctt-server, including the `/ctt-server` context path. |
+| `codeTimeTracker.sync.serverUrl` | `https://ctt.ahogek.com/ctt-server` | application | Base URL of the ctt-server, including the `/ctt-server` context path; pre-filled with the public ctt-server and overridable for a self-hosted server. |
 | `codeTimeTracker.sync.intervalMinutes` | `5` | application | Scheduled sync interval in minutes (`0`–`1440`; `0` disables periodic sync). |
 | `codeTimeTracker.statusBar.period` | `today` | window | Period shown in the status bar: `total`, `today`, `thisWeek`, `thisMonth`, or `thisYear`. |
 | `codeTimeTracker.statusBar.currentProjectOnly` | `false` | window | Show only the current project's time in the status bar. |
