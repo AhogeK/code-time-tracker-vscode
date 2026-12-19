@@ -5,6 +5,23 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-20
+
+### Added
+
+- **Project filter in the statistics panel**: type a project name (or pick one from the
+  suggestions) and apply it; the summary tiles, the yearly heatmap, the 30-day and hourly bar
+  charts, the weekly heatmap and the distributions are recomputed for that project. The active
+  filter is shown as a chip next to the input and **Clear** returns to every project. Invalid
+  input is rejected with a short message next to the field.
+
+### Changed
+
+- The statistics webview message contract carries the active project filter in the snapshot
+  message and accepts a `filter` request; the shared maximum project-name length now has a single
+  definition (`src/common/project-name.ts`) and the distribution aggregate label has a single
+  source (`src/stats/view-snapshot.ts`).
+
 ## [0.11.0] - 2026-12-19
 
 ### Added
