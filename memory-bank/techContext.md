@@ -177,8 +177,8 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 
 **尚需细化（P2+）**：
 
-- 本地统计层（P3，见 `domains/stats/`）与 UI/状态栏/Webview（P4，见 `domains/ui/`）已落地；
-  仍待：P5 导入导出服务、P6/P7 同步、P8 诊断、P9 打包发布
+- P2–P9 均已落地：追踪（`domains/tracking/`）、统计（`domains/stats/`）、UI/状态栏/Webview（`domains/ui/`）、
+  导入导出、同步（`domains/sync-client/`）、诊断与 P9 打包发布；后续候选见主计划 P10。
 
 ## P0 已决（2026-12-18，实测 + 独立评审 APPROVE）
 
@@ -245,6 +245,20 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 | 可访问性/布局 | 来源仅 `--vscode-*` 主题色；table `th scope=col/row`、周小时 cell `role=img`+`aria-label`、details 数据表、reduced-motion；grid `minmax(min(Xrem,100%),1fr)`、bar row 可换行、局部 overflow-x |
 | 延后项 | `export` / `import` / `syncNow` 命令与状态栏同步入口延后到 P5/P7（不注册占位命令，主计划 P10 记录） |
 
+## P9 已决（2026-12-19，独立评审 + 安装验收 APPROVE）
+
+> 来源：`package.json`、`scripts/verify-vsix.sh`、`.omp/acceptance/p9-release/`、`.omp/design/p9-release/decisions.md` ｜
+> 最后确认：2026-12-19 ｜ 详细验收见 `.omp/acceptance/p9-release/`（本地不提交）。
+
+| 议题 | 决定 |
+|---|---|
+| VSIX 打包 | dev-only `@vscode/vsce` 4.1.1（锁定版本 + `pnpm-workspace.yaml` 放行 `@vscode/vsce-sign` postinstall）；`package:vsix = vsce package --no-dependencies`；VSIX 11 entries（`extension.vsixmanifest`、README/CHANGELOG/LICENSE、`dist/` 3 worker/extension + `dist/webview/{main.js,main.css}`），85,659 bytes |
+| 内容/隐私门 | `verify:vsix` 脚本：文件名/版本匹配、unzip 清单白名单（无 src/out/node_modules/AI/日志）、PEM/令牌/家目录/IP/邮箱扫描（只报位置不回显） |
+| 兼容性 | `engines.vscode ^1.137.0`；宿主套件 1.137.0 / 1.151.0 均 542 passing；零运行时 npm 依赖，无原生模块；Linux/Windows 未实机，VSIX 未签名 |
+| 统计面板布局 | 年热力图 = 7 行（周一-first）+ 53 列 + 月/周标签 + 横向滚动；柱图 = 固定高度 HTML 柱 + 25% 网格线 + 节奏刻度（日 5 格/小时 3 格）；周热力图响应式单元（`clamp`）；图表/分布分区网格与主题 surface 卡片；发布证据 `.omp/acceptance/p9-release/screenshots/` |
+| 发布门 | `master` 仅非 AI 提交（PR #22 rebase）；annotated tag `v0.11.0` 指向 `96420c1`；GitHub Release 附 master 提交构建的 VSIX（SHA-256 `a65ad9d0…3e437`） |
+| 已知限制 | 隔离 `HOME` 验收环境无 macOS Keychain → API Key 不跨重启持久化（生产依赖 OS Keychain，单测覆盖 SecretStorage）；Marketplace/Open VSX 不发布 |
+
 ## 依赖变更记录
 
 - P0：**零新增运行时依赖**。使用宿主内置 `node:sqlite` 与 `fetch`；`better-sqlite3`（Electron ABI/打包风险）、
@@ -254,3 +268,4 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 - 证据：`bash scripts/preflight.sh --test`（真实宿主 98 passing）、`.omp/acceptance/p1-storage/`（本地不提交）。
 - P2：**零新增依赖**（`randomUUID`、`fs/promises`、`worker_threads` 均为内置）；证据 `bash scripts/preflight.sh --test`（真实宿主 153 passing）、`.omp/acceptance/p2-tracking/`。
 - P4：**零新增依赖**（图表用原生 DOM/SVG/CSS，webview 用 esbuild browser IIFE）；证据 `pnpm run compile`、`bash scripts/preflight.sh --test`（真实宿主 285 passing，隐私扫描通过）、`.omp/acceptance/p4-ui/`。
+- P9：**仅新增 devDependency `@vscode/vsce` 4.1.1**（打包工具，不进 VSIX；运行时依赖仍为零）；证据 `pnpm run verify:vsix`、`.omp/acceptance/p9-release/`。

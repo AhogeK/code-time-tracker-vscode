@@ -21,9 +21,10 @@
 | **P6 同步基础设施（绑定/HTTP 边界/设备自愈/绑定日志/命令）** | ✅ 完成（PR #15 + master PR #16，v0.8.0） | 0.8.0 |
 | **P7 云同步引擎（pull/push/游标/调度/Sync Now/账号隔离）** | ✅ 完成（PR #17 + master PR #18，v0.9.0） | 0.9.0 |
 | **P8 可观测性、隐私与诊断（日志缓冲/脱敏/诊断报告/同步状态）** | ✅ 完成（PR #19 + master PR #20，v0.10.0） | 0.10.0 |
+| **P9 打包发布与统计面板体验修复（VSIX/兼容矩阵/响应式图表/安装验收）** | ✅ 完成（PR #21 + master PR #22，v0.11.0，tag `v0.11.0`） | 0.11.0 |
 | SQLite 对接（与插件端同一个库） | ✅ 完成（P1） | 0.3.0 |
-| 统计与状态栏 | ✅ 完成（P3 统计 + P4 UI，v0.6.0） | 0.6.0 |
-| 云同步（ctt-server 对接） | ✅ P6 基础 + P7 主流程已落地（v0.9.0）；P8 诊断/呈现待做 | 0.9.0 |
+| 统计与状态栏 | ✅ 完成（P3 统计 + P4 UI，v0.6.0；统计面板于 P9 响应式/视觉重构） | 0.6.0 |
+| 云同步（ctt-server 对接） | ✅ P6 基础 + P7 主流程 + P8 诊断/呈现已完成（v0.10.0） | 0.9.0 |
 
 ## 已完成
 
@@ -85,6 +86,26 @@
   不追踪；P2 owner 作用域 unbound（写路径 fail-closed）。
 - 提交：`b9ec2f3`（代码）→ `0ed391a`（0.4.0）→ `3eec352`（复评修复）→ `b5758af`（0.4.1）→ 本记忆提交；
   PR #3 rebase 合并，worktree/branch 已清理。新领域 `domains/tracking/` 五件套。
+
+### P9 打包发布与统计面板体验修复（2026-12-19，第 19 轮）
+
+- 用户验收反馈统计图表拥挤难读：`8248880`/`c6e911d` 重构统计面板布局（年热力图 7 行周一对齐
+  + 周/月标签、HTML 柱图固定高度/网格线/不碰撞日期与小时刻度、周热力图响应式单元、图表/分布
+  分区网格），`811ff14`/`53c56b0` 视觉打磨（主题表面卡片、摘要高亮、月份刻度、渐变柱、药丸分布条、
+  标题网格）；`render-model` 新增年历对齐/月份刻度/坐标标签纯函数与测试。
+- 打包/发布：`@vscode/vsce` 4.1.1、`package:vsix`、确定性 `verify:vsix` 脚本、紧凑 `.vscodeignore`、
+  README（安装/隐私/功能/同步/排障）与 CHANGELOG；版本 0.11.0 独立提交。
+- 评审：逻辑/UX APPROVE + 标准/安全 APPROVE（布局修复与视觉打磨两轮复审），无 blocker。
+- 验证：`preflight.sh`、`pnpm run compile`、渲染模型 9 passing；远端宿主 **542 passing**（VS Code
+  1.137.0 与 1.151.0）；master 提交 `96420c1` 构建的 VSIX 85,659 bytes（11 entries，SHA-256
+  `a65ad9d0…3e437`）经安装验收完成编辑→状态栏→统计面板→导出→重复导入跳过→绑定/同步收敛→
+  Show Sync Status→Copy Diagnostics（无密钥）→解绑→关闭落盘全链路；证据归档
+  `.omp/acceptance/p9-release/`（16 张截图 + stub 日志 + test-matrix/compatibility）。
+- 边界/残留：隔离 HOME 无法访问 macOS Keychain，API Key 不跨重启持久化（环境限制）；Linux/Windows
+  未实机；VSIX 未签名；Marketplace/Open VSX 发布待用户凭据。
+- 提交：代码 `8248880` + `811ff14`（develop `c6e911d`/`53c56b0`）→ 打包 `2f339ac`（`d78a828`）→
+  版本 `96420c1`（`005ad9a`）；PR #21（develop，merge `0ed67db`）；PR #22（master，rebase）；annotated
+  tag `v0.11.0` + GitHub Release 附 VSIX。`activeContext` P3–P5 条目归档。
 
 ### P8 可观测性、隐私与诊断（2026-12-19，第 18 轮）
 
@@ -188,7 +209,7 @@
 
 ## 进行中
 
-- 无（下一步 P9 质量、打包与发布，见主计划）。
+- 无（P0–P9 已交付；P10 候选待出现需求后单独评估）。
 
 ## Backlog
 

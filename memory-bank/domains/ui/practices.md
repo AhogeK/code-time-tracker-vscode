@@ -1,7 +1,8 @@
 # ui — practices
 
-> 来源：P4 实现、测试与真实宿主验收（`src/ui/**`、`src/webview/**`、`src/test/*`、`.omp/acceptance/p4-ui/`）
-> 最后确认：2026-12-18 ｜ 适用范围：实现/改动 UI 与验收时的具体做法 ｜ 状态：**已核实**
+> 来源：P4 实现、测试与真实宿主验收（`src/ui/**`、`src/webview/**`、`src/test/*`、`.omp/acceptance/p4-ui/`）；
+> P9 统计面板布局重构与视觉打磨（`c6e911d`、`53c56b0`）
+> 最后确认：2026-12-19 ｜ 适用范围：实现/改动 UI 与验收时的具体做法 ｜ 状态：**已核实**
 
 ## 代码组织
 
@@ -85,6 +86,26 @@
   （唯一刷新点；不弹后台错误 toast，只有显式命令弹通知）。
 - **隐私审计**：`.omp/acceptance/p8-observability/privacy-audit.md` 记录可复现命令（`rg` 网络面仅
   `src/sync/http.ts` 的 `globalThis.fetch`；无远程依赖/遥测；disabled/unbound 零调用测试）与哨兵测试。
+
+## P9 统计面板布局与视觉验收（2026-12-19，v0.11.0）
+
+- **年热力图**：7 行（周一-first，UTC 星期偏移）；`grid-auto-flow: column` 每列 7 天；月份刻度按
+  该月首次出现的列定位（`buildYearCalendar.monthTicks`）；细胞尺寸含在单元内，不要按容器宽度
+  `auto-fill` 重排成条带；窄屏横向滚动由 `.heatmap-scroll` 承担。
+- **柱图**：用固定高度 HTML 柱（`.bar-plot` 10rem + 25% 网格线），不用 `viewBox` + `height:auto`
+  的拉伸 SVG；刻度由 `buildDailyAxisLabels`（每 5 格，不标末尾防碰撞）与 `buildHourlyAxisLabels`
+  （每 3 小时）生成；每根柱 `title` 给精确值，数据表保留完整数据。
+- **周热力图**：24 列固定网格，单元用 `clamp(0.8rem, 2.2vw, 2rem)`，月份/小时标签不低于 0.62em；
+  宽度用容器 `min-width: max-content` + 横向滚动，绝不把 24 列压到标签重叠。
+- **响应式分区**：摘要列数 2（<640px）/3（640–999px）/6（≥1000px）；图表网格
+  `minmax(min(22rem,100%),1fr)`；分布 <700px 单列，之后 `minmax(min(21rem,100%),1fr)`。卡片/图表
+  不得放进 <22rem 的列里。
+- **主题表面**：卡片 `--ctt-surface`（`editorWidget.background`）、内嵌摘要 `--ctt-surface-raised`、
+  凹槽 `--ctt-well`、边框 `--ctt-border-soft`，全部从 `--vscode-*` 派生；深浅主题只换变量不写死颜色；
+  保留 `prefers-reduced-motion`。
+- **视觉自评**：不只判断“排得下”，还要截图判断好不好看（层次、留白、对比、字重、圆角一致性）。
+  先用真实构建产物 + 样本快照在本地无头 Chrome 以 420/620/1120 宽度截图迭代，再在远端安装 VSIX
+  的真实 VS Code 截图确认；截图存档到 `.omp/acceptance/<stage>/screenshots/`。
 
 ## 常用命令
 

@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- **阶段**：P0–P7 已完成并合并；**P8 可观测性/隐私/诊断已完成并合并（v0.10.0）**；下一步 P9 质量/打包/发布
-- **版本**：`0.10.0`（`package.json`；`CHANGELOG`、`README` Status 已同步）
+- **阶段**：P0–P9 全部完成并交付（v0.11.0）；后续候选见主计划 P10（待单独评估）
+- **版本**：`0.11.0`（`package.json`；`CHANGELOG`、`README` Status、master tag `v0.11.0` + GitHub Release 已同步）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
-- **验证**：非宿主单测 249 passing；真实宿主测试在远端 Mac（隔离 profile + loopback 桩 ctt-server）**538 passing**；P8 真实宿主验收见 `.omp/acceptance/p8-observability/acceptance.md`（`shots/` 11 张 + 剪贴板报告 + 隐私审计）；P7 验收见 `.omp/acceptance/p7-sync-engine/`。
-- **最近合并**：P8 → `develop`（`f311b10` 代码 → `941d745` 版本 `0.10.0`，PR #19，merge `4821a1d`）；master 交付 PR #20（rebase `529cb03` + `40e382f`）。
+- **验证**：远端 Mac 真实宿主套件在 VS Code 1.137.0 / 1.151.0 均 **542 passing**；`preflight.sh`、`verify:vsix` 通过；P9 安装验收见 `.omp/acceptance/p9-release/`（截图 16 张 + stub 日志 + 测试矩阵/兼容性记录）；P8/P7 验收见对应 `.omp/acceptance/`。
+- **最近合并**：P9 统计面板体验修复 + 打包发布 → `develop`（PR #21，merge `0ed67db`）；`master` 交付 PR #22 → `96420c1` + annotated tag `v0.11.0` + GitHub Release（VSIX 85,659 bytes，SHA-256 `a65ad9d0…3e437`）。
 
 ## 领域索引
 
@@ -55,6 +55,14 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-19] P9 打包发布与统计面板体验修复完成（v0.11.0，PR #21 / master PR #22 / tag v0.11.0）
+
+- 用户验收反馈图表拥挤难读：`c6e911d` 重构统计面板（年热力图 7 行周一-first 对齐 + 周/月标签、HTML 柱图固定高度/网格线/不碰撞刻度、周热力图响应式单元、图表与分布分区网格）；`53c56b0` 视觉打磨（主题表面卡片、摘要高亮、月份刻度、渐变柱、药丸分布条、标题网格）；`render-model` 新增 `buildYearCalendar`/`buildDailyAxisLabels`/`buildHourlyAxisLabels` 与 9 项模型测试。
+- 打包/发布：`@vscode/vsce` 4.1.1、`package:vsix`/`verify:vsix`、紧凑 `.vscodeignore`、README/CHANGELOG、版本 0.11.0；VSIX 11 entries / 85,659 bytes / release SHA-256 `a65ad9d0f1d7d0698dd57fb365dddb684e961ce354b44dd8c74a5958afb3e437`（由 master `96420c1` 构建）。
+- 验证：`preflight.sh`、`pnpm run compile`、渲染模型 9 passing；远端宿主 542 passing × VS Code 1.137.0/1.151.0；安装 VSIX 全链路（编辑会话/状态栏/统计面板/导出/重复导入跳过/绑定同步收敛/Show Sync Status/Copy Diagnostics 无密钥/解绑/关闭落盘）记录在 `.omp/acceptance/p9-release/`。隔离 HOME 下 macOS Keychain 不可用，API Key 不跨重启持久化（环境限制，已记录；SecretStorage 单测覆盖）。
+- 评审：布局修复逻辑/UX APPROVE + 标准/安全 APPROVE（视觉打磨复审 APPROVE）；无 blocker。
+- 交付：PR #21（develop，merge `0ed67db`）；PR #22（master，rebase `9b28be7`/`811ff14`/`2f339ac`/`96420c1`，无 AI 文件）；annotated tag `v0.11.0` + GitHub Release（附 VSIX）。worktree/branch 已清理。
 
 ## [2026-12-19] P8 可观测性、隐私与诊断完成（v0.10.0，PR #19 / master PR #20）
 
@@ -118,96 +126,10 @@
   绑定/测试连接/解绑真实交互验收（`.omp/acceptance/p6-sync-infrastructure/`，5 张截图）。
 - 交付：PR #15（→ develop，`80c2edb`…`9797f15` + merge `802a5b3`）；PR #16（→ master，`9eda075`）。
 
-## [2026-12-19] P5 导入/导出与数据保全完成（v0.7.0，PR #13 / #14）
-
-- 落地 `src/import-export/{errors,format,worker-protocol,worker,worker-client,service}.ts`、
-  `src/ui/{data-transfer,data-transfer-vscode}.ts`；`esbuild.js` 增 `data-transfer-worker` 产物；存储补充
-  `listSessionsForExport(start?,end?,limit?)` 与导入大小写不敏感候选碰撞查询；命令/菜单/扩展接线
-  `Export Data`、`Import Data`，版本/README/CHANGELOG 同步到 0.7.0。
-- 语义：JetBrains 插件 `exportVersion: "1.0"` 格式（根/会话精确键、严格日期/文本/UUID、4 位年份），
-  20 MiB / 50,000 会话上限，worker 线程解析/序列化/读写的堆/超时/白名单边界；原子导出（同目录
-  `0o600` 独占临时文件 + rename，前后校验父目录 realpath/dev/ino 与保护目标，覆盖活动/默认共享库与
-  sidecar、symlink/hardlink/大小写/`..` 别名）；导入整批预检、1,000 行分块事务、跳过已有/软删 UUID、
-  保留原 UUID/语言/user_id、新行 owner=NULL/is_synced=0；单飞与导入后刷新状态栏/统计面板。
-- 评审：逻辑/标准/安全三路两轮独立评审，round-2 修复后全部 APPROVE；修复包括 SQL 候选键去重、
-  默认库保护、`realpathSync.native` 内核 symlink+`..` 语义、年份 0100–0999 补零、worker 失败文案
-  白名单与导入回包二次校验、FIFO/边界测试。
-- 验证：`pnpm run compile`、`pnpm run compile-tests` 通过；真实宿主 **340 passing**；最终代码在真实
-  Extension Development Host 完成导出 2 条/导入 2 条跳过 1 条重复的端到端验收（数据库保留既有行、
-  原始语言/用户值、状态栏 Today 01:30:00），截图归档 `.omp/acceptance/p5-import-export/shots/`；
-  yabai 测试窗口按 AGENTS §7 检查/浮动/尺寸后操作并清理进程。
-- 自进化：AGENTS §7 yabai 宿主验收规则收紧为“启动后先按 PID 查 yabai 窗口、确认浮动与宽高再交互”；
-  新增 `domains/import-export/` 五件套与 `index.yaml` 路由；`ui`/`local-storage` 领域同步 P5 命令与存储原语。
-- 边界：无云同步/网络调用（P6/P7）；`lower(session_uuid)` 去重按 1,000 行块扫描表，属于 50k 上限内
-  可接受的 P5 方案；最终 rename 前仅剩极窄的本地父目录替换窗口（Node 无目录 fd 原子 renameat）。
-
-## [2026-12-18] P4 状态栏、命令与统计视图完成（v0.6.0，PR #11 / #12）
-
-- 落地 `src/ui/{status-bar,status-bar-model,commands,current-project,stats-provider,statistics-html,statistics-panel,public-errors}.ts`、
-  `src/webview/{main,protocol,render,render-model,styles.css}`、`src/common/duration.ts`、`src/stats/view-snapshot.ts`；
-  存储新增 `computeStatsSummary` / `computeStatsViewSnapshot`（可选 `projectName` 严格校验 + SQL 绑定精确过滤），
-  raw `computeStatsSnapshot` 契约保持不变。
-- 语义：状态栏 5 周期 + Current Project Only + 真实 epoch 边界/30 s 定时器 + 单飞/generation/waiter 合同
-  （stale 结果不写 UI/不记日志，所有 refresh 调用者拿到最终 applied failure）；RPC `nowMs` 用墙钟、
-  面板 `generatedAtMs` 用真实 epoch；面板单例 + 严格 CSP/nonce + fail-closed 消息 + DOM API-only 渲染 +
-  分布裁剪 12 项总和守恒（<48 KiB）+ 严格 parser（含 1969 年份边界）；公开错误固定文案、tooltip
-  `escapeMarkdownInline`；命令/菜单静态查找、settings 写入目标白名单；`export`/`import`/`syncNow`
-  延后 P5/P7 不注册占位（P10 记录）。
-- 评审：设计 D1–D8 与实现经逻辑/标准/安全三路独立评审两轮，最终全部 APPROVE；真实宿主验收见
-  `.omp/acceptance/p4-ui/acceptance.md`（20 张截图，隔离 profile + fixture DB，yabai 窗口浮动；错误/空/Retry
-  恢复、深浅主题、200% zoom、窄布局、键盘数据表）。
-- 验证：`pnpm run compile` 通过；`bash scripts/preflight.sh --test` 隐私扫描通过 + **285 host tests passing**；
-  `git worktree`/分支清理；master 交付仅含非 AI P4 提交。
-- 提交：`9d77e3c`（代码）→ `05fa98b`（复评修复）→ `06a3101`（版本 `0.6.0`）→ `2e7ef36`（README 措辞）；
-  master 交付 `fe6b081` → `da25b19` → `ca21728` → `133e0e9`。新领域 `domains/ui/` 五件套 + `index.yaml`。
-- 自进化：AGENTS §5 增补本机 yabai 宿主验收与测试隐私占位符规则；§2 增补阶段合并 develop 后立即开
-  master 交付 PR；`ai-workflow/practices` 与 `stats` 领域同步 P4 契约。
-- 边界：`watch:tsc` 仍只检查 host tsconfig；`render.ts` 无自动化 DOM 测试（由真实宿主验收 + eslint 守卫覆盖）；
-  `export/import/syncNow` 延后 P5/P7。
-
-## [2026-12-18] P3 本地统计聚合完成（v0.5.1，PR #4）
-
-- 设计经逻辑/安全两轮、实现经逻辑/标准/安全三路两轮评审（首轮 CHANGES REQUESTED → 修复后全部 APPROVE）。
-- 落地 `src/stats/{time-range,intervals,models,statistics,vscode-language-display}.ts`、
-  `src/language/language-vocabulary.ts`、`src/common/local-date-time.ts`（存储/统计共享语法）；
-  存储新增 `listSessionFactsForStats` / `buildSessionFactsForStatsStatement` 与 worker RPC
-  `computeStatsSnapshot(owner, nowMs)`（宿主不克隆全量行、不在主线程计算）。
-- 语义：naive 本地墙钟 ms（无时区/DST）、ISO 周一、半开区间；merge 视图（summary/daily/streaks/
-  weekHour/timeOfDay）与 accumulate 视图（language/project/hourly）按服务端口径；分布类最大余数
-  apportion 保证桶和 = 截断 total；weekHour 整周算术（相邻合并、不设 366 上限、整周块各格 +3600 s）、
-  timeOfDay 整日批处理；daily 精确按区间裁剪，snapshot 的 streaks 用全部会话；坏行（畸形/退化/>7 天/
-  越界年份）静默跳过；`nowMs` 限制 1970..9999 墙钟范围。
-- 语言：服务端词表 v2 镜像（Java isWhitespace、`lookup`/悬空别名）+ 隔离展示映射
-  （`plaintext→Text`、`notebook/scminput→Other`，仅 unknown）；固定 78-ID VS Code 审计矩阵
-  （63 hit / 12 non-language / 3 unmapped）；缺口需求报告在 `.omp/requirements/language-vocabulary-vscode/`。
-- 验证：真实宿主 211 passing；`bash scripts/preflight.sh --test` exit 0；隐私扫描通过；100k 行基准
-  bound owner 66,667 行 RPC median 296.7 ms / p95 326.8 ms，EXPLAIN 用 `idx_sessions_min_time` 无临时
-  B-tree（`.omp/acceptance/p3-stats/performance.md`）。
-- 边界：本地统计是近似、服务端为权威；`timeOfDay` 按服务端 merge-first（插件未 merge）；未知自定义
-  语言原样；无 UI（P4）。worktree/branch 已清理。
-
-## [2026-12-18] AI 产物统一收口到 `.omp/`
-
-- 移除仓库内 `.plans/` 目录；长期主计划迁到 `.omp/plans/code-time-tracker-vscode-development-plan/plan.md`
-  （`.omp/` gitignore、不提交）；同步 `AGENTS.md`、`memory-bank/`、`.vscodeignore` 中的引用（`b09c569`）。
-- 规则：所有 AI 工作产物统一放 `.omp/`，不再另起 `.plan(s)` 目录。
-
-## [2026-12-18] code-time-tracker-vscode 完整开发计划
-
-- 长期主计划按 P0–P10 覆盖工程底座、共享 SQLite、追踪、本地统计、UI、导入导出、同步基础设施与引擎、
-  隐私诊断、质量发布；计划位于 `.omp/plans/code-time-tracker-vscode-development-plan/plan.md`。
-- 独立 review 修复 8 项后复审 APPROVE；已随 `2e5f5da` / `b09c569` 落库（计划本体在 `.omp/` 不提交）。
-
-## [2026-12-18] AGENTS 架构对齐（章节式 §0–§8）
-
-- `AGENTS.md` 从 R1–R32 编号规则重构为 §0–§8 章节式约束与路由；`memory-bank/index.yaml` 升到 v2
-  只做定位；`ai-workflow` 五件套同步统一流水线、worktree、PR、人工边界与资源清理；`.omp/README.md`
-  改为类别/主题目录布局。
-- 已随 `2e5f5da` / `b09c569` 落库；§5 本地门已于 P0.9 更新为 `pnpm run preflight`。
-
 ## 归档
 
 - 2026-09-14 至 2026-09-21 条目 → [`archives/2026-12-18-active-context-2026-09.md`](archives/2026-12-18-active-context-2026-09.md)
+- 2026-12-19 P3–P5 与早期条目 → [`archives/2026-12-19-active-context-p3-p5.md`](archives/2026-12-19-active-context-p3-p5.md)
 - 2026-12-18 P0–P2 已完成条目 → [`archives/2026-12-19-active-context-p0-p2.md`](archives/2026-12-19-active-context-p0-p2.md)
 - 2026-09-15 知识库升级 → [`archives/2026-09-15-knowledge-base-upgrade.md`](archives/2026-09-15-knowledge-base-upgrade.md)
 - 第一至五轮进度 → [`archives/2026-09-17-progress-rounds-1-5.md`](archives/2026-09-17-progress-rounds-1-5.md)
@@ -216,8 +138,7 @@
 
 ## 待办线索
 
-- **下一步 P9 质量、打包与发布**：测试矩阵、宿主/兼容性、VSIX 打包、版本/文档、发布门与全链路验收
-  （见主计划 P9）；`watch:tsc` 扩展 webview tsconfig 属 P9 质量收口。
+- **下一步**：P0–P9 已交付；后续优先候选见主计划 P10（多窗口/Remote 归属、备份、更多筛选、词表自动更新、国际化等），出现需求再单独评估。
 - **P8 边界**：同步状态未进统计 Webview 面板（tooltip/菜单/命令/诊断覆盖）；日志缓冲仅在内存；
   后台同步失败按设计不弹 toast；状态栏 tooltip 悬停未做交互式验收（由单测覆盖）。
 - **P0/P1 遗留观察项**：代理支持在 P6 决策（明确支持或报错，不静默绕过）；`DEVICE_001` 需求待服务端能力；
@@ -225,4 +146,5 @@
   服务端 watermark 限制，已记录在 `sync-client` practices 与设计 risk）。
 - **P7 残留观察**：多页 `hasMore`/replay 400/设备自愈/429/账号切换/push-loses 由单测与 loopback 覆盖，
   未做交互式真机；scheduler 退避在内存中（重启重置）；`pendingReplay` 在 VS Code globalState（无 schema 变更）。
+- **P9 观察项**：隔离 `HOME` 的安装验收无法验证 macOS Keychain 持久化；Linux/Windows 未实机；VSIX 未签名；Marketplace/Open VSX 发布需用户发布凭据（均已在兼容性记录声明）。
 - **技能索引**：任何时候新增/删除技能后，按 §7 重跑校验命令。
