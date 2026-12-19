@@ -15,6 +15,9 @@
 	--ctt-button-secondary-bg: var(--vscode-button-secondaryBackground, #3a3d41);
 	--ctt-button-secondary-fg: var(--vscode-button-secondaryForeground, #cccccc);
 	--ctt-button-secondary-hover: var(--vscode-button-secondaryHoverBackground, #45494e);
+	--ctt-input-bg: var(--vscode-input-background, var(--ctt-bg));
+	--ctt-input-fg: var(--vscode-input-foreground, var(--ctt-fg));
+	--ctt-input-border: var(--vscode-input-border, var(--ctt-border));
 	--ctt-error-bg: var(--vscode-inputValidation-errorBackground, rgba(190, 17, 0, 0.2));
 	--ctt-error-border: var(--vscode-inputValidation-errorBorder, #be1100);
 }
@@ -109,9 +112,58 @@ button:hover {
 }
 
 button:focus-visible,
+input:focus-visible,
 summary:focus-visible {
 	outline: 2px solid var(--ctt-focus);
 	outline-offset: 2px;
+}
+
+.filter-bar {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-bottom: 1rem;
+	padding: 0.6rem 0.75rem;
+	background: var(--ctt-surface);
+	border: 1px solid var(--ctt-border-soft);
+	border-radius: 10px;
+}
+
+@media (max-width: 420px) {
+	.filter-bar {
+		flex-wrap: wrap;
+	}
+}
+
+.filter-label {
+	font-weight: 600;
+}
+
+.filter-input {
+	flex: 1 1 12rem;
+	min-width: 0;
+	font: inherit;
+	color: var(--ctt-input-fg);
+	background: var(--ctt-input-bg);
+	border: 1px solid var(--ctt-input-border);
+	border-radius: 6px;
+	padding: 0.35rem 0.6rem;
+	min-height: 1.9rem;
+}
+
+.filter-chip {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.2rem 0.6rem;
+	border: 1px solid var(--ctt-border);
+	border-radius: 999px;
+	background: var(--ctt-well);
+	font-size: 0.82rem;
+	white-space: nowrap;
+}
+
+.filter-chip[hidden] {
+	display: none;
 }
 
 main {
