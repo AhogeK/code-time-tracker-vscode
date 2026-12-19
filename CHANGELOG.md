@@ -5,6 +5,29 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-19
+
+### Added
+
+- Installable VSIX packaging: `pnpm run package:vsix` (via the official `@vscode/vsce` packager,
+  pinned as a dev dependency) builds a self-contained extension package with no runtime
+  dependencies, plus `pnpm run verify:vsix`, which enforces the VSIX content allowlist, required
+  bundles (including the embedded language vocabulary), package metadata, and a privacy scan for
+  home paths, credentials and non-allowlisted addresses.
+- Package metadata for distribution: publisher `AhogeK`, MIT license, public repository,
+  homepage and issue tracker links.
+- Complete user documentation in `README.md`: installation from the GitHub Release VSIX, feature
+  and command reference, privacy and data flow, cloud-sync setup, settings, troubleshooting
+  mapped to the fixed public errors, compatibility notes and development commands.
+
+### Changed
+
+- Hardened `.vscodeignore` so development-only files (sources, tests, build output metadata,
+  lockfiles, environment/log files, AI workspaces and previously built VSIX files) never enter
+  the package.
+- The host test suite passes on VS Code 1.137.0 (minimum supported) and 1.151.0 on macOS arm64;
+  Linux and Windows are documented as not yet tested for this release.
+
 ## [0.10.0] - 2026-12-19
 
 ### Added
