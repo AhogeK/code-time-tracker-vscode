@@ -29,6 +29,21 @@ export const WEEKDAY_LABELS: readonly string[] = [
 	'Sunday',
 ];
 
+export const MONTH_LABELS: readonly string[] = [
+	'Jan',
+	'Feb',
+	'Mar',
+	'Apr',
+	'May',
+	'Jun',
+	'Jul',
+	'Aug',
+	'Sep',
+	'Oct',
+	'Nov',
+	'Dec',
+];
+
 export interface WeekHourCell {
 	readonly dayOfWeek: number;
 	readonly hour: number;
@@ -109,10 +124,19 @@ export interface DailyBar {
 export const DAILY_AXIS_STEP = 5;
 export const HOURLY_AXIS_STEP = 3;
 
+export interface YearMonthTick {
+	readonly column: number;
+	readonly label: string;
+}
+
 export interface YearCalendar {
 	/** Monday-first blank cells needed before the first date's weekday column. */
 	readonly leadingBlanks: number;
 	readonly cells: readonly DailyPoint[];
+	/** Number of week columns (each column holds up to 7 days). */
+	readonly columns: number;
+	/** Month labels placed at the column where each month first appears. */
+	readonly monthTicks: readonly YearMonthTick[];
 }
 
 /** Aligns the daily points to a Monday-first 7-row calendar grid using UTC date math. */
@@ -125,7 +149,28 @@ export function buildYearCalendar(points: readonly DailyPoint[]): YearCalendar {
 			leadingBlanks = (new Date(parsed).getUTCDay() + 6) % 7;
 		}
 	}
-	return { leadingBlanks, cells: points };
+	const columns = Math.ceil((leadingBlanks + points.length) / DAYS_PER_WEEK);
+	const monthTicks: YearMonthTick[] = [];
+	let lastMonthKey = '';
+	let lastTickColumn = -1;
+	for (const [index, point] of points.entries()) {
+		const monthKey = point.date.slice(0, 7);
+		if (monthKey === lastMonthKey) {
+			continue;
+		}
+		lastMonthKey = monthKey;
+		const label = MONTH_LABELS[Number(point.date.slice(5, 7)) - 1];
+		if (label === undefined) {
+			continue;
+		}
+		const column = Math.floor((leadingBlanks + index) / DAYS_PER_WEEK);
+		if (column === lastTickColumn) {
+			continue;
+		}
+		lastTickColumn = column;
+		monthTicks.push({ column, label });
+	}
+	return { leadingBlanks, cells: points, columns, monthTicks };
 }
 
 function shortDateLabel(date: string): string {
