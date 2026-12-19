@@ -228,6 +228,24 @@ suite('Render model', () => {
 		assert.strictEqual(filtered.chipText, 'Project: gamma');
 	});
 
+	test('should replace the filter suggestions with the current unfiltered distribution', () => {
+		const first = buildProjectFilterState(
+			null,
+			snapshotWithProjects([
+				{ name: 'alpha', seconds: 30 },
+				{ name: 'beta', seconds: 20 },
+			]),
+			[],
+		);
+		assert.deepStrictEqual(first.options, ['alpha', 'beta']);
+		const second = buildProjectFilterState(
+			null,
+			snapshotWithProjects([{ name: 'gamma', seconds: 10 }]),
+			first.options,
+		);
+		assert.deepStrictEqual(second.options, ['gamma']);
+	});
+
 	test('should bound the filter suggestions to the distribution cap', () => {
 		const projects = [
 			{ name: 'Other', seconds: 100 },

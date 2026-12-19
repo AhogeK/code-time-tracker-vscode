@@ -3,6 +3,7 @@
  * fail-closed parsing, and the project filter vocabulary both sides share.
  */
 import { APP_ERROR_CODES, type AppErrorCode } from '../common/errors';
+import { MAX_PROJECT_NAME_LENGTH } from '../common/project-name';
 import type { StatsSnapshot } from '../stats/models';
 import { parseStatsSnapshot } from '../stats/view-snapshot';
 
@@ -24,8 +25,6 @@ export type ExtensionToWebviewMessage =
 	| { readonly type: 'error'; readonly code: AppErrorCode; readonly message: string };
 
 export const MAX_ERROR_MESSAGE_LENGTH = 300;
-/** Maximum length of a project filter value, aligned with the storage project name bound. */
-export const MAX_PROJECT_FILTER_LENGTH = 255;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const KNOWN_CODES: ReadonlySet<string> = new Set(APP_ERROR_CODES);
 
@@ -59,7 +58,7 @@ export function normalizeProjectFilter(value: unknown): string | null | undefine
 	const trimmed = value.trim();
 	if (
 		trimmed.length === 0 ||
-		trimmed.length > MAX_PROJECT_FILTER_LENGTH ||
+		trimmed.length > MAX_PROJECT_NAME_LENGTH ||
 		CONTROL_CHARS.test(trimmed)
 	) {
 		return undefined;

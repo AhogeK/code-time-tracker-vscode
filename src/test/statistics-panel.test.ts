@@ -331,6 +331,31 @@ suite('Statistics panel controller', () => {
 		controller.dispose();
 	});
 
+	test('should post only the rerun snapshot with the latest filter when the filter changes in flight', async () => {
+		const { controller, surfaces, requests, pending } = setup();
+		controller.show();
+		const surface = surfaces[0];
+		surface.emitMessage({ type: 'filter', projectName: 'alpha' });
+		surface.emitMessage({ type: 'filter', projectName: 'beta' });
+		assert.strictEqual(requests.length, 1);
+		assert.strictEqual(requests[0].projectName, 'alpha');
+
+		pending[0].resolve({ snapshot: snapshotWithTotal(1), generatedAtMs: 1 });
+		await flushMicrotasks();
+		assert.strictEqual(surface.messages.some((message) => message.type === 'snapshot'), false);
+		assert.strictEqual(requests.length, 2);
+		assert.strictEqual(requests[1].projectName, 'beta');
+
+		pending[1].resolve({ snapshot: snapshotWithTotal(2), generatedAtMs: 2 });
+		await flushMicrotasks();
+		const snapshots = surface.messages.filter((message) => message.type === 'snapshot');
+		assert.strictEqual(snapshots.length, 1);
+		if (snapshots[0].type === 'snapshot') {
+			assert.strictEqual(snapshots[0].projectName, 'beta');
+		}
+		controller.dispose();
+	});
+
 	test('should ignore an invalid filter request and keep the current filter', async () => {
 		const { controller, surfaces, requests, pending, debugMessages } = setup();
 		controller.show();

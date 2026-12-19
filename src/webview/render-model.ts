@@ -7,18 +7,13 @@ import type {
 	StreakStats,
 	WeekHourPoint,
 } from '../stats/models';
-import { MAX_DISTRIBUTION_ENTRIES } from '../stats/view-snapshot';
+import { MAX_DISTRIBUTION_ENTRIES, OTHER_AGGREGATE_LABEL } from '../stats/view-snapshot';
 import { normalizeProjectFilter } from './protocol';
 
 export const DAYS_PER_WEEK = 7;
 export const HOURS_PER_DAY = 24;
 export const WEEK_HOUR_CELL_COUNT = DAYS_PER_WEEK * HOURS_PER_DAY;
 
-/**
- * Label the statistics distribution uses to aggregate the projects beyond its cap. It is not a
- * project name, so it is never offered as a filter suggestion.
- */
-const DISTRIBUTION_AGGREGATE_LABEL = 'Other';
 /** Maximum number of project names the filter suggestions may hold. */
 export const MAX_PROJECT_FILTER_OPTIONS = MAX_DISTRIBUTION_ENTRIES - 1;
 
@@ -260,9 +255,9 @@ export interface ProjectFilterState {
 }
 
 /**
- * Derives the filter state of a snapshot: the chip follows the filter carried by the message, and
- * the suggestions keep the names seen in unfiltered snapshots because a filtered snapshot only
- * reports the selected project.
+ * Derives the filter state of a snapshot: the chip follows the filter carried by the message. An
+ * unfiltered snapshot replaces the suggestions with the project names it reports; a filtered
+ * snapshot only reports the selected project, so the previous suggestions stay.
  */
 export function buildProjectFilterState(
 	projectName: string | null,
@@ -271,30 +266,27 @@ export function buildProjectFilterState(
 ): ProjectFilterState {
 	return {
 		chipText: projectName === null ? null : `Project: ${projectName}`,
-		options: projectName === null ? mergeProjectOptions(snapshot, knownOptions) : knownOptions,
+		options: projectName === null ? collectProjectOptions(snapshot) : knownOptions,
 	};
 }
 
 /**
- * Merges the project names of an unfiltered snapshot into the known suggestions, skipping the
+ * Collects the project names of an unfiltered snapshot as filter suggestions, skipping the
  * distribution aggregate label, values that cannot be used as a filter and duplicates.
  */
-function mergeProjectOptions(
-	snapshot: StatsSnapshot,
-	knownOptions: readonly string[],
-): readonly string[] {
-	const merged = [...knownOptions];
+function collectProjectOptions(snapshot: StatsSnapshot): readonly string[] {
+	const options: string[] = [];
 	for (const entry of snapshot.projects) {
 		const name = normalizeProjectFilter(entry.name);
-		if (typeof name !== 'string' || name === DISTRIBUTION_AGGREGATE_LABEL || merged.includes(name)) {
+		if (typeof name !== 'string' || name === OTHER_AGGREGATE_LABEL || options.includes(name)) {
 			continue;
 		}
-		if (merged.length >= MAX_PROJECT_FILTER_OPTIONS) {
+		if (options.length >= MAX_PROJECT_FILTER_OPTIONS) {
 			break;
 		}
-		merged.push(name);
+		options.push(name);
 	}
-	return merged;
+	return options;
 }
 
 /** Copy of the empty state, aware of an active project filter. */

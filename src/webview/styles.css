@@ -118,11 +118,14 @@ summary:focus-visible {
 	outline-offset: 2px;
 }
 
+.filter-section {
+	margin-bottom: 1rem;
+}
+
 .filter-bar {
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
-	margin-bottom: 1rem;
 	padding: 0.6rem 0.75rem;
 	background: var(--ctt-surface);
 	border: 1px solid var(--ctt-border-soft);
@@ -152,18 +155,31 @@ summary:focus-visible {
 }
 
 .filter-chip {
-	display: inline-flex;
-	align-items: center;
+	display: inline-block;
+	min-width: 0;
+	max-width: 100%;
 	padding: 0.2rem 0.6rem;
 	border: 1px solid var(--ctt-border);
 	border-radius: 999px;
 	background: var(--ctt-well);
 	font-size: 0.82rem;
-	white-space: nowrap;
+	overflow-wrap: anywhere;
 }
 
-.filter-chip[hidden] {
-	display: none;
+.filter-chip:empty {
+	padding: 0;
+	border: 0;
+	background: transparent;
+}
+
+.filter-message {
+	margin: 0.35rem 0 0;
+	color: var(--vscode-errorForeground, var(--ctt-error-border));
+	font-size: 0.82rem;
+}
+
+.filter-message:empty {
+	margin: 0;
 }
 
 main {
