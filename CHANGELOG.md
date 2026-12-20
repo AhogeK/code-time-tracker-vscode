@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.15.8] - 2026-12-20
+
+- **Marketplace README**: replaced the `<picture>`/`<source>` block with a single `<img>` — the
+  Marketplace rendered those tags as literal text. The Install section now points at the live
+  Marketplace listing; the status line keeps only the facts readers need.
+
 ## [0.15.7] - 2026-12-20
 
 The VS Code Marketplace requires a globally unique extension display name, and "Code Time Tracker" is
@@ -309,6 +315,7 @@ internal versions; every entry is attributed to the internal version that introd
   symlinks that resolve to the shared database; the selected database path is exposed for the
   isolation assertion.
 
-[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.15.7...HEAD
+[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.15.8...HEAD
+[0.15.8]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.15.8
 [0.15.7]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.15.7
 [0.15.6]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.15.6

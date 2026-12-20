@@ -8,8 +8,8 @@ local analytics. It shares its session database, export format and sync protocol
 the [ctt-web dashboard](https://github.com/AhogeK/ctt-web) and the self-hosted
 [ctt-server](https://github.com/AhogeK/ctt-server) — so one coding history carries across IDEs.
 
-**Status:** `v0.15.7` — released 2026-12-20 as a pre-release. Verified on macOS arm64 only; Windows
-and Linux are unverified, and the VSIX is unsigned. `1.0.0` is reserved for the first stable release.
+**Status:** `v0.15.8` — pre-release; verified on macOS arm64 only, Windows and Linux unverified,
+VSIX unsigned.
 
 <p align="center">
   <img src="./assets/readme/stats-light.png" width="100%" alt="Code Time Tracker statistics panel with summary cards, a yearly activity heatmap, 30-day activity, weekly and hourly charts, ranked language and project distributions, and a time-of-day split">
@@ -47,7 +47,7 @@ code --install-extension AhogeK.code-time-tracker-vscode
 To install a specific released build from GitHub Releases:
 
 ```bash
-code --install-extension code-time-tracker-vscode-0.15.7.vsix
+code --install-extension code-time-tracker-vscode-0.15.8.vsix
 ```
 
 Alternatively, in VS Code open **Extensions** → `...` → **Install from VSIX...** and pick the
