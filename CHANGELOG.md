@@ -14,6 +14,15 @@ development versions, and `1.0.0` is reserved for the first public release — a
 Open VSX listing, Windows and Linux verification, a signed VSIX, a verified sync round-trip and
 final user documentation.
 
+### [0.15.5]
+
+#### Fixed
+
+- **Privacy scan base.** A `release/*` master-delivery branch is compared against `master`, and every
+  other branch against the integration branch `develop`. The base used to be the branch's own
+  upstream, which for a pushed branch is the same commit as `HEAD` — the changed-line and
+  commit-message passes then compared the branch with itself and covered nothing.
+
 ### [0.15.4]
 
 #### Changed
