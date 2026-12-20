@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.15.4`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付 PR #52 待合并；开发期不创建 tag/Release）
+- **版本**：`0.15.5`（`package.json`；`CHANGELOG`、`README` Status、hero 徽标已同步；master 交付完成（PR #52 / #54）；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,19 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 版本显示落地与门禁固化（v0.15.4 / v0.15.5）
+
+- **交付**：README hero 徽标改为 `v0.15.5 | Unreleased | Local-first SQLite | Optional sync | MIT`（去掉会被读成
+  产品版本的宿主要求）；README 增加 Status 行；CHANGELOG 全部归入 `## [Unreleased]`，去掉从未存在的 release
+  链接，1.0.0 条件改用英文写明。develop PR #51 / #52，master PR #52 / #54。
+- **门禁**：`scripts/preflight.sh` 新增版本门禁——README Status 段、hero 徽标、CHANGELOG 条目必须与
+  `package.json` 同版，且不允许出现第二个版本号或宿主版本；`assets/readme/hero.lock` 把 hero 源文件与渲染图
+  绑定（`pnpm run render:hero` 重新生成并刷新锁），锁不一致即失败。
+- **扫描基线**：隐私扫描按分支类型选基线——`release/*` 交付分支对比 `master`，其他分支对比 `develop`；
+  旧逻辑用分支自身 upstream，已推送分支的 upstream 与 HEAD 相同，等于什么都没扫（0 行 / 0 条提交信息）。
+- **评审**：两名独立 reviewer 跑了三轮（#49 → #50 → #51 → #53 → #54），发现的门禁漏洞、CHANGELOG 日期、
+  徽标丢失、提交顺序与规则矛盾都已修复并复验。
 
 ## [2026-12-20] 规则一致性修订（评审驱动）
 
