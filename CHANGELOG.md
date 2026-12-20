@@ -5,26 +5,45 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.15.3] - 2026-12-20
+## [Unreleased]
 
-### Added
+**No version has been published yet.** The extension is not listed on the VS Code Marketplace or
+Open VSX, and this repository has no GitHub Releases or tags. Everything below is unreleased work
+from the internal development line of September to December 2026: the version numbers are internal
+development versions, and `1.0.0` is reserved for the first public release — a Marketplace or
+Open VSX listing, Windows and Linux verification, a signed VSIX, a verified sync round-trip and
+final user documentation.
+
+### [0.15.4]
+
+#### Changed
+
+- **The extension version is visible and unambiguous.** The README hero shows `v0.15.4` with an
+  `Unreleased` marker instead of a host requirement that reads like a product version, and the README
+  carries an explicit status line.
+- **Changelog restructured.** All work sits under `Unreleased` until the first public release, and the
+  links to releases that never existed were removed.
+
+### [0.15.3]
+
+#### Added
 
 - **Unified extension icon.** The Code Time Tracker brand icon (shared with the JetBrains plugin and
   ctt-web) is now declared in `package.json` as `images/icon.png` (128×128 PNG), shipped in the
   VSIX and enforced by `verify:vsix`.
 
-## [0.15.2] - 2026-12-20
+### [0.15.2]
 
-### Changed
+#### Changed
 
 - **Distribution row composition fixed.** Language and Project (two unbounded ranked lists) now
   share a two-column row, while Time of Day Distribution becomes a full-width single stacked day
   strip with a four-column legend instead of a fourth bar list. Progress tracks are solid gradient
   bars without quarter-tick seams.
 
-## [0.15.1] - 2026-12-20
+### [0.15.1]
 
-### Changed
+#### Changed
 
 - **Distribution lists follow the ctt-web ranked-list design.** Percentages use adaptive precision
   (two decimals by default, extended for small positive shares) so a real duration never renders
@@ -34,34 +53,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The list keeps a bounded viewport with edge fades, a `Scroll for more` hint while rows remain
   below, a visible scrollbar, and an entry-count footer.
 
-## [0.15.0] - 2026-12-20
+### [0.15.0]
 
-### Changed
+#### Changed
 
 - **Language and Project distributions show every entry.** They have no fixed cardinality, so the
   view snapshot no longer caps them at 12 entries or merges the tail into a synthetic `Other`
   bucket. Each distribution card keeps a bounded height with an internal scrollbar (with a visible
   scrollbar), and the project filter suggestions now include every project name.
 
-## [0.14.2] - 2026-12-20
+### [0.14.2]
 
-### Fixed
+#### Fixed
 
 - **Distribution cards no longer stretch to the tallest sibling.** The Languages and Projects lists
   have up to twelve rows while Time of Day has four, so the equal-height grid left a large empty
   block under Time of Day. Each card now fits its own content height.
 
-## [0.14.1] - 2026-12-20
+### [0.14.1]
 
-### Fixed
+#### Fixed
 
 - The statistics panel no longer scrolls far past the footer: the screen-reader data tables were
   clipped on the `<table>` element itself, which still expanded to its full row height and added
   thousands of pixels of empty scrollable space. They now sit inside a clipped wrapper.
 
-## [0.14.0] - 2026-12-20
+### [0.14.0]
 
-### Added
+#### Added
 
 - **Animated statistic charts.** The yearly heatmap, weekday × hour heatmap, 30-day bar chart and
   hourly bar chart are rendered with Apache ECharts 6.1.0 (tree-shaken into the offline webview
@@ -73,24 +92,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Screen-reader alternatives for the canvas charts: visually hidden data tables for every chart and
   a per-cell `role="img"` label grid for the weekday × hour heatmap.
 
-### Changed
+#### Changed
 
 - The visible **Show data table** disclosures are gone; the numbers are reachable through hover
   tooltips (and remain in the accessibility tree as hidden tables).
 - The webview bundle now includes one runtime dependency (`echarts`), inlined into
   `dist/webview/main.js` (production build 546 KB minified, 186 KB gzip).
 
-## [0.13.3] - 2026-12-20
+### [0.13.3]
 
-### Fixed
+#### Fixed
 
 - Hour labels in **Weekly Coding Activity by Hour** now thin out by the card's own width: all 24
   above 480 px, every second hour down to 300 px, every fourth hour below that; the grid keeps a
   22 rem minimum so very narrow panels scroll instead of collapsing into dots.
 
-## [0.13.2] - 2026-12-20
+### [0.13.2]
 
-### Changed
+#### Changed
 
 - **Weekly Coding Activity by Hour** moved into a two-column row beside **Average Hourly Coding
   Duration** (and **Coding Activity (Last 30 Days)** now spans the full row). The hour heatmap keeps
@@ -98,9 +117,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the whole panel; hour labels drop to every second hour when the card is narrow, sized by the
   heatmap container rather than the viewport.
 
-## [0.13.1] - 2026-12-20
+### [0.13.1]
 
-### Fixed
+#### Fixed
 
 - **Heatmaps use the full colour ramp and card width.** The yearly and weekly heatmaps derived
   their colour levels from fixed absolute cut-offs (hours per day, minutes per weekday-hour) while
@@ -111,9 +130,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The yearly heatmap sizes its cells from the available width so it fills the card without a
   horizontal scrollbar on typical editor widths.
 
-## [0.13.0] - 2026-12-20
+### [0.13.0]
 
-### Added
+#### Added
 
 - **Dedicated Settings panel** mirroring the JetBrains plugin's settings page:
   - **Sync** — server address with **Test connection** (probes the public config endpoint of the
@@ -127,7 +146,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
     settings list. Drafts survive background state refreshes while the Enable synchronization
     checkbox reconciles with bind/unbind.
 
-### Changed
+#### Changed
 
 - Default sync server URL is now the public ctt-server `https://ctt.ahogek.com/ctt-server`
   (overridable for self-hosted servers); the API keys page is
@@ -135,9 +154,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Code Time Tracker: Open Settings` now opens the dedicated Settings panel.
 - Test connection is backed by an unauthenticated reachability probe (`GET /api/v1/config/public`).
 
-## [0.12.0] - 2026-12-20
+### [0.12.0]
 
-### Added
+#### Added
 
 - **Project filter in the statistics panel**: type a project name (or pick one from the
   suggestions) and apply it; the summary tiles, the yearly heatmap, the 30-day and hourly bar
@@ -145,16 +164,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   filter is shown as a chip next to the input and **Clear** returns to every project. Invalid
   input is rejected with a short message next to the field.
 
-### Changed
+#### Changed
 
 - The statistics webview message contract carries the active project filter in the snapshot
   message and accepts a `filter` request; the shared maximum project-name length now has a single
   definition (`src/common/project-name.ts`) and the distribution aggregate label has a single
   source (`src/stats/view-snapshot.ts`).
 
-## [0.11.0] - 2026-12-19
+### [0.11.0]
 
-### Added
+#### Added
 
 - Installable VSIX packaging: `pnpm run package:vsix` (via the official `@vscode/vsce` packager,
   pinned as a dev dependency) builds a self-contained extension package with no runtime
@@ -167,7 +186,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   and command reference, privacy and data flow, cloud-sync setup, settings, troubleshooting
   mapped to the fixed public errors, compatibility notes and development commands.
 
-### Changed
+#### Changed
 
 - Hardened `.vscodeignore` so development-only files (sources, tests, build output metadata,
   lockfiles, environment/log files, AI workspaces and previously built VSIX files) never enter
@@ -175,9 +194,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The host test suite passes on VS Code 1.137.0 (minimum supported) and 1.151.0 on macOS arm64;
   Linux and Windows are documented as not yet tested for this release.
 
-## [0.10.0] - 2026-12-19
+### [0.10.0]
 
-### Added
+#### Added
 
 - Structured observability logs for session start/flush, sync round lifecycle (pages, push batches,
   completion), retries and failures; errors log only a validated error code and safe server `traceId`.
@@ -193,16 +212,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Stronger log redaction: full http(s) URLs, labeled identifiers, and bare UUIDs are masked (a
   standalone `traceId=<uuid>` stays readable), while project names were removed from tracking logs.
 
-### Changed
+#### Changed
 
 - Sync status and diagnostic error messages are always derived from the fixed public message table
   (`publicMessageForCode`) instead of persisted text.
 - Manual `Sync Now` no longer triggers a second status-bar refresh; the sync round completion is the
   single refresh point for manual and background rounds.
 
-## [0.9.0] - 2026-12-19
+### [0.9.0]
 
-### Added
+#### Added
 
 - Cloud-sync main loop: a single-flight sync round pulls all pages of server changes (`hasMore`),
   applies the five pull outcomes (create, overwrite clean, skip dirty, soft-delete clean, keep
@@ -226,9 +245,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   edits are not cleared by an in-flight push), owner-filtered `getPullCursor`, and session-level
   `ide_name`/`ide_version` updates on server-authoritative upserts.
 
-## [0.8.0] - 2026-12-19
+### [0.8.0]
 
-### Added
+#### Added
 
 - Cloud-sync foundation commands: **Code Time Tracker: Bind API Key**, **Test Sync Connection**
   and **Unbind API Key**, with the API key stored only in VS Code `context.secrets` and only a
@@ -246,15 +265,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Actionable fixed sync error messages for invalid key format, unbound origin, unsupported proxy,
   device conflict/revocation, rate limiting and unreadable binding state.
 
-### Changed
+#### Changed
 
 - `codeTimeTracker.sync.enabled` description now documents that no background or automatic
   network request is made while disabled, while an explicit Test Sync Connection can still probe
   a bound key.
 
-## [0.7.0] - 2026-12-19
+### [0.7.0]
 
-### Added
+#### Added
 
 - JetBrains-plugin-compatible JSON export and import commands (`Export Data`, `Import Data`),
   also exposed through the status bar menu: export all active sessions or an inclusive local
@@ -272,23 +291,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   mixed-case and soft-deleted rows; `listSessionsForExport` now supports a bounded optional
   `limit` for the export query cap.
 
-### Changed
+#### Changed
 
 - Export/import progress runs non-cancellably with single-flight protection against overlapping
   transfers; importing refreshes the status bar and any open statistics panel.
 - README documents the transfer file format, caps, privacy behavior and seconds-precision
   timestamp handling.
 
-### Fixed
+#### Fixed
 
 - Storage and statistics local date-time formatters now zero-pad four-digit years (e.g. `0100`),
   so accepted civil dates and imported/exported timestamps round-trip consistently.
 - Path comparison now preserves kernel symlink-plus-`..` semantics and handles case-insensitive
   macOS/Windows filesystems, tightening the shared-database isolation guard.
 
-## [0.6.0] - 2026-12-18
+### [0.6.0]
 
-### Added
+#### Added
 
 - Local statistics status bar item for Total / Today / This Week / This Month / This Year with a
   Current Project Only scope, click menu for period, scope, refresh, statistics, settings and log,
@@ -305,14 +324,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Unit and host coverage for protocol validation, panel lifecycle, status-bar timers/races,
   command/menu wiring, snapshot bounds and round trips.
 
-### Changed
+#### Changed
 
 - The statistics UI and status bar are now available in VS Code; import/export and sync commands
   remain deferred to their milestones.
 
-## [0.5.1] - 2026-12-18
+### [0.5.1]
 
-### Fixed
+#### Fixed
 
 - Review round: snapshot streaks cover all sessions instead of the 366-day yearly window; daily
   series clip intervals to the exact half-open range (today's zero-filled point is kept at midnight);
@@ -321,9 +340,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   grammar is shared between storage and statistics; `nowMs` is bounded to the supported
   1970–9999 calendar range.
 
-## [0.5.0] - 2026-12-18
+### [0.5.0]
 
-### Added
+#### Added
 
 - Local statistics domain (pure TypeScript, no `vscode` import): naive local wall-clock time ranges
   (ISO Monday weeks, half-open bounds, 1–9 digit fractional timestamps, `toWallClockMs`), interval
@@ -339,18 +358,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   predicate and deleted rows are excluded.
 - 100k-row synthetic statistics benchmark in the host test suite (snapshot worker RPC).
 
-## [0.4.1] - 2026-12-18
+### [0.4.1]
 
-### Fixed
+#### Fixed
 
 - Second review round: plain-error messages are redacted and carry no stack; overlapping idle
   ticks coalesce; a retry pass stops on a locked database; the test-mode path guard rejects
   symlinks that resolve to the shared database; the selected database path is exposed for the
   isolation assertion.
 
-## [0.4.0] - 2026-12-18
+### [0.4.0]
 
-### Added
+#### Added
 
 - Activity tracking: a pure session state machine (idle threshold from settings, language and
   project splits, periodic checkpoints, degenerate-session drop) and a VS Code host adapter that
@@ -362,14 +381,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Startup activation (`onStartupFinished`) and bounded deactivation flush; the automated test
   mode never opens the shared database without a dedicated test database path.
 
-### Changed
+#### Changed
 
 - Error descriptions no longer include stack traces, and the `SESSION_CONFLICT` code marks
   permanent per-row conflicts.
 
-## [0.3.0] - 2026-12-18
+### [0.3.0]
 
-### Added
+#### Added
 
 - Worker-thread-owned shared SQLite storage layer (`dist/storage-worker.js`) with a typed RPC
   client (`StorageClient`): state machine with bounded shutdown, validated request parameters,
@@ -385,13 +404,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - 100k-row performance baseline and cross-process concurrency tests; `preflight --test` from a
   linked worktree now runs host tests from the primary worktree path (macOS socket limit).
 
-### Changed
+#### Changed
 
 - Shared database open errors no longer embed absolute paths.
 
-## [0.2.0] - 2026-12-18
+### [0.2.0]
 
-### Added
+#### Added
 
 - Extension foundation: contributed `codeTimeTracker` settings (idle threshold, sync toggle,
   server URL, sync interval, status bar period/scope), with sync settings application-scoped
@@ -407,14 +426,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   rejected) and local gate scripts (`scripts/check-worktree.sh`, `scripts/preflight.sh` with
   a privacy scan over repository files, changed lines, commit messages, and PR text).
 
-### Changed
+#### Changed
 
 - Replaced the scaffold `code-time-tracker-vscode.helloWorld` command with
   `code-time-tracker-vscode.showLog`.
 
-## [0.1.1] - 2026-09-17
+### [0.1.1]
 
-### Added
+#### Added
 
 - Vendored the ctt-server language vocabulary (`src/language/vocabulary.json`, v2:
   842 canonical languages / 489 aliases / 76 non-language values) so local statistics can
@@ -423,12 +442,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `resolveJsonModule` in `tsconfig.json`, so the vocabulary can be imported and esbuild
   inlines it into the bundle.
 
-## [0.1.0] - 2026-09-14
+### [0.1.0]
 
 Project foundation. No tracking behaviour yet — this release establishes the
 repository, toolchain, and community baseline.
 
-### Added
+#### Added
 
 - Extension scaffold targeting VS Code `^1.137.0`, with the
   `code-time-tracker-vscode.helloWorld` command as an activation smoke test
@@ -439,14 +458,3 @@ repository, toolchain, and community baseline.
   and `SECURITY.md`
 - Project `README.md` describing scope, requirements, and milestones
 
-[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.7.0...HEAD
-[0.7.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.7.0
-[0.6.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.6.0
-[0.5.1]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.5.1
-[0.5.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.5.0
-[0.4.1]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.4.1
-[0.4.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.4.0
-[0.3.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.3.0
-[0.2.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.2.0
-[0.1.1]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.1.1
-[0.1.0]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.1.0
