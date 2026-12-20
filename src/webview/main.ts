@@ -20,18 +20,33 @@ function retry(): void {
 	requestRefresh();
 }
 
+interface LastSnapshot {
+	readonly snapshot: Parameters<typeof renderSnapshot>[1];
+	readonly generatedAtMs: number;
+	readonly projectName: string | null;
+}
+
+let lastSnapshot: LastSnapshot | undefined;
+
 function applyMessage(message: ExtensionToWebviewMessage): void {
 	if (app === undefined) {
 		return;
 	}
 	switch (message.type) {
 		case 'loading':
+			lastSnapshot = undefined;
 			renderLoading(app);
 			break;
 		case 'snapshot':
+			lastSnapshot = {
+				snapshot: message.snapshot,
+				generatedAtMs: message.generatedAtMs,
+				projectName: message.projectName,
+			};
 			renderSnapshot(app, message.snapshot, message.generatedAtMs, message.projectName);
 			break;
 		case 'error':
+			lastSnapshot = undefined;
 			renderError(app, message.code, message.message, retry);
 			break;
 	}
@@ -49,5 +64,13 @@ const contentNode = document.getElementById('content');
 if (statusNode !== null && contentNode !== null) {
 	app = createApp(statusNode, contentNode, requestRefresh, requestFilter);
 	renderLoading(app);
+	const appRoot = app;
+	// Canvas charts cannot follow CSS variables: repaint when VS Code switches the theme kind
+	// (the body class flips between vscode-light / vscode-dark / vscode-high-contrast).
+	new MutationObserver(() => {
+		if (lastSnapshot !== undefined) {
+			renderSnapshot(appRoot, lastSnapshot.snapshot, lastSnapshot.generatedAtMs, lastSnapshot.projectName);
+		}
+	}).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
 vscodeApi.postMessage({ type: 'ready' });
