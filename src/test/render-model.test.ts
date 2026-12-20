@@ -7,6 +7,7 @@ import {
 	buildDailyBars,
 	buildDistributionBars,
 	buildEmptyStateCopy,
+	buildHeatThresholds,
 	buildHourlyAxisLabels,
 	buildHourlyBars,
 	buildProjectFilterState,
@@ -14,6 +15,7 @@ import {
 	buildWeekHourGrid,
 	buildYearCalendar,
 	buildYearlySummaryText,
+	heatLevel,
 } from '../webview/render-model';
 
 function snapshotWithProjects(projects: readonly DistributionEntry[]): StatsSnapshot {
@@ -266,5 +268,36 @@ suite('Render model', () => {
 		assert.notStrictEqual(filtered.heading, unfiltered.heading);
 		assert.ok(!filtered.heading.includes('No coding activity recorded yet'));
 		assert.ok(filtered.heading.includes('alpha'));
+	});
+
+	test('should derive heat thresholds from the series maximum', () => {
+		assert.deepStrictEqual(buildHeatThresholds([10, 20, 30, 40]), [10, 20, 30]);
+		assert.deepStrictEqual(buildHeatThresholds([0, 0]), [1, 2, 3]);
+		assert.deepStrictEqual(buildHeatThresholds([]), [1, 2, 3]);
+	});
+
+	test('should bucket durations into levels 0-4 against the thresholds', () => {
+		const thresholds = buildHeatThresholds([0, 10, 40, 100]);
+		assert.strictEqual(heatLevel(0, thresholds), 0);
+		assert.strictEqual(heatLevel(10, thresholds), 1);
+		assert.strictEqual(heatLevel(24, thresholds), 1);
+		assert.strictEqual(heatLevel(25, thresholds), 2);
+		assert.strictEqual(heatLevel(49, thresholds), 2);
+		assert.strictEqual(heatLevel(50, thresholds), 3);
+		assert.strictEqual(heatLevel(74, thresholds), 3);
+		assert.strictEqual(heatLevel(75, thresholds), 4);
+		assert.strictEqual(heatLevel(100, thresholds), 4);
+		assert.strictEqual(heatLevel(Number.NaN, thresholds), 0);
+	});
+
+	test('should ignore non-finite values when deriving thresholds', () => {
+		assert.deepStrictEqual(buildHeatThresholds([Number.NaN, Number.POSITIVE_INFINITY, 40]), [10, 20, 30]);
+	});
+
+	test('should use every heat level across a light average-per-cell series', () => {
+		const values = [0, 0, 30, 60, 120, 240, 480];
+		const thresholds = buildHeatThresholds(values);
+		const levels = [...new Set(values.map((value) => heatLevel(value, thresholds)))].sort();
+		assert.deepStrictEqual(levels, [0, 1, 2, 3, 4]);
 	});
 });
