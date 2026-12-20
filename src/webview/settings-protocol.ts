@@ -99,9 +99,15 @@ function isControlFreeString(value: unknown, maxLength: number): value is string
 	return typeof value === 'string' && value.length <= maxLength && !CONTROL_CHARS.test(value);
 }
 
+/**
+ * Parses a settings object. `requireIntegerBounds` applies the save-settings integer rule; the
+ * input text limits (length + control characters) harden webview→extension messages only, so a
+ * configured state URL is never dropped by the extension→webview parser.
+ */
 function parseSettingsFields(
 	value: unknown,
 	requireIntegerBounds: boolean,
+	enforceInputTextLimits: boolean,
 ): ExtensionSettings | null {
 	if (
 		!isPlainRecord(value) ||
@@ -124,10 +130,12 @@ function parseSettingsFields(
 		statusBarPeriod,
 		statusBarCurrentProjectOnly,
 	} = value;
+	if (typeof serverUrl !== 'string') {
+		return null;
+	}
 	if (
-		typeof serverUrl !== 'string' ||
-		serverUrl.length > MAX_SERVER_URL_INPUT_LENGTH ||
-		CONTROL_CHARS.test(serverUrl)
+		enforceInputTextLimits &&
+		(serverUrl.length > MAX_SERVER_URL_INPUT_LENGTH || CONTROL_CHARS.test(serverUrl))
 	) {
 		return null;
 	}
@@ -288,7 +296,7 @@ export function parseSettingsWebviewMessage(value: unknown): SettingsWebviewMess
 			if (!hasExactKeys(value, ['type', 'settings'])) {
 				return null;
 			}
-			const settings = parseSettingsFields(value.settings, true);
+			const settings = parseSettingsFields(value.settings, true, true);
 			return settings === null ? null : { type: 'saveSettings', settings };
 		}
 		case 'testConnection': {
@@ -337,7 +345,7 @@ export function parseSettingsExtensionMessage(value: unknown): SettingsExtension
 			) {
 				return null;
 			}
-			const settings = parseSettingsFields(value.settings, false);
+			const settings = parseSettingsFields(value.settings, false, false);
 			const sync = parseSyncState(value.sync);
 			const limits = parseLimits(value.limits);
 			if (settings === null || sync === null || limits === null) {

@@ -173,7 +173,7 @@ function init(root: HTMLElement): void {
 	getKeyRow.append(getKeyButton);
 	syncCard.append(getKeyRow);
 
-	const apiKeyField = element('div', 'field');
+	const apiKeyField = element('div', 'field paste-key-field');
 	const apiKeyInput = textInput(API_KEY_INPUT_ID, 'password');
 	apiKeyInput.maxLength = MAX_API_KEY_INPUT_LENGTH;
 	const keyRow = element('div', 'row');
@@ -263,15 +263,13 @@ function init(root: HTMLElement): void {
 	footer.append(footerActions);
 	root.append(footer);
 
-	const actionButtons: readonly HTMLButtonElement[] = [
+	const singleFlightButtons: readonly HTMLButtonElement[] = [
 		testButton,
-		getKeyButton,
 		bindButton,
 		unbindButton,
 		syncNowButton,
 		saveButton,
 		resetButton,
-		openNativeSettingsButton,
 	];
 	let appliedFormRevision = -1;
 
@@ -306,6 +304,7 @@ function init(root: HTMLElement): void {
 		idleInput.max = String(state.limits.idleThresholdSeconds.max);
 
 		apiKeyStatus.textContent = formatApiKeyStatus(state.sync.bound, state.sync.keyPrefix);
+		apiKeyStatus.classList.toggle('is-bound', state.sync.bound);
 		const pill = buildDevicePill(state.sync.bound, state.sync.deviceState);
 		if (pill === null) {
 			devicePill.textContent = '';
@@ -358,7 +357,7 @@ function init(root: HTMLElement): void {
 	};
 
 	const applyBusy = (active: boolean): void => {
-		for (const control of actionButtons) {
+		for (const control of singleFlightButtons) {
 			control.disabled = active;
 		}
 	};

@@ -6,7 +6,6 @@ import {
 	INVALID_SETTINGS_MESSAGE,
 	INVALID_STATUS_BAR_PERIOD_MESSAGE,
 	INVALID_SYNC_INTERVAL_MESSAGE,
-	SettingsActionUnavailableError,
 	validateSettingsDraft,
 } from '../ui/settings-actions';
 
@@ -120,6 +119,5 @@ suite('Settings draft validation', () => {
 			validateSettingsDraft(draft({ syncEnabled: 'yes' as never })),
 			{ ok: false, message: INVALID_SETTINGS_MESSAGE },
 		);
-		assert.strictEqual(new SettingsActionUnavailableError('unavailable').message, 'unavailable');
 	});
 });

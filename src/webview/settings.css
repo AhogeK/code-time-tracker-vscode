@@ -36,6 +36,16 @@ body {
 	-webkit-font-smoothing: antialiased;
 }
 
+body.vscode-dark,
+body.vscode-high-contrast {
+	color-scheme: dark;
+}
+
+body.vscode-light,
+body.vscode-high-contrast-light {
+	color-scheme: light;
+}
+
 #app {
 	max-width: 760px;
 	margin: 0 auto;
@@ -95,6 +105,10 @@ body {
 
 .field:last-child {
 	margin-bottom: 0;
+}
+
+.paste-key-field {
+	margin-top: 0.85rem;
 }
 
 .field-label {
@@ -207,7 +221,18 @@ select:focus-visible {
 }
 
 .api-key-status {
+	display: inline-block;
+	padding: 0.12rem 0.55rem;
+	border: 1px solid var(--ctt-border);
+	border-radius: 999px;
+	background: var(--ctt-surface);
+	color: var(--ctt-muted);
+	font-size: 0.82em;
 	overflow-wrap: anywhere;
+}
+
+.api-key-status.is-bound {
+	color: var(--ctt-fg);
 }
 
 .device-pill {
@@ -301,5 +326,11 @@ select:focus-visible {
 
 	.footer-actions > button {
 		flex: 1 1 auto;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	button {
+		transition: none;
 	}
 }

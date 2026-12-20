@@ -99,6 +99,10 @@ Troubleshooting).
 
 ## Settings
 
+**Open Settings** opens the settings panel, where all six settings below (plus sync setup, API
+key binding and sync status) can be edited together. The panel's **Open VS Code Settings**
+button opens the native settings list for the same extension.
+
 | Setting | Default | Scope | Description |
 | --- | --- | --- | --- |
 | `codeTimeTracker.tracking.idleThresholdSeconds` | `60` | window | Seconds without editor activity before the current session stops extending (10–3600). |
