@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.15.1`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
+- **版本**：`0.15.2`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,19 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 分布行组成修复：两列排名列表 + 整日时段胶囊（v0.15.2）
+
+- **用户指出**：核心问题不是百分比/观感，而是这一行（三个分布卡）的组成；Language/Project 无上限而
+  Time of Day 是固定四段整日占比，三者并排成三列本身不对；另进度条白色刻度分隔难看，应为实心整条。
+- **参考**：`../ctt-web` `TimeOfDayPanel.vue`（一条按占比分段的堆叠胶囊 + legend）与 `DashboardHome`
+  的成对排布；`RankedDistributionList` 宽卡单行 name/track/percent/duration。
+- **实现**：`.distributions-grid` 仅放 Language/Project 两列（`@container ≥26rem` 切单行）；
+  Time of Day 独立整行：`.time-strip` 按精确 `percent` 分段（flex-grow 秒数）+ `.time-legend` 四列；
+  删除 `.bar-tick` 刻度与旧 time bar-fill 颜色规则；进度条为整条实心渐变。
+- **验证**：`tsc`（扩展 + webview）、ESLint、esbuild 通过；Mocha 25 passing；无头预览两列卡片等高 412px、
+  时段卡 157px、页面滚动末端匹配 footer；本机 0.15.2 重载真实宿主截图确认。
+- **交付**：PR #43 → develop `b254ff3`；PR #44 → master `daf5aa0`；无 tag/Release。
 
 ## [2026-12-20] 排名分布列表重设计（v0.15.1）
 

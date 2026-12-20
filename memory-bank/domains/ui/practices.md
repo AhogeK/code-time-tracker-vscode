@@ -139,10 +139,13 @@
 
 ## 排名分布列表（2026-12-20，v0.15.1）
 
-- **参考 ctt-web**：`../ctt-web/src/features/dashboard/components/RankedDistributionList.vue` 与
-  `useRankedDistribution.ts`。条长按最长行缩放（rank 1 占满轨道）；共享渐变用
-  `container-type: inline-size` + `background-size: 100cqw`；1 行 4 列（name/percent/duration + 轨道）
-  用固定数值列宽对齐；`formatPercent` 精度自适应（至少 2 位，小正数扩展，尾零裁剪，正值不出现 `0.0%`）。
+- **参考 ctt-web**：`../ctt-web/src/features/dashboard/components/RankedDistributionList.vue`、
+  `useRankedDistribution.ts` 与 `TimeOfDayPanel.vue`。条长按最长行缩放（rank 1 占满轨道）；共享渐变用
+  `container-type: inline-size` + `background-size: 100cqw`；行内 name/percent/duration 固定列宽对齐，
+  卡片容器 ≥26rem 用 `@container` 切单行（轨道在中间），窄卡两行；进度条保持**一整条实心**，不加刻度/
+  白色分隔；`formatPercent` 精度自适应（至少 2 位，小正数扩展，尾零裁剪，正值不出现 `0.0%`）。
+- **行组成按数据性质分组**：Language/Project 都是无上限排名列表 → 两列并排；Time of Day 是固定四段
+  整日占比 → 独立整行一条堆叠胶囊（按真实占比分段，无白缝）+ 四列 legend，不与两张列表卡并排凑三列。
 - **尾部折叠 ≠ 数据截断**：低于 0.1% 的条目合并为 `Others` 行，所有折叠项（名称+百分比）必须保存在
   该行 title 与 aria-label；`Others` 总和与占比照常计算，也不能与真实名为 `Other` 的语言冲突。
 - **滚动提示**：有界 viewport 只是视图边界；用 `is-scrollable/at-top/at-bottom` 驱动边缘 mask 淡出与

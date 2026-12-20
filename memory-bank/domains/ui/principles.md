@@ -39,9 +39,11 @@
 - **排名分布列表（对齐 ctt-web `RankedDistributionList`/`useRankedDistribution`）**：条长按**最长行**
   缩放而非占总比（`barPercent`），保证小项可见；百分比精度随数值自适应（至少 2 位小数，小正数扩展，
   正值绝不显示 `0.0%`，超出 6 位显示 `<0.000001%`）；低于 0.1% 的尾部折叠为 `Others` 行，折叠项完整
-  保存在 hover title 与 `aria-label` 中（数据不减）；行布局为 name/percent/duration 单行 + 整宽轨道，
-  轨道带 25/50/75% 刻度与全轨共享渐变；滚动容器有边缘淡出、`Scroll for more` 提示、可见滚动条与
-  条目计数 footer。
+  保存在 hover title 与 `aria-label` 中（数据不减）；宽卡用容器查询切单行 name/track/percent/duration，
+  窄卡两行；轨道是**整条实心渐变**（不加刻度/白缝）；滚动容器有边缘淡出、`Scroll for more` 提示、
+  可见滚动条与条目计数 footer。**分布行组成**：Language / Project 两张无上限 ranked list 并列两列；
+  Time of Day 是固定四段整日占比，不并列成第三张列表卡，而是独立整行：一条按真实占比分段的堆叠胶囊
+  + 四列 legend（名称/区间/百分比/时长），分段之和为整日。
 - **无 DOM 注入**：渲染只用 `createElement`/`createElementNS`/`textContent`/属性；eslint 禁止
   `innerHTML`/`outerHTML`/`insertAdjacentHTML`/`srcdoc`/`eval`/`new Function`/`window.open`/
   location 赋值与 assign/replace/`javascript:` 字面量与模板串。

@@ -37,8 +37,8 @@
 | `src/webview/render.ts` | `ProjectFilterBar`、`createApp`、`renderLoading`、`renderError`、`renderSnapshot`、摘要/分布 DOM/SVG；图表只输出 `.chart-host[data-chart]` 宿主；`appendVisuallyHiddenTable` 与 `appendWeekHourAccessibilityLayer` 生成无障碍文本替代 |
 | `src/webview/chart-model.ts` | 纯图表逻辑：`parseColor`/`mixColor`/`withAlpha`/`buildHeatScale`/`heatColorFor`（连续色阶）、`buildWeekHourGeometry`/`buildYearGeometry`（方形几何与标签步长）、`expandWeekHourCells`（168 格零填充）、`buildWeekCells`/`buildYearCells`/`buildRecentBarPoints`/`buildHourlyBarPoints`（tooltip 文本，`escapeHtml` 来自 `ui/statistics-html`） |
 | `src/webview/charts.ts` | ECharts 按需注册、`readChartTheme`（解析 `--vscode-*`）、`renderCharts`、`disposeCharts`、ResizeObserver 重建、tooltip 表面、reduced-motion、custom series 渲染（年/周热力图）与柱图 option |
-| `src/webview/render-model.ts` | 纯辅助：`buildYearCalendar`、`buildYearlySummaryText`、`buildTimeOfDayBars`（含 `barPercent`）、`buildDistributionBars`（最长行缩放、0.1% 尾部折叠为 `Others` 且保留 `folded` 明细）、`buildProjectFilterState`/`collectProjectOptions`、`buildEmptyStateCopy`、`WEEKDAY_LABELS`/`MONTH_LABELS` |
-| `src/webview/styles.css` | 主题变量、语义布局与响应式；排名分布行（name/percent/duration + 轨道刻度/共享渐变）、滚动 mask 淡出、`.distribution-footer`、`.visually-hidden`、reduced-motion |
+| `src/webview/render-model.ts` | 纯辅助：`buildYearCalendar`、`buildYearlySummaryText`、`buildTimeOfDayBars`（`percent` 精确整日占比 + 自适应 `percentLabel`）、`buildDistributionBars`（最长行缩放、0.1% 尾部折叠为 `Others` 且保留 `folded` 明细）、`buildProjectFilterState`/`collectProjectOptions`、`buildEmptyStateCopy`、`WEEKDAY_LABELS`/`MONTH_LABELS` |
+| `src/webview/styles.css` | 主题变量、语义布局与响应式；两列 `.distributions-grid` + `@container` 单行/双行排名行（实心渐变条，无刻度）、滚动 mask 淡出、`.distribution-footer`、`.time-strip`/`.time-legend` 堆叠胶囊、`.visually-hidden`、reduced-motion |
 | `src/stats/view-snapshot.ts` | `MAX_STREAK_DAYS`、`toViewSnapshot`（完整保留无上限分布）、`parseSummaryStats`、`parseStatsSnapshot` |
 | `src/common/duration.ts` | `formatClockDuration`、`formatCompactDuration`、`formatPercent`（精度自适应、尾零裁剪、正值不出现 `0.0%`）、`escapeMarkdownInline` |
 | `src/common/project-name.ts` | `MAX_PROJECT_NAME_LENGTH=255`：webview 筛选输入/协议校验与 storage 项目名边界的唯一来源 |
@@ -98,7 +98,7 @@
 | `src/test/settings-render-model.test.ts` | 标签文案、key 前缀/设备 pill、同步状态行、transient timer、`shouldPopulateForm`、`reconcilePersistedSyncEnabled` |
 | `src/test/settings-actions.test.ts` | 草稿校验（URL/间隔/空闲阈值/周期）、保存 patch 与目标 |
 | `src/test/settings-html.test.ts` | 设置页 CSP 精确指令、nonce、无远程/inline/unsafe、转义 |
-| `src/test/render-model.test.ts` | 时段柱零填充/最长行缩放、分布条最长行缩放与 0.1% 尾部折叠（`Others` 保留全部 folded 明细）、筛选标签文案、全部项目建议（不设上限）、按筛选区分的空状态文案 |
+| `src/test/render-model.test.ts` | 时段四段零填充与精确占比、分布条最长行缩放与 0.1% 尾部折叠（`Others` 保留全部 folded 明细）、筛选标签文案、全部项目建议（不设上限）、按筛选区分的空状态文案 |
 | `src/test/logger.test.ts` | 日志脱敏、缓冲环形/容量/600 截断、注入时钟、`errorLogTag` |
 | `src/test/redact.test.ts` | key/headers/email/家目录/查询/JSON/URL/标签 ID/UUID（保留 `traceId=`） |
 | `src/test/diagnostics.test.ts` | 诊断格式、允许列表、派生文案、时间戳校验、脱敏与 16k 上限、哨兵排除 |
