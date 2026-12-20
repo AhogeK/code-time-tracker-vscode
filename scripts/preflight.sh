@@ -171,10 +171,18 @@ check_text() {
 check_repository_files
 
 base=""
-if git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null 2>&1; then
-	base="@{upstream}"
+if [[ "$(git branch --show-current)" == release/* ]] && git rev-parse --verify origin/master >/dev/null 2>&1; then
+	# A master delivery branch is compared against master, not against its own
+	# remote branch: the remote branch is the same commit, so the diff and the
+	# commit-message scan would cover nothing.
+	base="origin/master"
 elif git rev-parse --verify origin/develop >/dev/null 2>&1; then
+	# Every other branch is compared against the integration branch, so the
+	# scan covers the whole delivery instead of only the commits that are not
+	# pushed yet.
 	base="origin/develop"
+elif git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null 2>&1; then
+	base="@{upstream}"
 fi
 
 changed_text=""
