@@ -38,6 +38,33 @@ Set breakpoints in `src/**` as usual; source maps are enabled in development bui
 | `pnpm run render:hero` | Regenerates `assets/readme/hero.png` from `assets/readme/hero.svg`. Required after editing the SVG — the local gate fails on a stale `assets/readme/hero.lock`. |
 | `pnpm test` | Runs the test suite in a real VS Code instance |
 
+## Release procedure
+
+Releases are cut from `master`, which carries only non-AI content.
+
+```bash
+# 1. build the release artifact from the release commit on master
+pnpm run package:vsix -- --githubBranch master
+pnpm run verify:vsix
+
+# 2. tag and publish (annotated tag, release notes, VSIX asset)
+git tag -a v<version> -m "Code Time Tracker for VS Code <version>"
+git push origin v<version>
+gh release create v<version> --prerelease --title "..." --notes "...release notes..." \
+  code-time-tracker-vscode-<version>.vsix
+
+# 3. registry listings (needs the publisher credentials; ovsx is not a project dependency)
+npx ovsx publish code-time-tracker-vscode-<version>.vsix --pat "$OVSX_TOKEN"
+vsce publish --pat "$VSCE_PAT" --packagePath code-time-tracker-vscode-<version>.vsix
+```
+
+- The release commit carries the version, the changelog section and the README status line together;
+  `pnpm run preflight` fails when they drift apart.
+- The published artifact is built from `master` with `--githubBranch master`, so the readme image
+  links point at the released branch.
+- Record the artifact digest, the tag, the verification commands and the rollback step (mark the
+  release superseded, or unpublish it from the registries) in the release notes.
+
 ## Code Style
 
 The project uses TypeScript with `strict` enabled and ESLint. Conventions:

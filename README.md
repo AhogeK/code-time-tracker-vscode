@@ -8,8 +8,8 @@ local analytics. It shares its session database, export format and sync protocol
 the [ctt-web dashboard](https://github.com/AhogeK/ctt-web) and the self-hosted
 [ctt-server](https://github.com/AhogeK/ctt-server) — so one coding history carries across IDEs.
 
-**Status:** `v0.15.5` — unreleased. The extension is not on the VS Code Marketplace or Open VSX, and
-this repository has no GitHub Releases yet; `1.0.0` is reserved for the first public release.
+**Status:** `v0.15.6` — released 2026-12-20 as a pre-release. Verified on macOS arm64 only; Windows
+and Linux are unverified, and the VSIX is unsigned. `1.0.0` is reserved for the first stable release.
 
 <p align="center">
   <picture>
@@ -38,9 +38,22 @@ this repository has no GitHub Releases yet; `1.0.0` is reserved for the first pu
 
 ## Install
 
-**Requirements:** VS Code `^1.137.0` (tested on 1.137.0 and 1.151.0, macOS arm64). The extension
-is not published to the VS Code Marketplace or Open VSX yet, and the VSIX is unsigned. Build it
-from source and install it:
+**Requirements:** VS Code `^1.137.0` (tested on 1.137.0 and 1.151.0, macOS arm64). The VSIX is
+unsigned.
+
+Install the released build:
+
+```bash
+# from the GitHub Release assets of this version
+code --install-extension code-time-tracker-vscode-0.15.6.vsix
+```
+
+Alternatively, in VS Code open **Extensions** → `...` → **Install from VSIX...** and pick the
+downloaded `.vsix`. The same build is submitted to the Open VSX and VS Code Marketplace registries
+under `AhogeK.code-time-tracker-vscode`; until a listing for your platform is available, the release
+asset above is the source of truth.
+
+To build from source instead:
 
 ```bash
 git clone https://github.com/AhogeK/code-time-tracker-vscode.git
@@ -50,8 +63,7 @@ pnpm run package:vsix
 code --install-extension code-time-tracker-vscode-*.vsix
 ```
 
-Alternatively, in VS Code open **Extensions** → `...` → **Install from VSIX...** and pick the
-`.vsix` file produced by `pnpm run package:vsix`. Requirements for building: Node.js 20+ and pnpm 10+.
+Requirements for building: Node.js 20+ and pnpm 10+.
 
 ## Use it
 
@@ -173,7 +185,8 @@ include the diagnostics `traceId` when asking for help.
   [CHANGELOG](https://github.com/AhogeK/code-time-tracker-vscode/blob/master/CHANGELOG.md) for
   version history.
 - **Not verified in this release:** Linux and Windows were not tested; the VSIX is not
-  code-signed; not published to the Marketplace or Open VSX.
+  code-signed. The registry listings, once published, carry the same unsigned build as the GitHub
+  Release asset.
 
 ## Contributing
 
