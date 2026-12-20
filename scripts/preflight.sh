@@ -171,16 +171,38 @@ check_text() {
 check_repository_files
 
 base=""
-if [[ "$(git branch --show-current)" == release/* ]] && git rev-parse --verify origin/master >/dev/null 2>&1; then
-	# A master delivery branch is compared against master, not against its own
-	# remote branch: the remote branch is the same commit, so the diff and the
-	# commit-message scan would cover nothing.
-	base="origin/master"
-elif git rev-parse --verify origin/develop >/dev/null 2>&1; then
-	# Every other branch is compared against the integration branch, so the
-	# scan covers the whole delivery instead of only the commits that are not
-	# pushed yet.
+# The scan base is the integration branch this branch descends from. A branch
+# that descends from develop is compared against develop, which covers the whole
+# delivery instead of only the commits that are not pushed yet. A master
+# delivery branch descends from master and not from develop: comparing it with
+# develop would report the develop-side AI files as if this branch had
+# introduced them.
+has_develop=false
+has_master=false
+git rev-parse --verify origin/develop >/dev/null 2>&1 && has_develop=true
+git rev-parse --verify origin/master >/dev/null 2>&1 && has_master=true
+
+if ${has_develop} && git merge-base --is-ancestor origin/develop HEAD 2>/dev/null; then
 	base="origin/develop"
+elif ${has_master} && git merge-base --is-ancestor origin/master HEAD 2>/dev/null; then
+	base="origin/master"
+elif ${has_develop} && ${has_master}; then
+	# Neither integration branch is an ancestor: the branch is behind develop or
+	# is a master delivery built on an older master. The fork point tells the two
+	# lines apart: if master's fork point is an ancestor of develop's, this
+	# branch sits on the develop line.
+	merge_base_develop="$(git merge-base HEAD origin/develop)"
+	merge_base_master="$(git merge-base HEAD origin/master)"
+	if [[ "${merge_base_develop}" == "${merge_base_master}" ]] ||
+		git merge-base --is-ancestor "${merge_base_master}" "${merge_base_develop}" 2>/dev/null; then
+		base="origin/develop"
+	else
+		base="origin/master"
+	fi
+elif ${has_develop}; then
+	base="origin/develop"
+elif ${has_master}; then
+	base="origin/master"
 elif git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null 2>&1; then
 	base="@{upstream}"
 fi
