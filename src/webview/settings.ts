@@ -24,6 +24,7 @@ import {
 	buildSyncStatusRow,
 	formatApiKeyStatus,
 	formatResultText,
+	reconcilePersistedSyncEnabled,
 	shouldPopulateForm,
 	type StatusTimerScheduler,
 } from './settings-render-model';
@@ -272,6 +273,7 @@ function init(root: HTMLElement): void {
 		resetButton,
 	];
 	let appliedFormRevision = -1;
+	let persistedSyncEnabled = false;
 
 	const clearInlineResults = (): void => {
 		testResult.textContent = '';
@@ -328,7 +330,15 @@ function init(root: HTMLElement): void {
 
 		if (shouldPopulateForm(appliedFormRevision, state.formRevision)) {
 			populateForm(state.settings);
+			persistedSyncEnabled = state.settings.syncEnabled;
 			appliedFormRevision = state.formRevision;
+		} else {
+			syncEnabledInput.checked = reconcilePersistedSyncEnabled({
+				draftValue: syncEnabledInput.checked,
+				previousPersisted: persistedSyncEnabled,
+				nextPersisted: state.settings.syncEnabled,
+			});
+			persistedSyncEnabled = state.settings.syncEnabled;
 		}
 	};
 

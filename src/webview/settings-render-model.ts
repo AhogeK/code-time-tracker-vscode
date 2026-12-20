@@ -114,6 +114,21 @@ export function shouldPopulateForm(
 	return appliedRevision !== incomingRevision;
 }
 
+export interface SyncEnabledReconciliation {
+	readonly draftValue: boolean;
+	readonly previousPersisted: boolean;
+	readonly nextPersisted: boolean;
+}
+
+/**
+ * Reconciles the "Enable synchronization" checkbox when a state push does not repopulate the
+ * form: a clean checkbox follows the persisted value (for example after bind/unbind), while an
+ * unsaved user toggle is preserved.
+ */
+export function reconcilePersistedSyncEnabled(input: SyncEnabledReconciliation): boolean {
+	return input.draftValue === input.previousPersisted ? input.nextPersisted : input.draftValue;
+}
+
 export interface StatusTimerScheduler {
 	setTimeout(callback: () => void, delayMs: number): unknown;
 	clearTimeout(handle: unknown): void;
