@@ -144,6 +144,24 @@
   `aria-label` + 数据表承载。响应式要按**卡片容器宽度**而非视口宽度判断（半宽卡在中等窗口就会变窄）。
 - **自审姿势**：浅色/深色 × 420/600/900/1240 预览 + 本机真实 VS Code 截图逐张看；布局与观感问题在交付前修掉。
 
+## P10.5 ECharts 图表动效（2026-12-20，v0.14.0）
+
+- **依赖与打包**：`echarts@^6.1.0` 仅 webview 使用；`echarts/core` 按需注册（CanvasRenderer + BarChart +
+  CustomChart + GridComponent + TooltipComponent）；esbuild 内联进 `dist/webview/main.js`（生产 546 KB /
+  gzip 186 KB）；`vscode:prepublish` 走 `esbuild.js --production`。`verify:vsix` 从“零 runtime 依赖”改为
+  “只允许内联的 echarts”，并把 `THIRD-PARTY-NOTICES.txt`（Apache-2.0 LICENSE + NOTICE）纳入白名单与断言。
+- **稀疏数据零填充**：`snapshot.weekHour.points` 只含活跃格；`expandWeekHourCells` 必须补成 168 格，
+  否则 canvas 只有活跃格（评审拦下的 blocking bug）。单测必须用稀疏输入断言 168 格与索引顺序。
+- **主题重绘**：VS Code 只在主题 kind 变化时翻转 body class；同类主题切换必须靠
+  `window.onDidChangeActiveColorTheme` → `theme` 消息（protocol 新增）重绘，不能只观察 class。
+- **canvas 无障碍**：移除可见 “Show data table” `<details>`；改用 `.visually-hidden` 完整数据表（含零值行）
+  + 周热力图 `.visually-hidden` `role=group` 内 168 个 `role=img` + `aria-label`；tooltip 文本统一走共享
+  `escapeHtml`（ECharts tooltip 用 innerHTML 注入）。
+- **生命周期**：`renderSnapshot` 入口统一 `disposeCharts()`（空快照早退也不能漏）；每图表实例由
+  `mountChart` 统一 ResizeObserver/重绘/dispose；`prefers-reduced-motion: reduce` 关闭 ECharts 与 CSS 动画。
+- **自审**：真实数据多宽度浅/深色静态预览（关闭动画避免 headless 截到中间帧）+ 悬停模拟截图（tooltip 本体）
+  + 稀疏种子数据检查零格 + 远端真实宿主截图；ECharts 渲染首帧后动画帧不稳定，headless 截图要等动画结束或关动画。
+
 ## 常用命令
 
 ```bash

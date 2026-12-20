@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）已交付；P10 其他候选见主计划
-- **版本**：`0.13.3`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
+- **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
+- **版本**：`0.14.0`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
-- **最近合并**：小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
+- **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
 
 ## 领域索引
 
@@ -75,6 +75,24 @@
 - **验证**：真实本地库数据浅色 420/600/700/800/900/1000/1240 预览逐张看；远端真实 VS Code 1.151.1 安装 0.13.2
   + 新 CSS 实机截图（暗色，容器 ~425px 显示 00/02/…）确认；远端宿主套件 611 passing。
 - **交付**：PR #31 → develop `2c34314`；PR #32 → master `f5f9744`（无 tag/Release，按 §6 只随里程碑发布）。
+
+## [2026-12-20] ECharts 图表动效与交互（v0.14.0）
+
+- **用户要求**：统计面板图表静态、只有 “Show data table” 下拉看数据，low；要达到 JetBrains 插件/ctt-web 那种动效与交互。
+- **决策**：新增 `echarts@^6.1.0`（仅 webview，按需注册后 esbuild 内联进 `dist/webview/main.js`；生产 547 KB / gzip 186 KB；
+  Apache-2.0 + 内含 d3 BSD-3-Clause 许可全文随 `THIRD-PARTY-NOTICES.txt` 入 VSIX 并在 `verify:vsix` 断言）。
+  旧 P0 “ECharts 被否决/零运行时依赖”记录在 `techContext.md` 已更新为本次决定及理由。
+- **实现**：`chart-model.ts`（纯：颜色解析/混合、连续色阶 0.45 次幂、方形几何、`expandWeekHourCells` 168 格零填充、
+  tooltip 文本共享 `escapeHtml`）+ `charts.ts`（4 图 ECharts：年热力/周热力/custom series、30 天/小时柱、tooltip 主题表面、
+  悬停阴影、首帧动画、reduced-motion、ResizeObserver 重建）+ `render.ts` 图表宿主与无障碍层 + `theme` 消息
+  （`window.onDidChangeActiveColorTheme`）重绘。可见 “Show data table” 删除，换 `.visually-hidden` 完整数据表（含零值）
+  与周热力图 168 格 `role=img aria-label`。
+- **评审**：logic + standards 两路首轮 CHANGES REQUESTED（零格未展开、空快照未 dispose、同类主题不重绘、许可缺 NOTICE/d3、
+  canvas 无障碍回退、依赖决策缺失、死代码）→ 修复后均 APPROVE。
+- **验证**：远端真实 VS Code 1.151.1 套件 614 passing；真实数据 420/900/1240 浅/深色静态预览 + 悬停 tooltip 模拟 +
+  稀疏种子零格检查 + 远端宿主截图；`package:vsix` + `verify:vsix` 通过（14 entries ≈278 KB）。
+- **教训**：稀疏快照先零填充再渲染；canvas 必须有隐藏文本替代；主题切换靠扩展事件而非 body class；第三方许可需含
+  间接条目（d3）。
 
 ## [2026-12-20] 小时热力图并入两列图表行（v0.13.2）
 

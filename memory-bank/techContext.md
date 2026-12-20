@@ -189,7 +189,7 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 |---|---|
 | SQLite 接入 | 宿主内置 `node:sqlite`（Node 24.18/24.22 均可用，SQLite 3.53/3.54）；**零新增依赖**；不切 WAL；`timeout` + 锁分类；P1 必须 off-main-thread |
 | HTTP/JSON | 全局 `fetch` + `AbortSignal.timeout` + `JSON.parse` 运行时收窄；`redirect: 'error'`；429 头→体→退避（最多 2 次，>60 s 失败）；401/403 终态（403 `AUTH_004` 例外）；404 `COMMON_002` 仅限同步端点自愈且只重试一次；代理在 P6 决策 |
-| 图表 | 零依赖内联 SVG/CSS（CSP 安全、离线、主题变量、文本替代）；ECharts/Chart.js 因体积/许可面被否决 |
+| 图表 | **Apache ECharts 6.1.0**（`echarts/core` 按需注册并打进 `dist/webview/main.js`，离线/CSP 兼容；Apache-2.0 通知随 `THIRD-PARTY-NOTICES.txt` 入 VSIX；2026-12-20 P10.5 用户要求与 ctt-web/JetBrains 同等的动效与交互，取代此前零依赖 DOM/SVG）；分布/摘要仍为原生 DOM/SVG；`chart-model.ts` 纯函数（几何/连续色阶/tooltip 文本）+ `charts.ts` 渲染 |
 | 配置/密钥 | 命名空间 `codeTimeTracker`；同步设置 `application` 作用域；`serverUrl` 规范化（HTTPS 除 loopback；无凭据/查询/片段）；API Key 只存 `context.secrets`；服务端 `keyPrefix`（14 字符）与展示前缀（12 字符）分离 |
 | 日志/错误 | `LogOutputChannel` + `AppError`（code/hint/traceId）+ 脱敏（密钥/头/邮箱/家目录/查询参数）；`traceId` 仅在 `[A-Za-z0-9-]{1,64}` 时保留 |
 | 设备/账号 | `deviceId` = 共享 `app_user.user_id`；`platform` 映射 `macOS`/`Windows`/`Linux`；会话级 `ideName=VSCode`/`ideVersion`；owner 谓词 `(owner_user_id = ? OR owner_user_id IS NULL)`；跨账号绑定受服务端 `DEVICE_001` 限制（撤销不删除，需求报告已起草）；v1 无本地删除（push `deleted=false`） |
@@ -254,7 +254,7 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 |---|---|
 | VSIX 打包 | dev-only `@vscode/vsce` 4.1.1（锁定版本 + `pnpm-workspace.yaml` 放行 `@vscode/vsce-sign` postinstall）；`package:vsix = vsce package --no-dependencies`；VSIX 11 entries（`extension.vsixmanifest`、README/CHANGELOG/LICENSE、`dist/` 3 worker/extension + `dist/webview/{main.js,main.css}`），85,659 bytes |
 | 内容/隐私门 | `verify:vsix` 脚本：文件名/版本匹配、unzip 清单白名单（无 src/out/node_modules/AI/日志）、PEM/令牌/家目录/IP/邮箱扫描（只报位置不回显） |
-| 兼容性 | `engines.vscode ^1.137.0`；宿主套件 1.137.0 / 1.151.0 均 542 passing；零运行时 npm 依赖，无原生模块；Linux/Windows 未实机，VSIX 未签名 |
+| 兼容性 | `engines.vscode ^1.137.0`；宿主套件 1.137.0 / 1.151.0 均 542 passing；扩展宿主零运行时 npm 依赖；webview 只见内联的 echarts（无原生模块）；Linux/Windows 未实机，VSIX 未签名 |
 | 统计面板布局 | 年热力图 = 7 行（周一-first）+ 53 列 + 月/周标签 + 横向滚动；柱图 = 固定高度 HTML 柱 + 25% 网格线 + 节奏刻度（日 5 格/小时 3 格）；周热力图响应式单元（`clamp`）；图表/分布分区网格与主题 surface 卡片；发布证据 `.omp/acceptance/p9-release/screenshots/` |
 | 发布门 | `master` 仅非 AI 提交（PR #22 rebase）；annotated tag `v0.11.0` 指向 `96420c1`；GitHub Release 附 master 提交构建的 VSIX（SHA-256 `a65ad9d0…3e437`） |
 | 已知限制 | 隔离 `HOME` 验收环境无 macOS Keychain → API Key 不跨重启持久化（生产依赖 OS Keychain，单测覆盖 SecretStorage）；Marketplace/Open VSX 不发布 |
@@ -264,6 +264,7 @@ esbuild 的 JSON loader 是内置的，本地统计层一旦 import 即自动内
 - P0：**零新增运行时依赖**。使用宿主内置 `node:sqlite` 与 `fetch`；`better-sqlite3`（Electron ABI/打包风险）、
   WASM SQLite（无文件锁协调）、ECharts 6.1.0 / Chart.js 4.6.3（体积/许可面）均被否决并记录理由。
 - 用户偏好（2026-12-18）：依赖优先采用当前 LTS/稳定版本，避免陈旧依赖。
+- **P10.5（2026-12-20）：新增 1 个运行时依赖 `echarts@^6.1.0`**（仅 webview 使用，esbuild 按需注册内联进 `dist/webview/main.js`，生产 546 KB / gzip 186 KB；离线无网络请求）。候选：echarts 6.1.0（与 ctt-web 同大版本、JetBrains 插件同为 ECharts；Apache-2.0；custom series 方形热力格 + 连续色阶 + tooltip + 动画）、Chart.js 4.x（无等价自定义系列/连续色阶）、手写 DOM（现方案，被用户否决为动效不足）。证据：`pnpm run compile`、`pnpm run compile-tests`、远端真实宿主套件 614 passing、`pnpm run package:vsix`（14 entries，≈277 KB）+ `pnpm run verify:vsix`（含 `THIRD-PARTY-NOTICES.txt` 校验）；决策见 `.omp/design/p10-stats-charts/decisions.md`（本地不提交）。
 - P1：**零新增依赖**；`worker_threads`、`node:sqlite`、内置 esbuild 第二入口。
 - 证据：`bash scripts/preflight.sh --test`（真实宿主 98 passing）、`.omp/acceptance/p1-storage/`（本地不提交）。
 - P2：**零新增依赖**（`randomUUID`、`fs/promises`、`worker_threads` 均为内置）；证据 `bash scripts/preflight.sh --test`（真实宿主 153 passing）、`.omp/acceptance/p2-tracking/`。

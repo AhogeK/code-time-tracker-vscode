@@ -46,10 +46,13 @@
 - 颜色只走 `--vscode-*` 变量（含 `charts.*`、`focusBorder`、`button*`、`inputValidation*`）；组件级变量
   `--ctt-*` 统一映射，禁止亮色硬编码。
 - 地标：`#status` 是持久 `role=status aria-live=polite` 的 visually-hidden 区域；`header/main/footer`
-  为兄弟；标题层级清晰；每个图表有 `<figure>/<figcaption>`、SVG `role=img`/`aria-label`；
-  数据表用 `<details><summary>` 折叠、`th` 带 `scope=col` 与 `scope=row`。
-- 周小时热图：网格 `role=group` + 汇总 `aria-label`，每格 `role=img` + `aria-label`
-  `"Monday 09:00 - 1h 2m"` 与 `title`，不能 `aria-hidden` 掉全部单元格。
+  为兄弟；标题层级清晰；每个图表有 `<figure>/<figcaption>`；canvas 图表宿主 `role=img` + `aria-label`。
+- **无障碍文本替代（P10.5 起）**：可见 “Show data table” `<details>` 已移除（用户要求以 hover tooltip 呈现数值）
+  ——改为 `.visually-hidden` 的完整数据表（`caption` + `th scope=col/row`，覆盖全部行含零值）；周小时热图
+  canvas `aria-hidden="true"`，另给 `.visually-hidden` 的 `role=group` + **168 格** `role=img` + `aria-label`
+  `"Monday 09:00 - 1h 2m"`（含零格），不能只靠 canvas 或只给非零格。
+- Canvas 图表不能跟随 CSS 变量：`--vscode-*` 解析为具体颜色由 `chart-model`/`charts` 使用；主题切换
+  （含同类主题）通过扩展的 `theme` 消息重绘，而非监听 body class。
 - 键盘：loading/error 状态只替换数据区，header 与 Refresh 持久；Retry 点击先聚焦 Refresh 保持焦点；
   focus-visible 轮廓可见；`prefers-reduced-motion: reduce` 关闭动画过渡。
 - 响应式：grid 最小轨道用 `minmax(min(Xrem, 100%), 1fr)`；bar row 用 `minmax(0,1fr) auto` 并允许值

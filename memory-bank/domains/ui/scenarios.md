@@ -24,7 +24,9 @@
 | 面板错误后点 Retry 无反应 | 检查真实点击是否落在按钮；handler `retry()` 调 `requestRefresh` 经 `handleMessage` 触发 `requestLoad`；若数据仍错会再次显示公开错误 | 先确认 `dist/webview/main.js` 是最新构建；`loading`→`snapshot/error` 状态变化；用宿主真实点击验收，AXPress 对 webview 内按钮不保证触发 |
 | 面板显示旧数据后重开/显示 | 单例 reveal 应 `requestLoad`；若在飞则只排一次 rerun | 检查 `StatisticsPanelController.show()`/`refresh()` 的 generation/loadToken；面板 dispose 后应新建 |
 | 字体/布局在窄面板溢出 | 固定 `minmax(16rem,1fr)` 或不可换行 value | 使用 `minmax(min(16rem,100%),1fr)`、bar row `minmax(0,1fr)`、局部 `overflow-x:auto`；200% zoom 与约 700 px 窗口实测 |
-| 周小时热图读屏不可用 | 网格 `role=img` 导致子 cell `aria-hidden`/不可访问 | 网格改 `role=group`，每格 `role=img` + `aria-label`（周几/小时/时长）与 `title`；表格保留 |
+| 周小时热图读屏不可用（DOM 版） | 网格 `role=img` 导致子 cell `aria-hidden`/不可访问 | 网格改 `role=group`，每格 `role=img` + `aria-label`（周几/小时/时长）与 `title`；表格保留 |
+| ECharts canvas 图表读屏不可用 | canvas 内容对 AT 不透明；此前 DOM 每格 `aria-label` 丢失 | 宿主 `role=img` + `.visually-hidden` 完整数据表；周热力图再用 `.visually-hidden` `role=group` + 168 格 `role=img aria-label`（含零格）；`expandWeekHourCells` 零填充稀疏数据 |
+| 主题切换后 canvas 颜色陈旧 | body class 只在主题 kind 变化时翻转，同类主题切换不触发 | 扩展监听 `window.onDidChangeActiveColorTheme` → `theme` 消息 → webview 重绘最后快照 |
 | 项目 tooltip 里 `my_app` 显示成 `my app` | 使用了旧 allowlist 清洗 | 用 `escapeMarkdownInline`（反斜杠转义标点、保留显示文本）；`supportHtml=false`/`isTrusted=false` |
 | 祖先为 1970 边界时快照校验失败 | 严格 parser 拒绝了 `year < 1970` 的 yearly 日期 | `isDateText` 手动校验 4 位年份/闰年/月日（1..9999），允许 1969 溢出日期；加入 `MIN_WALL_CLOCK_MS` 往返测试 |
 

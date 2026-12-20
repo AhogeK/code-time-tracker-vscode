@@ -34,8 +34,10 @@
 | `src/sync/error-classification.ts` | `isTerminalSyncError`（scheduler 复用并再导出；sync-status-model 共用） |
 | `src/webview/main.ts` | `acquireVsCodeApi` 握手，`ready`/`refresh`/`filter` 发送与 loading/snapshot/error 应用（`renderSnapshot` 透传 `projectName`） |
 | `src/webview/protocol.ts` | `WebviewRequestMessage`（含 `filter`）、`ExtensionToWebviewMessage`（snapshot 带 `projectName`）、`parseWebviewMessage`、`parseExtensionMessage`、`normalizeProjectFilter`（三态：字符串/null/undefined）、`MAX_ERROR_MESSAGE_LENGTH=300` |
-| `src/webview/render.ts` | `ProjectFilterBar`（label/input/datalist/Apply/Clear/chip/校验提示，挂在持久 chrome）、`createApp`、`renderLoading`、`renderError`、`renderSnapshot`、八类视图 DOM/SVG 渲染（无 innerHTML） |
-| `src/webview/render-model.ts` | 纯图表数据/标签/百分比/周小时与时段零填充辅助；`buildProjectFilterState`、`collectProjectOptions`（排除 `OTHER_AGGREGATE_LABEL`、上限 `MAX_DISTRIBUTION_ENTRIES-1`）、`buildEmptyStateCopy`（按筛选区分文案）、`buildHeatThresholds`（可见序列最大值四分位）、`heatLevel`（0..4） |
+| `src/webview/render.ts` | `ProjectFilterBar`、`createApp`、`renderLoading`、`renderError`、`renderSnapshot`、摘要/分布 DOM/SVG；图表只输出 `.chart-host[data-chart]` 宿主；`appendVisuallyHiddenTable` 与 `appendWeekHourAccessibilityLayer` 生成无障碍文本替代 |
+| `src/webview/chart-model.ts` | 纯图表逻辑：`parseColor`/`mixColor`/`withAlpha`/`buildHeatScale`/`heatColorFor`（连续色阶）、`buildWeekHourGeometry`/`buildYearGeometry`（方形几何与标签步长）、`expandWeekHourCells`（168 格零填充）、`buildWeekCells`/`buildYearCells`/`buildRecentBarPoints`/`buildHourlyBarPoints`（tooltip 文本，`escapeHtml` 来自 `ui/statistics-html`） |
+| `src/webview/charts.ts` | ECharts 按需注册、`readChartTheme`（解析 `--vscode-*`）、`renderCharts`、`disposeCharts`、ResizeObserver 重建、tooltip 表面、reduced-motion、custom series 渲染（年/周热力图）与柱图 option |
+| `src/webview/render-model.ts` | 剩余纯辅助：`buildYearCalendar`（周列/月刻度/leadingBlanks）、`buildYearlySummaryText`、`buildTimeOfDayBars`、`buildDistributionBars`、`buildProjectFilterState`/`collectProjectOptions`、`buildEmptyStateCopy`、`WEEKDAY_LABELS`/`MONTH_LABELS`（旧热力阈值/柱图/DOM 网格辅助已随 P10.5 删除） |
 | `src/webview/styles.css` | 主题变量、语义布局、折行与窄宽度规则（`@media (max-width: 420px)` 筛选栏换行、`.filter-actions` 保持同排）、reduced-motion |
 | `src/stats/view-snapshot.ts` | `MAX_DISTRIBUTION_ENTRIES=12`、`OTHER_AGGREGATE_LABEL`（导出，聚合标签唯一来源）、`MAX_STREAK_DAYS`、`toViewSnapshot`、`parseSummaryStats`、`parseStatsSnapshot` |
 | `src/common/duration.ts` | `formatClockDuration`、`formatCompactDuration`、`formatPercent`、`escapeMarkdownInline` |
