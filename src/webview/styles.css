@@ -395,6 +395,28 @@ th {
 	gap: 0.55rem;
 }
 
+/* Languages and projects have no fixed row count; keep the cards bounded and scroll inside. */
+.distributions-grid .bar-list {
+	max-height: 26rem;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding-right: 0.35rem;
+	scrollbar-gutter: stable;
+}
+
+.distributions-grid .bar-list::-webkit-scrollbar {
+	width: 8px;
+}
+
+.distributions-grid .bar-list::-webkit-scrollbar-thumb {
+	background: color-mix(in srgb, var(--ctt-fg) 22%, transparent);
+	border-radius: 999px;
+}
+
+.distributions-grid .bar-list::-webkit-scrollbar-thumb:hover {
+	background: color-mix(in srgb, var(--ctt-fg) 34%, transparent);
+}
+
 .bar-row {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
