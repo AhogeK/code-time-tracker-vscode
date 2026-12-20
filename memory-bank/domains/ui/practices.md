@@ -137,6 +137,18 @@
   website?” 确认框（含确切 URL），验收时看该 URL 即可、不必真的打开浏览器；隔离 HOME 下无 Keychain 会弹
   “An OS keyring couldn't be identified…”（属环境限制）。
 
+## 排名分布列表（2026-12-20，v0.15.1）
+
+- **参考 ctt-web**：`../ctt-web/src/features/dashboard/components/RankedDistributionList.vue` 与
+  `useRankedDistribution.ts`。条长按最长行缩放（rank 1 占满轨道）；共享渐变用
+  `container-type: inline-size` + `background-size: 100cqw`；1 行 4 列（name/percent/duration + 轨道）
+  用固定数值列宽对齐；`formatPercent` 精度自适应（至少 2 位，小正数扩展，尾零裁剪，正值不出现 `0.0%`）。
+- **尾部折叠 ≠ 数据截断**：低于 0.1% 的条目合并为 `Others` 行，所有折叠项（名称+百分比）必须保存在
+  该行 title 与 aria-label；`Others` 总和与占比照常计算，也不能与真实名为 `Other` 的语言冲突。
+- **滚动提示**：有界 viewport 只是视图边界；用 `is-scrollable/at-top/at-bottom` 驱动边缘 mask 淡出与
+  `Scroll for more` 提示，footer 显示条目总数。自审必须同时截顶部与滚到底部状态，并检查 hint 消失、
+  折叠行内容、浅/深主题与窄宽。
+
 ## 数据可视化自审（2026-12-20，v0.13.1）
 
 - **色阶必须相对数据分布**：固定绝对阈值（例如 5/30/60 分钟）遇到「平均值」量级（真实峰值 ~93 秒）会把所有

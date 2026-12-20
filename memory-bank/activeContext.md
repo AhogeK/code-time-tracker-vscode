@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.15.0`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
+- **版本**：`0.15.1`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,21 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 排名分布列表重设计（v0.15.1）
+
+- **用户反馈**：百分比不该固定一位小数（会出现 `0.0%`），当前分布列表设计不够好，应参考其他端。
+- **参考**：`../ctt-web` 的 `RankedDistributionList.vue` / `useRankedDistribution.ts` / `percent.ts`：
+  精度自适应（≥2 位，小正数扩展，尾零裁剪，正值永不 `0.0%`）、条长按最长行缩放、共享渐变与 25/50/75%
+  刻度、name/percent/duration 分列、<0.1% 尾部折叠为 `Others` 并在 hover/aria-label 列出全部折叠项、
+  有界 viewport + 边缘淡出 + scroll hint + 计数 footer。
+- **实现**：`formatPercent` 自适应精度；`buildDistributionBars` 产 `barPercent`/`folded`；`render.ts`
+  新行 DOM、`Others` 行 tabindex/title/aria-label、`setupDistributionScrolling` 驱动 mask 与
+  `Scroll for more`；CSS 梯度/刻度/固定数值列宽/滚动条；时段柱同样按最长项缩放。
+- **验证**：`tsc`（扩展 + webview）、ESLint、esbuild 通过；Mocha `duration`+`render-model`+`view-snapshot`
+  25 passing；无头预览（21 语言/16 项目）顶部与滚到底部两态检查；本机安装 0.15.1 重载真实宿主截图确认
+  浅色主题下百分比、缩放条、`29 languages · Scroll for more` 与布局。
+- **交付**：PR #41 → develop `74a59df`；PR #42 → master `1468a59`；无 tag/Release。
 
 ## [2026-12-20] 语言/项目分布取消固定上限（v0.15.0）
 
