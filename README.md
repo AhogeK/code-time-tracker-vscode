@@ -8,7 +8,7 @@ local analytics. It shares its session database, export format and sync protocol
 the [ctt-web dashboard](https://github.com/AhogeK/ctt-web) and the self-hosted
 [ctt-server](https://github.com/AhogeK/ctt-server) — so one coding history carries across IDEs.
 
-**Status:** `v0.15.6` — released 2026-12-20 as a pre-release. Verified on macOS arm64 only; Windows
+**Status:** `v0.15.7` — released 2026-12-20 as a pre-release. Verified on macOS arm64 only; Windows
 and Linux are unverified, and the VSIX is unsigned. `1.0.0` is reserved for the first stable release.
 
 <p align="center">
@@ -45,7 +45,7 @@ Install the released build:
 
 ```bash
 # from the GitHub Release assets of this version
-code --install-extension code-time-tracker-vscode-0.15.6.vsix
+code --install-extension code-time-tracker-vscode-0.15.7.vsix
 ```
 
 Alternatively, in VS Code open **Extensions** → `...` → **Install from VSIX...** and pick the
