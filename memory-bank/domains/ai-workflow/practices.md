@@ -58,7 +58,8 @@ docs(memory-bank): record <记了什么>    # AI 记忆 —— 绝不与代码�
 
 ## master 同步（AGENTS.md §2）
 
-`master` 只收非 AI 内容，且只在里程碑或明确发布阶段同步，不按每个提交/小修同步。
+`master` 只收非 AI 内容；按 AGENTS.md §2 每个可独立验收阶段就开一次 master 交付 PR（不积压多个阶段），
+但 tag 与 GitHub Release 只在里程碑或明确发布阶段产出。
 
 ```bash
 git worktree add .worktrees/master-sync master

@@ -70,7 +70,8 @@
   `memory-bank/` 单独提交）。`.omp/` 不提交。提交后核对 `git show --stat --oneline HEAD`，
   确认路径与顺序；评审修改代码后若版本提交早于新代码，补新的版本提交。
 - **版本**：唯一来源 `package.json` 的 `version`。修复 PATCH+1、功能 MINOR+1、破坏性 MAJOR+1（须评审）；
-  改版本时同步 `CHANGELOG.md`、`README.md` Status 段与硬编码搜索。纯 AI/文档轮不 bump。
+  改版本时同步 `CHANGELOG.md`、`README.md` Status 段与硬编码搜索。纯 AI 记忆/规则轮不 bump（见 §6）；
+  进入发布产物的任何改动都要带一次版本更新（见 §6）。
 - **分支**：AI-only 文档可在 `develop` 直接落盘；非 AI 代码/配置/测试用 `feature/<kebab>`、`fix/<kebab>`、
   `hotfix/<kebab>`、`release/<version>`（仅实际发布时）。主工作树必须留在 `develop`，用于调度、只读检查、
   AI-only 文档与合并；任何实现必须在 `.worktrees/<kebab-purpose>/` 内完成，紧急程度不是例外。
@@ -183,16 +184,17 @@
   ⑤ 用户文档与隐私说明定稿。条件未全部满足不得使用 1.x。
 - **未发布不得伪装成已发布**：发布前不打 tag、不建 GitHub Release（见下条）；CHANGELOG 中未发布的内容
   归入 `## [Unreleased]`，不写成带日期的已发布版本，也不链接到不存在的 release。
-- **版本显示必须无歧义**：README、CHANGELOG、扩展内展示的版本号与 `package.json` 一致，并标明
-  「已发布 / 未发布」；宿主版本（如 VS Code `1.x`）不得出现在会被读成本扩展版本的位置（hero 徽标、
+- **版本显示必须无歧义**：README、CHANGELOG 与 hero 徽标展示的版本号与 `package.json` 一致，并标明
+  「已发布 / 未发布」；扩展内（如诊断报告）只展示 `package.json` 的版本号——发布状态是仓库事实，写在
+  文档里，不写进产物；宿主版本（如 VS Code `1.x`）不得出现在会被读成本扩展版本的位置（hero 徽标、
   标题附近、状态行）。`scripts/preflight.sh` 校验 README、hero 与 CHANGELOG 中的版本与
-  `package.json` 一致。
+  `package.json` 一致，并校验 hero 源文件与渲染图一致（`pnpm run render:hero`）。
 - **tag 与 GitHub Release 只在正式发布时创建**（计划或用户明确宣布的里程碑/正式版）。开发未完结期间
   每个阶段只做 master 交付 PR + 版本号提交，**不得**顺手打 tag、建 GitHub Release 或写发布说明——
   2026-12-20 曾为 P9/v0.11.0～v0.13.2 提前打了 5 个 release，被用户指出后全部删除。
-- **发布按里程碑汇总，不随小修小补发版**：修复、小改动先并入 master 与 CHANGELOG 累积，等计划/用户
-  宣布的里程碑或正式发布窗口再统一打 tag、写 Release 说明与产物；**禁止**修一个小 bug、合一个 PR 就
-  立刻发一份 Release（2026-12-20 用户明确要求）。
+- **发布按里程碑汇总，不随小修小补发版**：修复、小改动按 §2 每个可独立验收阶段立即开 master 交付 PR
+  并在 CHANGELOG 累积，等计划/用户宣布的里程碑或正式发布窗口再统一打 tag、写 Release 说明与产物；
+  **禁止**修一个小 bug、合一个 PR 就立刻发一份 Release（2026-12-20 用户明确要求）。
 - 扩展正式发布前跑 `pnpm run package` 并验证产物可加载；发布记录须写镜像/产物版本、验收证据与回滚方式（如适用）。
 - `docs/` 面向用户的英文文档与 README/CHANGELOG 保持同步；AI 计划与报告不得写入 `docs/`。
 - 密钥、令牌、chat id、宿主地址与部署定位事实不得进入公开文档、提交、PR 或 AI 记忆；发现泄漏先停止扩散，
