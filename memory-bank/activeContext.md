@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、**热力图相对色阶与满宽修复**（v0.13.1）已交付；P10 其他候选见主计划
-- **版本**：`0.13.1`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付 + tag `v0.13.1` + GitHub Release 附 VSIX）
+- **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）已交付；P10 其他候选见主计划
+- **版本**：`0.13.2`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付 + tag `v0.13.2` + GitHub Release 附 VSIX）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
-- **最近合并**：热力图修复 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）、tag `v0.13.1` + Release；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）、tag `v0.13.0` + Release。
+- **最近合并**：小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）、tag `v0.13.2` + Release；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）、tag `v0.13.1` + Release；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）、tag `v0.13.0` + Release。
 
 ## 领域索引
 
@@ -55,6 +55,18 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 小时热力图并入两列图表行（v0.13.2）
+
+- **用户反馈**：v0.13.1 把小时热力图拉成满宽后，44px 大方格「这么大也不好看，跟别的图表格格不入」。
+- **修复**：`render.ts` 布局改为 Summary → Yearly（通栏）→ Coding Activity (Last 30 Days)（通栏）→
+  `charts-grid` 两列 [Weekly Coding Activity by Hour | Average Hourly Coding Duration] → 分布三列。
+  小时热力图在半宽卡片里自然落到 ~21px 方格（与年热力图 ~17px 同量级）；小时标签改用容器查询
+  `@container (max-width: 420px)`（`.heatmap-scroll` 已是 `container-type: inline-size`）隐藏隔列，
+  不再依赖视口宽度（半宽卡在中等窗口就会变窄）。
+- **验证**：真实本地库数据浅色 900/1240 预览自审；远端真实 VS Code 1.151.1 宿主套件 **611 passing**；
+  master `88fb181` 构建 VSIX（97.21 KB，SHA-256 `7d64ac54…`）并装进本机 VS Code。
+- **教训**：图表不是越宽越好；先看它与相邻图表的体量感（JetBrains 插件同类图也是 ~840px 宽卡片、~24px 格）。
 
 ## [2026-12-20] 热力图修复：相对色阶 + 小时热力图满宽（v0.13.1）
 
