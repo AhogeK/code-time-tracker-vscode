@@ -56,11 +56,11 @@
 
   <g>
     <rect x="56" y="250" width="112" height="32" rx="16" fill="#111C31" stroke="#26364F"/>
-    <text x="112" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#7DD3FC">v0.15.5</text>
+    <text x="112" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#7DD3FC">v0.15.6</text>
   </g>
   <g>
     <rect x="180" y="250" width="132" height="32" rx="16" fill="#111C31" stroke="#26364F"/>
-    <text x="246" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#94A3B8">Unreleased</text>
+    <text x="246" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#94A3B8">Pre-release</text>
   </g>
   <g>
     <rect x="324" y="250" width="174" height="32" rx="16" fill="#111C31" stroke="#26364F"/>
