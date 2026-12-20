@@ -2,7 +2,7 @@
   "name": "code-time-tracker-vscode",
   "displayName": "Code Time Tracker",
   "description": "Automatically tracks your coding time and provides comprehensive analytics to help you understand your development patterns and improve productivity.",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "publisher": "AhogeK",
   "license": "MIT",
   "repository": {
