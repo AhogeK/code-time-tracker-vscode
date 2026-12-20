@@ -505,7 +505,7 @@ details[open] summary {
 
 .week-grid {
 	width: 100%;
-	min-width: 0;
+	min-width: 22rem;
 	display: flex;
 	flex-direction: column;
 	gap: clamp(2px, 0.25vw, 4px);
@@ -558,10 +558,16 @@ details[open] summary {
 	font-variant-numeric: tabular-nums;
 }
 
-/* The heatmap well is a size container: hide every other hour label when the grid gets too
-   narrow for all 24 labels to stay legible (half-width card at medium viewports, narrow panels). */
-@container (max-width: 420px) {
+/* The heatmap well is a size container: thin out the hour labels by the grid's own width so
+   every 24 labels stay legible in a half-width card and in narrow panels. */
+@container (max-width: 480px) {
 	.week-hour-labels .week-hour:nth-child(even) {
+		visibility: hidden;
+	}
+}
+
+@container (max-width: 300px) {
+	.week-hour-labels .week-hour:nth-child(4n + 3) {
 		visibility: hidden;
 	}
 }
