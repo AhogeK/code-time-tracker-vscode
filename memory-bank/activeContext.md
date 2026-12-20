@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.15.5`（`package.json`；`CHANGELOG`、`README` Status、hero 徽标已同步；master 交付完成（PR #52 / #54）；开发期不创建 tag/Release）
+- **版本**：`0.15.7`（`package.json`；`CHANGELOG`、`README` Status、hero 徽标已同步；master 交付 PR #57 / merge `d29b197`；v0.15.6 与 v0.15.7 为预发布 tag + GitHub Release；Marketplace 上传 0.15.7 后状态 Verifying）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,23 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] Marketplace 上架修复（v0.15.7）
+
+- **事实**：向 VS Code Marketplace 上传 `code-time-tracker-vscode-0.15.6.vsix` 被拒，提示
+  `This extension display name is taken`——`JehanKandy.codetimetracker` 已占用显示名 "Code Time Tracker"。
+- **改动**：`package.json` 的 `displayName` 改为 **"Code Time Tracker for VS Code"**（与 README、CONTRIBUTING 用语一致）；
+  扩展 id `AhogeK.code-time-tracker-vscode` 与所有命令标题不变。版本、CHANGELOG、README Status、hero 徽标一并到 0.15.7。
+- **交付**：develop `798aded`（fix）+ `ea74ab3`（bump）；master PR #57 / merge `d29b197`；annotated tag `v0.15.7` +
+  GitHub Release（预发布，附 `code-time-tracker-vscode-0.15.7.vsix`，SHA-256 `9969f79a…`）。
+- **发布渠道现状**：VS Code Marketplace publisher `AhogeK`（`publisher` id 与 package.json 一致）已创建，
+  Marketplace 发布者协议已签，0.15.7 经管理页 “New extension → Visual Studio Code” 上传，等待自动验证；
+  这是 VS Code 本体搜索/安装所用的注册表。Open VSX（VSCodium/Cursor 等分支使用的注册表）已签 Publisher Agreement
+  并建好 namespace `AhogeK`，尚未发布（生成 access token 后 `npx ovsx publish <vsix> --pat <token>`）。
+- **工具教训**：`CONTRIBUTING.md` 写的 `pnpm run package:vsix -- --githubBranch master` 在 pnpm 10+ 会把 `--`
+  传给 vsce（报 `Invalid version --githubBranch`），正确写法是 `pnpm run package:vsix --githubBranch master`；
+  该行文档待修正。`opencli browser upload` 对 `display:none` 的 file input 报 CDP `Not allowed`，改用点击上传区域 +
+  原生 Open 对话框（computer AX，Cmd+Shift+G 输入路径）成功。
 
 ## [2026-12-20] 版本显示落地与门禁固化（v0.15.4 / v0.15.5）
 
