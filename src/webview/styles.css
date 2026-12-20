@@ -297,13 +297,17 @@ figure figcaption {
 
 @media (min-width: 700px) {
 	.distributions-grid {
-		grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 
 figure.card {
 	display: flex;
 	flex-direction: column;
+}
+
+.distributions-grid figure.card {
+	container-type: inline-size;
 }
 
 .heatmap-scroll {
@@ -523,58 +527,98 @@ th {
 	min-width: 3px;
 }
 
-.bar-tick {
-	position: absolute;
-	top: 50%;
-	width: 1px;
-	height: 0.7rem;
-	transform: translateY(-50%);
-	background: color-mix(in srgb, var(--ctt-bg) 72%, transparent);
-	z-index: 1;
+@container (min-width: 26rem) {
+	.bar-row {
+		grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) 4rem 5.8rem;
+		grid-template-areas: 'name track percent duration';
+		gap: 0.55rem;
+		align-items: center;
+	}
 }
 
-.bar-tick.tick-25 {
-	left: 25%;
+.time-strip {
+	display: flex;
+	height: 0.9rem;
+	border-radius: 999px;
+	overflow: hidden;
+	background: color-mix(in srgb, var(--ctt-fg) 10%, transparent);
 }
 
-.bar-tick.tick-50 {
-	left: 50%;
+.time-seg {
+	flex: 0 1 0;
+	min-width: 0;
 }
 
-.bar-tick.tick-75 {
-	left: 75%;
+.time-night {
+	--time-color: var(--ctt-purple);
 }
 
-.bar-track.time-night .bar-fill {
-	background-image: linear-gradient(
-		90deg,
-		color-mix(in srgb, var(--ctt-purple) 58%, var(--ctt-surface)),
-		var(--ctt-purple)
-	);
+.time-morning {
+	--time-color: var(--ctt-yellow);
 }
 
-.bar-track.time-morning .bar-fill {
-	background-image: linear-gradient(
-		90deg,
-		color-mix(in srgb, var(--ctt-yellow) 58%, var(--ctt-surface)),
-		var(--ctt-yellow)
-	);
+.time-daytime {
+	--time-color: var(--ctt-orange);
 }
 
-.bar-track.time-daytime .bar-fill {
-	background-image: linear-gradient(
-		90deg,
-		color-mix(in srgb, var(--ctt-orange) 58%, var(--ctt-surface)),
-		var(--ctt-orange)
-	);
+.time-evening {
+	--time-color: var(--ctt-accent);
 }
 
-.bar-track.time-evening .bar-fill {
-	background-image: linear-gradient(
-		90deg,
-		color-mix(in srgb, var(--ctt-accent) 58%, var(--ctt-surface)),
-		var(--ctt-accent)
-	);
+.time-seg {
+	background: var(--time-color);
+}
+
+.time-legend {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+	gap: 0.85rem 1.25rem;
+	margin-top: 1rem;
+}
+
+.time-legend-item {
+	min-width: 0;
+}
+
+.time-legend-head {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-width: 0;
+	font-size: 0.84em;
+	font-weight: 600;
+}
+
+.time-swatch {
+	width: 0.55rem;
+	height: 0.55rem;
+	border-radius: 2px;
+	background: var(--time-color);
+	flex: none;
+}
+
+.time-legend-name {
+	white-space: nowrap;
+}
+
+.time-legend-range {
+	color: var(--ctt-muted);
+	font-weight: 400;
+	font-size: 0.92em;
+	white-space: nowrap;
+}
+
+.time-legend-percent {
+	margin-top: 0.25rem;
+	font-size: 1.08em;
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+}
+
+.time-legend-duration {
+	color: var(--ctt-muted);
+	font-size: 0.8em;
+	font-variant-numeric: tabular-nums;
 }
 
 .distribution-footer {
