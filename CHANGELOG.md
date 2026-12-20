@@ -5,6 +5,15 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2026-12-20
+
+### Changed
+
+- **Language and Project distributions show every entry.** They have no fixed cardinality, so the
+  view snapshot no longer caps them at 12 entries or merges the tail into a synthetic `Other`
+  bucket. Each distribution card keeps a bounded height with an internal scrollbar (with a visible
+  scrollbar), and the project filter suggestions now include every project name.
+
 ## [0.14.2] - 2026-12-20
 
 ### Fixed
