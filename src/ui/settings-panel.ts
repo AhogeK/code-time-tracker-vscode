@@ -216,7 +216,7 @@ export class SettingsPanelController {
 
 	private async performBind(apiKey: string): Promise<ActionOutcome> {
 		await this.options.bindApiKey(apiKey);
-		return { ok: true, message: BIND_SUCCESS_MESSAGE };
+		return { ok: true, message: BIND_SUCCESS_MESSAGE, bumpFormRevision: true };
 	}
 
 	private async performUnbind(): Promise<ActionOutcome> {
@@ -224,7 +224,7 @@ export class SettingsPanelController {
 			return { ok: false, message: '', canceled: true };
 		}
 		await this.options.unbindApiKey();
-		return { ok: true, message: UNBIND_SUCCESS_MESSAGE };
+		return { ok: true, message: UNBIND_SUCCESS_MESSAGE, bumpFormRevision: true };
 	}
 
 	private async performSyncNow(): Promise<ActionOutcome> {
