@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.15.2`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
+- **版本**：`0.15.3`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,19 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 扩展统一图标（v0.15.3）
+
+- **用户要求**：把 Code Time Tracker 插件族的统一图标做进 VS Code 扩展。
+- **来源**：`../code-time-tracker/src/main/resources/META-INF/pluginIcon.svg`（与 ctt-web favicon 同一图标）。
+  该 SVG 的线性渐变原为 objectBoundingBox，纯水平线 stroke 在 Chromium 下不显示；副本改为
+  `gradientUnits="userSpaceOnUse"`（0..40）后代码行可见。
+- **实现**：`images/icon.svg` + 128×128 透明 PNG `images/icon.png`（Chrome headless 渲染）；
+  `package.json` 增加 `"icon": "images/icon.png"`；`verify-vsix.sh` 允许 `extension/images/*`、要求
+  icon.png、断言 `pkg.icon` 与 PNG 签名/128×128 尺寸。
+- **验证**：图标 128px/384px 自审；`tsc`、ESLint、esbuild 通过；master 构建 VSIX 0.15.3（16 files）
+  `verify:vsix` 通过并列出 `extension/images/icon.png` / `icon.svg`；本机已安装 0.15.3。
+- **交付**：PR #45 → develop `7654389`；PR #46 → master `38afb62`；无 tag/Release。
 
 ## [2026-12-20] 分布行组成修复：两列排名列表 + 整日时段胶囊（v0.15.2）
 
