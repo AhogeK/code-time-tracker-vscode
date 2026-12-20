@@ -5,6 +5,14 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.3] - 2026-12-20
+
+### Added
+
+- **Unified extension icon.** The Code Time Tracker brand icon (shared with the JetBrains plugin and
+  ctt-web) is now declared in `package.json` as `images/icon.png` (128×128 PNG), shipped in the
+  VSIX and enforced by `verify:vsix`.
+
 ## [0.15.2] - 2026-12-20
 
 ### Changed
