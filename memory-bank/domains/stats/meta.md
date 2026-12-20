@@ -25,12 +25,12 @@
 | `src/stats/intervals.ts` | 唯一 `mergeIntervals`/`calculateMergedDurationMs`、clip、按天/小时切片（相邻区间保持分离，严格 `<`） |
 | `src/stats/models.ts` | `StatsRow`/`SessionFact` 与 8 类视图类型、`StatsSnapshot` |
 | `src/stats/statistics.ts` | 输入硬化、8 类视图、`computeStatsSnapshot` |
-| `src/stats/view-snapshot.ts` | UI 传输有界快照 `toViewSnapshot` + 严格 `parseSummaryStats`/`parseStatsSnapshot`（分布 ≤12、总和守恒、四位日历年份 1..9999） |
+| `src/stats/view-snapshot.ts` | UI 传输快照 `toViewSnapshot`（完整保留无上限的语言/项目分布）+ 严格 `parseSummaryStats`/`parseStatsSnapshot`（固定视图数组边界、四位日历年份 1..9999） |
 | `src/stats/vscode-language-display.ts` | 仅展示的 VS Code 语言映射（`plaintext→Text`、`notebook/scminput→Other`） |
 | `src/language/language-vocabulary.ts` | 服务端词表 v2 镜像：`normalize`/`lookup`/`danglingAliases` |
 | `src/common/local-date-time.ts` | 存储与统计共用的本地日期时间语法解析 |
 | `src/storage/repositories.ts` | `listSessionFactsForStats` / `buildSessionFactsForStatsStatement`（可选精确 `projectName` 参数绑定过滤） |
-| `src/storage/{client,params,protocol,worker}.ts` | `computeStatsSnapshot(owner, nowMs)` 与 P4 有界接口 `computeStatsSummary`/`computeStatsViewSnapshot`（含可选 `projectName`） |
+| `src/storage/{client,params,protocol,worker}.ts` | `computeStatsSnapshot(owner, nowMs)` 与消费接口 `computeStatsSummary`/`computeStatsViewSnapshot`（含可选 `projectName`） |
 
 ## 元语
 

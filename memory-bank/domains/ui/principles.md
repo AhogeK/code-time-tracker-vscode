@@ -32,9 +32,10 @@
 - **消息 fail-closed**：Webview→扩展仅 `{type:'ready'}` / `{type:'refresh'}` 精确键；扩展→Webview
   仅 `{type:'loading'}` / `{type:'snapshot', snapshot, generatedAtMs}` / `{type:'error', code, message}`；
   非 plain object、额外键、原型键、未知 code、超长/控制字符 error、畸形快照一律丢弃（不渲染部分数据）。
-- **有界传输**：`toViewSnapshot` 把 languages/projects 裁剪到 12 项（`Other` 合并剩余秒数，总和守恒）；
-  严格解析器逐层重建 DTO，校验数组长度/安全整数/名称长度/日期日历合法性（允许 1969 年溢出日期以
-  覆盖 `MIN_WALL_CLOCK_MS` 的 yearly 窗口）；最大基数序列化断言 `<48 KiB`。
+- **分布无上限 + 有界布局**：languages/projects 条目数不设上限，`toViewSnapshot` 保留每一项（不聚合
+  合成 `Other`）；严格解析器逐层重建 DTO，校验固定视图数组长度/安全整数/名称长度/日期日历合法性
+  （允许 1969 年溢出日期以覆盖 `MIN_WALL_CLOCK_MS` 的 yearly 窗口）。UI 用有界高度的内部滚动列表
+  承载无上限分布，不预设行数。
 - **无 DOM 注入**：渲染只用 `createElement`/`createElementNS`/`textContent`/属性；eslint 禁止
   `innerHTML`/`outerHTML`/`insertAdjacentHTML`/`srcdoc`/`eval`/`new Function`/`window.open`/
   location 赋值与 assign/replace/`javascript:` 字面量与模板串。

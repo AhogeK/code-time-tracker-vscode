@@ -12,7 +12,7 @@
 | `src/stats/intervals.ts` | `mergeIntervals`、`calculateMergedDurationMs`、`clipIntervals`、`splitByLocalDay`、`splitByHour`、`DaySegment`/`HourSegment` |
 | `src/stats/models.ts` | `StatsRow`、`SessionFact`、`SummaryStats`、`DailyPoint`、`YearlyActivityStats`、`RecentActivityStats`、`StreakStats`、`WeekHourStats`、`HourlyStats`、`DistributionEntry`、`StatsSnapshot` |
 | `src/stats/statistics.ts` | `parseSessionFacts`、`computeSummary`、`computeDailyActivity`、`computeStreaks`、`computeYearlyActivity`、`computeRecentActivity`、`computeWeekHourDistribution`、`computeHourlyDistribution`、`computeLanguageDistribution`、`computeProjectDistribution`、`computeTimeOfDayDistribution`、`computeStatsSnapshot` |
-| `src/stats/view-snapshot.ts` | `MAX_DISTRIBUTION_ENTRIES=12`、`toViewSnapshot`、`parseSummaryStats`、`parseStatsSnapshot`（严格 fail-closed） |
+| `src/stats/view-snapshot.ts` | `toViewSnapshot`（无上限分布完整保留）、`parseSummaryStats`、`parseStatsSnapshot`（严格 fail-closed） |
 | `src/stats/vscode-language-display.ts` | `VSCODE_LANGUAGE_DISPLAY_MAP`、`normalizeDisplayLanguage`（仅 unknown 生效） |
 | `src/language/language-vocabulary.ts` | `LanguageVocabularyNormalizer`：`lookup`/`normalize`/`danglingAliases`/`loadVocabulary` |
 | `src/storage/repositories.ts` | `buildSessionFactsForStatsStatement(owner, projectName?)`、`listSessionFactsForStats(db, owner, projectName?)` |

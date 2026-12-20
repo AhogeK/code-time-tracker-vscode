@@ -18,7 +18,8 @@
   `statistics-html.ts` CSP/模板与 `protocol.test.ts`。
 - 新命令：在 `commands.ts` 增加 ID + 注册 + `CONTRIBUTED_COMMAND_IDS` + `package.json` 同步；
   菜单项保持静态 `id`/`action`；settings 键值只允许白名单并由纯函数选择 workspace/Global。
-- 生成视图快照时用 `toViewSnapshot`/严格 parser；不要让未裁剪的分布/原始对象直接进入 webview 消息。
+- 生成视图快照时用 `toViewSnapshot`/严格 parser；原始对象不得直接进入 webview 消息。语言/项目分布
+  不设条目上限，UI 用有界高度的内部滚动列表承载，不聚合造假的 `Other`、不预设最大行数。
 - Webview 只能通过 `createElement`/`createElementNS`、`textContent`、属性设置；不要引入任何 DOM
   注入 API；eslint 对 `src/webview/**` 有额外守卫，保持其可解析且规则完整。
 
@@ -41,7 +42,8 @@
 
 - 纯协议/模型测试不依赖宿主；controller 测试用注入 scheduler/provider/surface 验证时序、generation、
   waiter、timer 和 disposer；`package.json` 命令表与 `CONTRIBUTED_COMMAND_IDS` 用单测比对。
-- 快照 parser 测试包含原型键/额外键/边界数组/闰年日期/`MIN_WALL_CLOCK_MS` 往返与 <48 KiB 序列化上限。
+- 快照 parser 测试包含原型键/额外键/固定视图边界数组/闰年日期/`MIN_WALL_CLOCK_MS` 往返；语言/项目
+  用大基数列表验证完整往返、不截断、不聚合。
 - 宿主测试文件里的假路径/假 token 必须避开 `scripts/preflight.sh` 隐私扫描的 pattern（尤其
   家目录绝对路径、长 API key/token 前缀、JWT、长 `Bearer`、邮箱、`-100<长数字>`）。注入值与断言检查值
   必须一致，否则断言是空断言。

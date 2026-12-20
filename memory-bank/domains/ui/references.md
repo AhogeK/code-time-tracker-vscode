@@ -39,7 +39,7 @@
 | `src/webview/charts.ts` | ECharts 按需注册、`readChartTheme`（解析 `--vscode-*`）、`renderCharts`、`disposeCharts`、ResizeObserver 重建、tooltip 表面、reduced-motion、custom series 渲染（年/周热力图）与柱图 option |
 | `src/webview/render-model.ts` | 剩余纯辅助：`buildYearCalendar`（周列/月刻度/leadingBlanks）、`buildYearlySummaryText`、`buildTimeOfDayBars`、`buildDistributionBars`、`buildProjectFilterState`/`collectProjectOptions`、`buildEmptyStateCopy`、`WEEKDAY_LABELS`/`MONTH_LABELS`（旧热力阈值/柱图/DOM 网格辅助已随 P10.5 删除） |
 | `src/webview/styles.css` | 主题变量、语义布局、折行与窄宽度规则（`@media (max-width: 420px)` 筛选栏换行、`.filter-actions` 保持同排）、reduced-motion |
-| `src/stats/view-snapshot.ts` | `MAX_DISTRIBUTION_ENTRIES=12`、`OTHER_AGGREGATE_LABEL`（导出，聚合标签唯一来源）、`MAX_STREAK_DAYS`、`toViewSnapshot`、`parseSummaryStats`、`parseStatsSnapshot` |
+| `src/stats/view-snapshot.ts` | `MAX_STREAK_DAYS`、`toViewSnapshot`（完整保留无上限分布）、`parseSummaryStats`、`parseStatsSnapshot` |
 | `src/common/duration.ts` | `formatClockDuration`、`formatCompactDuration`、`formatPercent`、`escapeMarkdownInline` |
 | `src/common/project-name.ts` | `MAX_PROJECT_NAME_LENGTH=255`：webview 筛选输入/协议校验与 storage 项目名边界的唯一来源 |
 
@@ -72,8 +72,9 @@
   `{type:'snapshot', snapshot: StatsSnapshot, generatedAtMs: number, projectName: string | null}`（缺
   `projectName` 视为无效消息）| `{type:'error', code: AppErrorCode | 'UNKNOWN', message: string}`。
 - CSP：`default-src 'none'; base-uri 'none'; form-action 'none'; style-src ${cspSource}; script-src 'nonce-${nonce}';`
-- 快照：`toViewSnapshot` 只裁剪 `languages`/`projects` 至 12 项（`Other` 聚合剩余秒数）；严格 parser 拒绝
-  未知/原型键、非 plain object、非法数字/数组长度/日期/名称；`MIN_WALL_CLOCK_MS`=0 时允许 1969 年日期。
+- 快照：`toViewSnapshot` 完整保留无上限的 `languages`/`projects`（不截断、不合成 `Other`）；严格 parser
+  拒绝未知/原型键、非 plain object、非法数字/固定视图数组长度/日期/名称；`MIN_WALL_CLOCK_MS`=0 时
+  允许 1969 年日期。分布列表用 `.distributions-grid .bar-list` 有界高度内部滚动（可见滚动条）。
 - 边界：状态栏周期边界用真实 epoch；统计 RPC `nowMs` 用 `toWallClockMs(new Date())`；`generatedAtMs`
   用真实 `Date.now()`。
 
@@ -90,14 +91,14 @@
 | `src/test/statistics-html.test.ts` | CSP 精确指令、nonce 唯一、无远程/inline/unsafe、属性转义 |
 | `src/test/statistics-panel.test.ts` | 单例/reveal/handshake、generation/stale、单飞队列、错误公开文案、dispose/用户关闭重开、随机 nonce；项目筛选经 provider 传递（未筛选传 `undefined`）、`ready`/`refresh` 保留筛选、关闭重置、在途切换只发布最新筛选的快照 |
 | `src/test/protocol.test.ts` | webview/extension 消息精确键、原型键、错误长度/控制字符、快照解析拒绝；`filter` 请求与 `snapshot.projectName` 必需、`normalizeProjectFilter` 三态与 255/256 边界、非 plain object 拒绝 |
-| `src/test/view-snapshot.test.ts` | 分布裁剪/Other 合并/总和守恒、严格 parser、最小墙钟边界往返、≤48 KiB |
+| `src/test/view-snapshot.test.ts` | 无上限分布完整保留（不合成 Other）、严格 parser、最小墙钟边界往返、600 项分布往返 |
 | `src/test/extension.test.ts` | 注册命令、隔离 DB、`refreshStatisticsSurfaces` 双 surface/disabled 路径 |
 | `src/test/settings-panel.test.ts` | 设置面板单飞/busy/result 顺序、`formRevision`（ready/save/Reset 递增；bind/unbind 不递增）、校验先于持久化、probe 原因映射、dispose/迟到丢弃、stale state 丢弃 |
 | `src/test/settings-protocol.test.ts` | 双向精确键/原型键/控制字符/整数边界；state 方向长 URL 可解析、输入方向拒绝；result/busy 形状 |
 | `src/test/settings-render-model.test.ts` | 标签文案、key 前缀/设备 pill、同步状态行、transient timer、`shouldPopulateForm`、`reconcilePersistedSyncEnabled` |
 | `src/test/settings-actions.test.ts` | 草稿校验（URL/间隔/空闲阈值/周期）、保存 patch 与目标 |
 | `src/test/settings-html.test.ts` | 设置页 CSP 精确指令、nonce、无远程/inline/unsafe、转义 |
-| `src/test/render-model.test.ts` | 图表建模/零填充/标签/百分比；筛选标签文案、建议列表排除 `Other` 聚合并按当前未筛选分布替换、按筛选区分的空状态文案 |
+| `src/test/render-model.test.ts` | 图表建模/零填充/标签/百分比；筛选标签文案、建议列表包含全部项目（不设上限）并按当前未筛选分布替换、按筛选区分的空状态文案 |
 | `src/test/logger.test.ts` | 日志脱敏、缓冲环形/容量/600 截断、注入时钟、`errorLogTag` |
 | `src/test/redact.test.ts` | key/headers/email/家目录/查询/JSON/URL/标签 ID/UUID（保留 `traceId=`） |
 | `src/test/diagnostics.test.ts` | 诊断格式、允许列表、派生文案、时间戳校验、脱敏与 16k 上限、哨兵排除 |

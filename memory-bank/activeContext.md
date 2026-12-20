@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.14.2`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
+- **版本**：`0.15.0`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,17 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 语言/项目分布取消固定上限（v0.15.0）
+
+- **用户指出**：语言和项目数量没有上限，不能按固定行数/固定卡片设计（截图里尾部被聚合进 `Other`）。
+- **改造**：移除 `toViewSnapshot` 的 12 项裁剪与合成 `Other` 聚合；解析器允许语言/项目任意长度并完整
+  往返；项目筛选建议不再限 11 项；三个分布卡片改为有界高度（`max-height: 26rem`）内部滚动列表并显示
+  可见滚动条，Time of Day 卡片按内容高度。
+- **验证**：`tsc`（扩展 + webview）、ESLint、esbuild 通过；Mocha `view-snapshot` + `render-model` 20 passing；
+  无头预览 30 语言/40 项目：页面 `scrollHeight` 与 footer 一致，列表内部可滚、卡片高度 389/389/184px；
+  本机安装 0.15.0 重载后真实宿主显示完整列表（截图为浅色主题）。
+- **交付**：PR #39 → develop `dd83872`；PR #40 → master `32f8163`；无 tag/Release。
 
 ## [2026-12-20] 分布卡片被拉伸到最高列表（v0.14.2）
 

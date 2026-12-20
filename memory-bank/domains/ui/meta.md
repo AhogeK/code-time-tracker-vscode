@@ -32,7 +32,7 @@ stats-provider/public-errors/sync-status-model/observability-commands）、`src/
 | `src/ui/statistics-panel.ts` | 单例 WebviewPanel 控制器、消息握手、单飞/排队、清理 |
 | `src/ui/public-errors.ts` | `AppError` → 固定公开文案，永不转发原始 message/path/token |
 | `src/webview/*` | 浏览器侧 IIFE：协议解析、render-model、DOM 渲染、主题/响应式 CSS |
-| `src/stats/view-snapshot.ts` | 视图快照裁剪（分布 ≤12）、严格 fail-closed 校验器 |
+| `src/stats/view-snapshot.ts` | 视图快照复制（完整分布，不截断）、严格 fail-closed 校验器 |
 | `src/common/duration.ts` | `00:00:00` / compact 时长、百分比、`escapeMarkdownInline` |
 | `src/common/logger.ts` | `createLogger(channel,{buffer,now})`、`createLogBuffer`（默认 200 条/600 字符）、`errorLogTag` |
 | `src/common/redact.ts` | `redactSecrets`：key/Authorization/Bearer/email/家目录/URL/标签 ID/UUID（保留 `traceId=`） |
@@ -45,7 +45,7 @@ stats-provider/public-errors/sync-status-model/observability-commands）、`src/
 | 术语 | 含义 |
 |---|---|
 | wall-clock ms vs real epoch | RPC `nowMs` 是 naive 本地墙钟 ms（`toWallClockMs(new Date())`）；周期边界/定时器和面板 `generatedAtMs` 用真实 epoch（`Date.now()`），每处约定见 [`principles.md`](./principles.md) |
-| view snapshot | 面板传输用的有界快照：原 P3 快照不变，语言/项目分布裁剪到 12 项并聚合 `Other`，总和守恒 |
+| view snapshot | 面板传输用的快照：原 P3 快照不变，语言/项目分布完整保留（不设条目上限、不聚合 `Other`） |
 | public failure | 由 `AppErrorCode` 映射的固定英文文案（≤160 字符），供 tooltip/webview/对话框使用 |
 | generation | `StatusBarController` 的单调版本号；触发刷新即递增，旧在飞结果不得写 UI 或记录健康日志 |
 
