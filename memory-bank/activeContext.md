@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.15.3`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
+- **版本**：`0.15.4`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,19 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 版本显示与版本策略（v0.15.4）
+
+- **事实**：扩展当前版本 `0.15.4`（`package.json`），**从未发布**——仓库无 tag、无 GitHub Release，也未上架
+  Marketplace/Open VSX。此前 CHANGELOG 把每个内部版本写成带日期的「已发布」条目并链接到不存在的 release，
+  属于失真，本轮已修正。
+- **本轮改动**：README hero 徽标改为 `v0.15.4` + `Unreleased` + `VS Code 1.137+`（此前只显示宿主要求
+  `VS Code ^1.137.0`，会被读成本扩展的 1.x 版本）；README 增加 Status 行；CHANGELOG 改为 `## [Unreleased]`
+  统辖全部条目并删除失效发布链接。
+- **版本策略（用户 2026-12-20 定）**：每次进入发布产物的交付都要有版本更新，更新哪一位由内容决定
+  （修复/文案/资产/文档 → PATCH；新功能 → MINOR；破坏性 → MAJOR）；发布前只走 0.x，`1.0.0` 保留给首个
+  公开正式版；未发布不得伪装成已发布；版本显示必须无歧义。
+- **门禁**：`scripts/preflight.sh` 新增版本一致性校验（README、hero、CHANGELOG 必须与 `package.json` 同版本）。
 
 ## [2026-12-20] README 主题化重设计
 

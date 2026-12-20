@@ -172,7 +172,21 @@
 ## 6. 发布、版本与用户文档
 
 - 版本唯一来源 `package.json` 的 `version`；改版本时同步 `CHANGELOG.md`、`README.md` Status 段与代码中
-  硬编码搜索。版本提交独立且晚于代码提交；纯文档/记忆轮不升版本。
+  硬编码搜索。版本提交独立且晚于内容提交。
+- **每次交付都要有版本更新**：任何进入发布产物的改动（产品代码、UI、文档、资产、依赖）都必须伴随一次
+  版本更新；更新哪一位由内容决定——修复、文案、样式、资产、文档 → PATCH；新增功能、命令、设置、行为
+  扩展 → MINOR；破坏性变更（配置、数据格式、命令或同步契约）→ MAJOR（须独立评审）。只改 AI 记忆与规则
+  文件（`AGENTS.md`、`memory-bank/`、`SKILL_GRAPH.md`）的提交随下一次产品交付体现，不单独升版本。
+- **发布前只走 0.x，`1.0.0` 保留给首个公开正式版**：与家族其他产品一致（ctt-server、ctt-web、
+  JetBrains 插件均为 0.x，已发布也仍未到 1.0）。`1.0.0` 的达成条件：① 已上架 Marketplace 或 Open VSX；
+  ② Windows 与 Linux 真机验证通过；③ VSIX 完成签名；④ 与 ctt-server 的同步往返验证通过；
+  ⑤ 用户文档与隐私说明定稿。条件未全部满足不得使用 1.x。
+- **未发布不得伪装成已发布**：发布前不打 tag、不建 GitHub Release（见下条）；CHANGELOG 中未发布的内容
+  归入 `## [Unreleased]`，不写成带日期的已发布版本，也不链接到不存在的 release。
+- **版本显示必须无歧义**：README、CHANGELOG、扩展内展示的版本号与 `package.json` 一致，并标明
+  「已发布 / 未发布」；宿主版本（如 VS Code `1.x`）不得出现在会被读成本扩展版本的位置（hero 徽标、
+  标题附近、状态行）。`scripts/preflight.sh` 校验 README、hero 与 CHANGELOG 中的版本与
+  `package.json` 一致。
 - **tag 与 GitHub Release 只在正式发布时创建**（计划或用户明确宣布的里程碑/正式版）。开发未完结期间
   每个阶段只做 master 交付 PR + 版本号提交，**不得**顺手打 tag、建 GitHub Release 或写发布说明——
   2026-12-20 曾为 P9/v0.11.0～v0.13.2 提前打了 5 个 release，被用户指出后全部删除。

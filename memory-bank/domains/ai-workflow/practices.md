@@ -37,7 +37,24 @@ docs(memory-bank): record <记了什么>    # AI 记忆 —— 绝不与代码�
 - **零 AI 署名**：无 `Co-authored-by`、无 `Generated with`、无任何页脚。
 - PR 标题是描述性英文句子，禁止 `type(scope):`；PR 正文 `Summary / Verification / Residual risk / Checklist`。
 - issue 正文 `Summary / Expected / Actual / Evidence`；类型/区域/优先级用 labels。
-- 提交后核对 `git show --stat --oneline HEAD`，确认代码 → 版本 → AI 的顺序；纯 AI/文档轮不 bump 版本。
+- 提交后核对 `git show --stat --oneline HEAD`，确认代码 → 版本 → AI 的顺序；只改 AI 记忆与规则文件的提交
+  不单独 bump 版本，随下一次产品交付体现。
+
+## 版本号与发布（AGENTS.md §6）
+
+- **每次交付都要有版本更新**：进入发布产物的改动（代码、UI、文档、资产、依赖）都伴随一次版本更新，
+  更新哪一位由内容决定：修复/文案/样式/资产/文档 → PATCH；新功能/命令/设置/行为扩展 → MINOR；
+  破坏性变更（配置、数据格式、命令或同步契约）→ MAJOR（须独立评审）。只改 AI 记忆与规则文件的提交
+  随下一次产品交付体现，不单独升版本。
+- **发布前只走 0.x**：`1.0.0` 保留给首个公开正式版（条件见 AGENTS.md §6），与家族其他产品一致
+  （ctt-server、ctt-web、JetBrains 插件均为 0.x，已发布也未到 1.0）。未达条件不得出现 1.x。
+- **未发布不得伪装成已发布**：发布前不打 tag、不建 GitHub Release；CHANGELOG 未发布内容归入
+  `## [Unreleased]`，不写成带日期的已发布版本，也不链接到不存在的 release。
+- **版本显示必须无歧义**：README、CHANGELOG、扩展内展示的版本号与 `package.json` 一致并标明
+  「已发布 / 未发布」；宿主版本（VS Code `1.x`）不得出现在会被读成本扩展版本的位置（hero 徽标、标题
+  附近、状态行）。`scripts/preflight.sh` 的版本门禁校验 README、hero、CHANGELOG 与 `package.json` 同版。
+- **踩过的坑**：hero 徽标只放宿主要求 `VS Code ^1.137.0`，被用户当成扩展自身的 1.x 版本号。版本号必须
+  出现在产品名旁边并自带发布状态。
 
 ## master 同步（AGENTS.md §2）
 
