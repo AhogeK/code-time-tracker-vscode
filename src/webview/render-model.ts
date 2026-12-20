@@ -44,12 +44,21 @@ export const MONTH_LABELS: readonly string[] = [
 	'Dec',
 ];
 
+/** Bar lengths scale to the longest row so rank 1 fills the track (ctt-web ranked lists). */
+function barPercentFor(seconds: number, longest: number): number {
+	if (longest <= 0 || seconds <= 0) {
+		return 0;
+	}
+	return Math.max(0, Math.min(100, (seconds / longest) * 100));
+}
+
 export interface TimeOfDayBar {
 	readonly name: string;
 	readonly rangeLabel: string;
 	readonly seconds: number;
 	readonly durationLabel: string;
 	readonly percentLabel: string;
+	readonly barPercent: number;
 }
 
 /** Always returns the four time-of-day buckets in Night/Morning/Daytime/Evening order. */
@@ -59,6 +68,7 @@ export function buildTimeOfDayBars(entries: readonly DistributionEntry[]): TimeO
 		byName.set(entry.name, (byName.get(entry.name) ?? 0) + entry.seconds);
 	}
 	const total = TIME_OF_DAY_ORDER.reduce((sum, name) => sum + (byName.get(name) ?? 0), 0);
+	const longest = Math.max(0, ...TIME_OF_DAY_ORDER.map((name) => byName.get(name) ?? 0));
 	return TIME_OF_DAY_ORDER.map((name) => {
 		const seconds = byName.get(name) ?? 0;
 		return {
@@ -67,8 +77,18 @@ export function buildTimeOfDayBars(entries: readonly DistributionEntry[]): TimeO
 			seconds,
 			durationLabel: formatCompactDuration(seconds),
 			percentLabel: formatPercent(seconds, total),
+			barPercent: barPercentFor(seconds, longest),
 		};
 	});
+}
+
+/** Shares below this fold into one aggregate row whose tooltip names every folded entry. */
+export const FOLDED_TAIL_MIN_PERCENT = 0.1;
+export const FOLDED_AGGREGATE_LABEL = 'Others';
+
+export interface FoldedEntry {
+	readonly name: string;
+	readonly percentLabel: string;
 }
 
 export interface DistributionBar {
@@ -76,17 +96,54 @@ export interface DistributionBar {
 	readonly seconds: number;
 	readonly durationLabel: string;
 	readonly percentLabel: string;
+	readonly barPercent: number;
+	readonly folded: readonly FoldedEntry[];
 }
 
-/** Formats distribution entries (names are rendered as literal text by the webview). */
+/**
+ * Builds ranked categorical rows: entries at or above 0.1% stay individual rows, the
+ * negligible tail folds into one `Others` row that carries its folded entries for hover and
+ * accessible text. Bar lengths scale to the longest entry (folded sum included) rather than
+ * to the total, so small rows remain readable.
+ */
 export function buildDistributionBars(entries: readonly DistributionEntry[]): DistributionBar[] {
 	const total = entries.reduce((sum, entry) => sum + entry.seconds, 0);
-	return entries.map((entry) => ({
+	if (total <= 0) {
+		return [];
+	}
+	const longest = Math.max(0, ...entries.map((entry) => entry.seconds));
+	const above: DistributionEntry[] = [];
+	const below: DistributionEntry[] = [];
+	for (const entry of entries) {
+		if ((entry.seconds / total) * 100 >= FOLDED_TAIL_MIN_PERCENT) {
+			above.push(entry);
+		} else {
+			below.push(entry);
+		}
+	}
+	const bars: DistributionBar[] = above.map((entry) => ({
 		name: entry.name,
 		seconds: entry.seconds,
 		durationLabel: formatCompactDuration(entry.seconds),
 		percentLabel: formatPercent(entry.seconds, total),
+		barPercent: barPercentFor(entry.seconds, longest),
+		folded: [],
 	}));
+	const foldedSeconds = below.reduce((sum, entry) => sum + entry.seconds, 0);
+	if (foldedSeconds > 0) {
+		bars.push({
+			name: FOLDED_AGGREGATE_LABEL,
+			seconds: foldedSeconds,
+			durationLabel: formatCompactDuration(foldedSeconds),
+			percentLabel: formatPercent(foldedSeconds, total),
+			barPercent: barPercentFor(foldedSeconds, longest),
+			folded: below.map((entry) => ({
+				name: entry.name,
+				percentLabel: formatPercent(entry.seconds, total),
+			})),
+		});
+	}
+	return bars;
 }
 
 export interface YearMonthTick {
