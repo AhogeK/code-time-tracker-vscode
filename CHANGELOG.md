@@ -5,6 +5,16 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.2] - 2026-12-20
+
+### Changed
+
+- **Weekly Coding Activity by Hour** moved into a two-column row beside **Average Hourly Coding
+  Duration** (and **Coding Activity (Last 30 Days)** now spans the full row). The hour heatmap keeps
+  compact cells on the same scale as the yearly heatmap instead of stretching giant squares across
+  the whole panel; hour labels drop to every second hour when the card is narrow, sized by the
+  heatmap container rather than the viewport.
+
 ## [0.13.1] - 2026-12-20
 
 ### Fixed
