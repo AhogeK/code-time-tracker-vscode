@@ -13,6 +13,16 @@ from the internal development line of September to December 2026: the version nu
 development versions, and `1.0.0` is reserved for the first public release (release criteria in
 `AGENTS.md`).
 
+### [0.15.4]
+
+#### Changed
+
+- **The extension version is visible and unambiguous.** The README hero shows `v0.15.4` with an
+  `Unreleased` marker instead of a host requirement that reads like a product version, and the README
+  carries an explicit status line.
+- **Changelog restructured.** All work sits under `Unreleased` until the first public release, and the
+  links to releases that never existed were removed.
+
 ### [0.15.3]
 
 #### Added
