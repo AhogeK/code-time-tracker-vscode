@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）已交付；P10 其他候选见主计划
-- **版本**：`0.13.2`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
+- **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）已交付；P10 其他候选见主计划
+- **版本**：`0.13.3`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
-- **最近合并**：小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
+- **最近合并**：小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
 
 ## 领域索引
 
@@ -66,6 +66,15 @@
   开发期每阶段只做 master 交付 PR + 版本号提交」。后续阶段合并 master 后**不打 tag、不建 Release**。
 - **补充（同日用户再述）**：即使将来正式发布，也**不随小修小补立刻发版**——修复/小改动先并入 master 与
   CHANGELOG 累积，到计划/用户宣布的里程碑或发布窗口再统一打 tag、写 Release 说明与产物。已写入 §6。
+
+## [2026-12-20] 小时标签按卡片宽度分级（v0.13.3）
+
+- **用户反馈**：需要考虑不同窗口宽兼容。半宽卡在中等宽度（如编辑器区 ~980px → 卡片容器 ~425px）时 24 个小时标签拥挤。
+- **修复**：容器查询分三级——容器 ≥480px 显示全部 24 个；<480px 隔列（00/02/…）；<300px 每隔 4 个（00/04/…）；
+  `.week-grid` 保留 `min-width: 22rem` 防止极窄时格子缩成点（触发横向滚动）。
+- **验证**：真实本地库数据浅色 420/600/700/800/900/1000/1240 预览逐张看；远端真实 VS Code 1.151.1 安装 0.13.2
+  + 新 CSS 实机截图（暗色，容器 ~425px 显示 00/02/…）确认；远端宿主套件 611 passing。
+- **交付**：PR #31 → develop `2c34314`；PR #32 → master `f5f9744`（无 tag/Release，按 §6 只随里程碑发布）。
 
 ## [2026-12-20] 小时热力图并入两列图表行（v0.13.2）
 

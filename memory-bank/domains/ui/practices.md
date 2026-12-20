@@ -139,8 +139,9 @@
 - **热力图/网格要铺满卡片**：固定单元格宽度会在宽屏留大片空白；小时网格用 `repeat(24, minmax(0,1fr))`
   + `aspect-ratio: 1`；年热力图用容器查询单位 `calc((100cqw - 14.5rem) / 53)`（`.heatmap-scroll` 设
   `container-type: inline-size`）避免宽屏溢出与中宽横向滚动条两难。
-- **窄宽标签**：`<540px` 隐藏隔列小时标签（`visibility: hidden` 保持列对齐），小时标签行 `aria-hidden`，
-  信息由每格 `aria-label` + 数据表承载。
+- **窄宽标签**：容器查询分级（容器 ≥480px 全部 24 个；<480px 隔列；<300px 每 4 个），`visibility: hidden`
+  保持列对齐；`.week-grid { min-width: 22rem }` 防止极窄时格子缩成点；小时标签行 `aria-hidden`，信息由每格
+  `aria-label` + 数据表承载。响应式要按**卡片容器宽度**而非视口宽度判断（半宽卡在中等窗口就会变窄）。
 - **自审姿势**：浅色/深色 × 420/600/900/1240 预览 + 本机真实 VS Code 截图逐张看；布局与观感问题在交付前修掉。
 
 ## 常用命令
