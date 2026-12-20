@@ -5,6 +5,14 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.2] - 2026-12-20
+
+### Fixed
+
+- **Distribution cards no longer stretch to the tallest sibling.** The Languages and Projects lists
+  have up to twelve rows while Time of Day has four, so the equal-height grid left a large empty
+  block under Time of Day. Each card now fits its own content height.
+
 ## [0.14.1] - 2026-12-20
 
 ### Fixed
