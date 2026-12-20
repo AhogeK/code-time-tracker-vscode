@@ -7,6 +7,71 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 bash scripts/check-worktree.sh
+
+# Version gate: the version shown to readers must match package.json exactly, the
+# rendered hero must match its source, and a host version must never sit in the hero
+# badge row where it reads as the product version.
+version_token_pattern='v?[0-9]+\.[0-9]+\.[0-9]+'
+gate_failures=()
+
+fail_gate() {
+	gate_failures+=("$1")
+	echo "Version gate failed: $1" >&2
+	if [[ -n "${2:-}" ]]; then
+		echo "$2" >&2
+	fi
+}
+
+check_version_gate() {
+	local package_version status_paragraph hero_text token changelog_entry lock_svg lock_png
+	package_version="$(node -p "require('./package.json').version")"
+
+	status_paragraph="$(awk '/^\*\*Status:\*\*/{f=1} f&&/^[[:space:]]*$/{exit} f&&/^</{exit} f{print}' README.md)"
+	if [[ -z "$status_paragraph" ]]; then
+		fail_gate "README.md has no status line" "README.md"
+	else
+		if ! printf '%s\n' "$status_paragraph" | grep -qF "v${package_version}"; then
+			fail_gate "README.md status line does not show v${package_version}" "README.md"
+		fi
+		while IFS= read -r token; do
+			case "$token" in
+				"v${package_version}"|"1.0.0"|"v1.0.0") ;;
+				*) fail_gate "README.md status line also shows ${token}" "README.md" ;;
+			esac
+		done < <(printf '%s\n' "$status_paragraph" | grep -oE "${version_token_pattern}" || true)
+	fi
+
+	hero_text="$(grep -oE '<text[^>]*>[^<]*</text>' assets/readme/hero.svg | tr '\n' ' ')"
+	printf '%s\n' "$hero_text" | grep -qF "v${package_version}" ||
+		fail_gate "assets/readme/hero.svg does not show v${package_version}" "assets/readme/hero.svg"
+	while IFS= read -r token; do
+		[[ "$token" == "v${package_version}" ]] ||
+			fail_gate "assets/readme/hero.svg also shows ${token}" "assets/readme/hero.svg"
+	done < <(printf '%s\n' "$hero_text" | grep -oE "${version_token_pattern}" || true)
+	if printf '%s\n' "$hero_text" | grep -qE 'VS Code[^<]*[0-9]+\.[0-9]+'; then
+		fail_gate "assets/readme/hero.svg shows a host version in the badge row" "assets/readme/hero.svg"
+	fi
+
+	grep -qE '^## \[Unreleased\]' CHANGELOG.md ||
+		fail_gate "CHANGELOG.md has no Unreleased section" "CHANGELOG.md"
+	changelog_entry="$(grep -m1 -E "^#+ \[${package_version}\]" CHANGELOG.md || true)"
+	[[ -n "$changelog_entry" ]] ||
+		fail_gate "CHANGELOG.md has no [${package_version}] entry" "CHANGELOG.md"
+
+	lock_svg="$(awk '$1=="svg"{print $2}' assets/readme/hero.lock 2>/dev/null || true)"
+	lock_png="$(awk '$1=="png"{print $2}' assets/readme/hero.lock 2>/dev/null || true)"
+	if [[ -z "$lock_svg" || -z "$lock_png" ]]; then
+		fail_gate "assets/readme/hero.lock is missing" "assets/readme/hero.lock"
+	else
+		[[ "$(shasum -a 256 assets/readme/hero.svg | awk '{print $1}')" == "$lock_svg" ]] ||
+			fail_gate "assets/readme/hero.svg changed without regenerating hero.png; run pnpm run render:hero" "assets/readme/hero.svg"
+		[[ "$(shasum -a 256 assets/readme/hero.png | awk '{print $1}')" == "$lock_png" ]] ||
+			fail_gate "assets/readme/hero.png does not match assets/readme/hero.lock; run pnpm run render:hero" "assets/readme/hero.png"
+	fi
+}
+
+check_version_gate
+
 pnpm run compile
 
 if [[ -n "$(git ls-files .plans)" ]]; then
@@ -148,6 +213,11 @@ if command -v gh >/dev/null 2>&1; then
 fi
 
 echo "Privacy scan passed (repository files, changed lines, new files, commit messages, PR text when available)."
+
+if [[ ${#gate_failures[@]} -gt 0 ]]; then
+	echo "Version gate failed with ${#gate_failures[@]} problem(s); the privacy scan above still ran." >&2
+	exit 1
+fi
 
 if [[ "${1:-}" == "--test" ]]; then
 	# macOS Unix sockets cap path length (~104 chars); a deep linked worktree
