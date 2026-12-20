@@ -24,10 +24,10 @@
 
 ## 状态栏与面板的易错点
 
-- **`.visually-hidden` 不要直接加在 `<table>` 上**：表格会无视固定宽高与 `overflow:hidden`，仍按全部行高
-  展开并撑大文档 `scrollHeight`（v0.14.0 曾因此多出约 9000px 空白滚动）。用
-  `<div class="visually-hidden">` 包住表格，由块级容器裁剪。Webview/可滚动界面验收必须滚到文档末尾，
-  核对 `scrollHeight` 等于内容底部加页面 padding，并截末端截图；只截首屏会漏掉此类缺陷。
+- **验收按全维度清单执行，而不是只盯住本次改动**：交付前先列用户表面与生命周期清单（布局/溢出/
+  滚动起点与末端、全部控件与交互、窄/正常/宽窗口、浅/深主题、空/加载/错误/满数据、键盘与无障碍、
+  刷新/重开/持久化、副作用/清理），逐项实操并截图或记录实测值；发现任何缺陷先回补清单缺口再重验，
+  避免只对刚出错的那一项做局部检查而漏掉其他维度。
 
 - `runOnce` 在 await 之后必须同时检查 `disposed` 与 `generation`；`runOnce` 返回 `{applied, failure}`，
   `finishRun` 只在无 pending rerun 时 resolve waiters；不要在 `startRun` 里提前 resolve caller。
