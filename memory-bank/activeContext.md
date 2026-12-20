@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.14.1`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
+- **版本**：`0.14.2`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,15 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 分布卡片被拉伸到最高列表（v0.14.2）
+
+- **用户截图指出**：底部三个分布卡片中，Time of Day 只有 4 行却被拉伸到与 12 行的 Language / Project
+  等高，卡片下方出现大片空白。
+- **修复**：`.distributions-grid` 加 `align-items: start`，三张卡片按自身内容高度排布。
+- **验证**：`tsc`（扩展 + webview）、ESLint、esbuild 通过；无头全页预览（12 行语言/项目 + 4 行时段）
+  宽/窄两档确认无拉伸空白、窄宽无横向溢出；VSIX 0.14.2 已本机构建（`verify:vsix` 通过）并安装。
+- **交付**：PR #37 → develop `656eb8e`；PR #38 → master `d54775b`；无 tag/Release。
 
 ## [2026-12-20] 统计面板隐藏数据表导致底部大段空白滚动（v0.14.1）
 
