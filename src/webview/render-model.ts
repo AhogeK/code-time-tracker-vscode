@@ -58,7 +58,8 @@ export interface TimeOfDayBar {
 	readonly seconds: number;
 	readonly durationLabel: string;
 	readonly percentLabel: string;
-	readonly barPercent: number;
+	/** Exact share of the day, 0..100, used to size the stacked day strip. */
+	readonly percent: number;
 }
 
 /** Always returns the four time-of-day buckets in Night/Morning/Daytime/Evening order. */
@@ -68,7 +69,6 @@ export function buildTimeOfDayBars(entries: readonly DistributionEntry[]): TimeO
 		byName.set(entry.name, (byName.get(entry.name) ?? 0) + entry.seconds);
 	}
 	const total = TIME_OF_DAY_ORDER.reduce((sum, name) => sum + (byName.get(name) ?? 0), 0);
-	const longest = Math.max(0, ...TIME_OF_DAY_ORDER.map((name) => byName.get(name) ?? 0));
 	return TIME_OF_DAY_ORDER.map((name) => {
 		const seconds = byName.get(name) ?? 0;
 		return {
@@ -77,7 +77,7 @@ export function buildTimeOfDayBars(entries: readonly DistributionEntry[]): TimeO
 			seconds,
 			durationLabel: formatCompactDuration(seconds),
 			percentLabel: formatPercent(seconds, total),
-			barPercent: barPercentFor(seconds, longest),
+			percent: total > 0 ? (seconds / total) * 100 : 0,
 		};
 	});
 }
