@@ -31,7 +31,7 @@ suite('Render model', () => {
 		);
 		assert.deepStrictEqual(
 			empty.map((bar) => bar.percentLabel),
-			['0.0%', '0.0%', '0.0%', '0.0%'],
+			['0%', '0%', '0%', '0%'],
 		);
 
 		const partial = buildTimeOfDayBars([{ name: 'Daytime', seconds: 3_600 }]);
@@ -41,29 +41,75 @@ suite('Render model', () => {
 			rangeLabel: '12:00–17:59',
 			seconds: 3_600,
 			durationLabel: '1h 0m 0s',
-			percentLabel: '100.0%',
+			percentLabel: '100%',
+			barPercent: 100,
 		});
 		assert.strictEqual(partial[0].seconds, 0);
 		assert.strictEqual(partial[0].rangeLabel, '00:00–05:59');
+		assert.strictEqual(partial[0].barPercent, 0);
 
 		const mixed = buildTimeOfDayBars([
 			{ name: 'Night', seconds: 1 },
 			{ name: 'Morning', seconds: 3 },
 		]);
-		assert.strictEqual(mixed[0].percentLabel, '25.0%');
-		assert.strictEqual(mixed[1].percentLabel, '75.0%');
+		assert.strictEqual(mixed[0].percentLabel, '25%');
+		assert.strictEqual(mixed[1].percentLabel, '75%');
+		assert.strictEqual(mixed[0].barPercent, (1 / 3) * 100);
+		assert.strictEqual(mixed[1].barPercent, 100);
 	});
 
-	test('should format distribution bars against their own total', () => {
+	test('should scale distribution bars to the longest row against their own total', () => {
 		const bars = buildDistributionBars([
 			{ name: 'TypeScript', seconds: 3_000 },
 			{ name: '<img src=x>', seconds: 1_000 },
 		]);
 		assert.deepStrictEqual(bars, [
-			{ name: 'TypeScript', seconds: 3_000, durationLabel: '50m 0s', percentLabel: '75.0%' },
-			{ name: '<img src=x>', seconds: 1_000, durationLabel: '16m 40s', percentLabel: '25.0%' },
+			{
+				name: 'TypeScript',
+				seconds: 3_000,
+				durationLabel: '50m 0s',
+				percentLabel: '75%',
+				barPercent: 100,
+				folded: [],
+			},
+			{
+				name: '<img src=x>',
+				seconds: 1_000,
+				durationLabel: '16m 40s',
+				percentLabel: '25%',
+				barPercent: (1 / 3) * 100,
+				folded: [],
+			},
 		]);
 		assert.deepStrictEqual(buildDistributionBars([]), []);
+	});
+
+	test('should fold shares below 0.1% into an Others row while keeping every folded entry', () => {
+		const bars = buildDistributionBars([
+			{ name: 'A', seconds: 9_000 },
+			{ name: 'B', seconds: 900 },
+			{ name: 'C', seconds: 80 },
+			{ name: 'D', seconds: 10 },
+			{ name: 'E', seconds: 9 },
+			{ name: 'F', seconds: 1 },
+		]);
+		assert.deepStrictEqual(
+			bars.map((bar) => ({ name: bar.name, percentLabel: bar.percentLabel })),
+			[
+				{ name: 'A', percentLabel: '90%' },
+				{ name: 'B', percentLabel: '9%' },
+				{ name: 'C', percentLabel: '0.8%' },
+				{ name: 'D', percentLabel: '0.1%' },
+				{ name: 'Others', percentLabel: '0.1%' },
+			],
+		);
+		assert.strictEqual(bars[0].barPercent, 100);
+		assert.strictEqual(bars[1].barPercent, 10);
+		assert.strictEqual(bars[4].barPercent, (10 / 9_000) * 100);
+		assert.deepStrictEqual(bars[4].folded, [
+			{ name: 'E', percentLabel: '0.09%' },
+			{ name: 'F', percentLabel: '0.01%' },
+		]);
 	});
 
 	test('should build the yearly summary text with singular and plural day labels', () => {

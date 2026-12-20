@@ -34,12 +34,15 @@ suite('Duration formatting', () => {
 		assert.strictEqual(escapeMarkdownInline('😀'), '😀');
 	});
 
-	test('should format percentages with one decimal and zero-safe totals', () => {
-		assert.strictEqual(formatPercent(1, 3), '33.3%');
-		assert.strictEqual(formatPercent(1, 1), '100.0%');
-		assert.strictEqual(formatPercent(0, 10), '0.0%');
-		assert.strictEqual(formatPercent(5, 0), '0.0%');
-		assert.strictEqual(formatPercent(-2, 10), '0.0%');
-		assert.strictEqual(formatPercent(Number.NaN, 10), '0.0%');
+	test('should format percentages with adaptive precision and zero-safe totals', () => {
+		assert.strictEqual(formatPercent(1, 3), '33.33%');
+		assert.strictEqual(formatPercent(1, 1), '100%');
+		assert.strictEqual(formatPercent(0, 10), '0%');
+		assert.strictEqual(formatPercent(5, 0), '0%');
+		assert.strictEqual(formatPercent(-2, 10), '0%');
+		assert.strictEqual(formatPercent(Number.NaN, 10), '0%');
+		assert.strictEqual(formatPercent(3, 108_000), '0.0028%');
+		assert.strictEqual(formatPercent(1, 1_000_000_000), '<0.000001%');
+		assert.notStrictEqual(formatPercent(1, 1_000_000), '0.0%');
 	});
 });

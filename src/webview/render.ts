@@ -9,13 +9,14 @@ import {
 	buildProjectFilterState,
 	buildTimeOfDayBars,
 	buildYearlySummaryText,
+	type FoldedEntry,
 } from './render-model';
 import { expandWeekHourCells } from './chart-model';
 import { normalizeProjectFilter } from './protocol';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const FILTER_INPUT_ID = 'ctt-project-filter';
 const FILTER_OPTIONS_ID = 'ctt-project-options';
+const FOLDED_TOOLTIP_LIMIT = 8;
 
 export interface AppHandles {
 	readonly status: HTMLElement;
@@ -40,12 +41,48 @@ function element<K extends keyof HTMLElementTagNameMap>(
 	return node;
 }
 
-function svgElement(tag: string, attributes: Readonly<Record<string, string>>): SVGElement {
-	const node = document.createElementNS(SVG_NS, tag);
-	for (const [name, value] of Object.entries(attributes)) {
-		node.setAttribute(name, value);
+let distributionCleanups: (() => void)[] = [];
+
+function disposeDistributionScrolling(): void {
+	for (const cleanup of distributionCleanups) {
+		cleanup();
 	}
-	return node;
+	distributionCleanups = [];
+}
+
+/** Tracks internal list overflow so edge fades and the "Scroll for more" hint stay in sync. */
+function setupDistributionScrolling(root: ParentNode): void {
+	for (const list of root.querySelectorAll<HTMLElement>('.distributions-grid .bar-list')) {
+		const footer = list.closest('figure')?.querySelector<HTMLElement>('.distribution-scroll-hint') ?? null;
+		const update = (): void => {
+			const scrollable = list.scrollHeight > list.clientHeight + 1;
+			const atTop = list.scrollTop <= 1;
+			const atBottom = !scrollable || list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
+			list.classList.toggle('is-scrollable', scrollable);
+			list.classList.toggle('at-top', atTop);
+			list.classList.toggle('at-bottom', atBottom);
+			if (footer !== null) {
+				footer.hidden = !scrollable || atBottom;
+			}
+		};
+		list.addEventListener('scroll', update, { passive: true });
+		const observer = new ResizeObserver(update);
+		observer.observe(list);
+		update();
+		distributionCleanups.push(() => {
+			list.removeEventListener('scroll', update);
+			observer.disconnect();
+		});
+	}
+}
+
+function foldedTooltip(folded: readonly FoldedEntry[]): string {
+	const shown = folded
+		.slice(0, FOLDED_TOOLTIP_LIMIT)
+		.map((entry) => `${entry.name} ${entry.percentLabel}`)
+		.join(', ');
+	const rest = folded.length - FOLDED_TOOLTIP_LIMIT;
+	return `${folded.length} entries folded into Others: ${shown}${rest > 0 ? `, +${rest} more` : ''}`;
 }
 
 function formatLocalTime(epochMs: number): string {
@@ -189,6 +226,7 @@ export function createApp(
 /** Loading state: header stays mounted; only the data region changes. */
 export function renderLoading(app: AppHandles): void {
 	disposeCharts();
+	disposeDistributionScrolling();
 	app.status.textContent = 'Loading statistics…';
 	app.data.setAttribute('aria-busy', 'true');
 	const message = element('p', 'subtext', 'Loading statistics…');
@@ -203,6 +241,7 @@ export function renderError(
 	onRetry: () => void,
 ): void {
 	disposeCharts();
+	disposeDistributionScrolling();
 	app.status.textContent = 'Statistics could not be loaded.';
 	app.data.setAttribute('aria-busy', 'false');
 	const box = element('section', 'error-state');
@@ -419,27 +458,48 @@ function appendHourlySection(container: HTMLElement, hours: readonly HourlyPoint
 	container.append(figure);
 }
 
-function appendBarList(container: HTMLElement, items: readonly { readonly label: string; readonly valueLabel: string; readonly percent: number; readonly className: string }[]): void {
+interface BarListItem {
+	readonly label: string;
+	readonly durationLabel: string;
+	readonly percentLabel: string;
+	readonly barPercent: number;
+	readonly className: string;
+	readonly folded: readonly FoldedEntry[];
+}
+
+function appendBarList(container: HTMLElement, items: readonly BarListItem[]): void {
 	if (items.length === 0) {
 		container.append(element('p', 'subtext', 'No recorded activity.'));
 		return;
 	}
 	const list = element('div', 'bar-list');
 	for (const item of items) {
-		const row = element('div', 'bar-row');
+		const row = element('div', `bar-row ${item.className}`);
+		if (item.folded.length > 0) {
+			const summary = foldedTooltip(item.folded);
+			row.classList.add('has-folded');
+			row.tabIndex = 0;
+			row.title = summary;
+			row.setAttribute(
+				'aria-label',
+				`${item.label}: ${item.durationLabel} (${item.percentLabel}). ${summary}`,
+			);
+		}
 		const name = element('span', 'bar-name', item.label);
-		const value = element('span', 'bar-value', item.valueLabel);
-		const track = svgElement('svg', {
-			class: `bar-track ${item.className}`,
-			viewBox: '0 0 100 6',
-			preserveAspectRatio: 'none',
-			'aria-hidden': 'true',
-		});
-		const width = Math.max(0, Math.min(100, item.percent));
-		track.append(
-			svgElement('rect', { x: '0', y: '0', width: String(width), height: '6' }),
-		);
-		row.append(name, value, track);
+		name.title = item.label;
+		const percent = element('span', 'bar-percent', item.percentLabel);
+		const duration = element('span', 'bar-duration', item.durationLabel);
+		const track = element('div', `bar-track ${item.className}`);
+		track.setAttribute('aria-hidden', 'true');
+		const fill = element('div', item.barPercent > 0 ? 'bar-fill bar-fill-nonzero' : 'bar-fill');
+		fill.style.width = `${Math.max(0, Math.min(100, item.barPercent))}%`;
+		track.append(fill);
+		for (const tick of [25, 50, 75] as const) {
+			const mark = element('span', `bar-tick tick-${tick}`);
+			mark.setAttribute('aria-hidden', 'true');
+			track.append(mark);
+		}
+		row.append(name, percent, duration, track);
 		list.append(row);
 	}
 	container.append(list);
@@ -449,6 +509,7 @@ function appendDistributionSection(
 	container: HTMLElement,
 	caption: string,
 	entries: readonly DistributionEntry[],
+	noun: 'language' | 'project',
 ): void {
 	const { figure, body } = chartFigure(caption);
 	const bars = buildDistributionBars(entries);
@@ -456,11 +517,22 @@ function appendDistributionSection(
 		body,
 		bars.map((bar) => ({
 			label: bar.name.length > 0 ? bar.name : '(blank)',
-			valueLabel: `${bar.durationLabel} (${bar.percentLabel})`,
-			percent: Number.parseFloat(bar.percentLabel),
+			durationLabel: bar.durationLabel,
+			percentLabel: bar.percentLabel,
+			barPercent: bar.barPercent,
 			className: 'dist',
+			folded: bar.folded,
 		})),
 	);
+	if (bars.length > 0) {
+		const footer = element('p', 'distribution-footer');
+		const count = `${entries.length} ${entries.length === 1 ? noun : `${noun}s`}`;
+		footer.append(element('span', 'distribution-count', count));
+		const hint = element('span', 'distribution-scroll-hint', '· Scroll for more');
+		hint.hidden = true;
+		footer.append(hint);
+		body.append(footer);
+	}
 	container.append(figure);
 }
 
@@ -471,9 +543,11 @@ function appendTimeOfDaySection(container: HTMLElement, entries: readonly Distri
 		body,
 		bars.map((bar) => ({
 			label: `${bar.name} (${bar.rangeLabel})`,
-			valueLabel: `${bar.durationLabel} (${bar.percentLabel})`,
-			percent: Number.parseFloat(bar.percentLabel),
+			durationLabel: bar.durationLabel,
+			percentLabel: bar.percentLabel,
+			barPercent: bar.barPercent,
 			className: `time-${bar.name.toLowerCase()}`,
+			folded: [],
 		})),
 	);
 	container.append(figure);
@@ -496,6 +570,7 @@ export function renderSnapshot(
 	projectName: string | null,
 ): void {
 	disposeCharts();
+	disposeDistributionScrolling();
 	app.updated.textContent = `Last updated: ${formatLocalTime(generatedAtMs)}`;
 	app.status.textContent = 'Statistics updated.';
 	app.data.setAttribute('aria-busy', 'false');
@@ -530,11 +605,12 @@ export function renderSnapshot(
 	);
 	const distributionGrid = element('div', 'distributions-grid');
 	distributionGrid.append(
-		extractSection((host) => appendDistributionSection(host, 'Language Distribution', snapshot.languages)),
-		extractSection((host) => appendDistributionSection(host, 'Project Distribution', snapshot.projects)),
+		extractSection((host) => appendDistributionSection(host, 'Language Distribution', snapshot.languages, 'language')),
+		extractSection((host) => appendDistributionSection(host, 'Project Distribution', snapshot.projects, 'project')),
 		extractSection((host) => appendTimeOfDaySection(host, snapshot.timeOfDay)),
 	);
 	layout.append(summarySection, yearlySection, recentSection, hourGrid, distributionGrid);
 	app.data.replaceChildren(layout);
 	renderCharts(layout, snapshot);
+	setupDistributionScrolling(layout);
 }

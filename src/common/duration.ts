@@ -38,12 +38,42 @@ export function formatCompactDuration(totalSeconds: number): string {
 	return `${rest}s`;
 }
 
-/** One-decimal percentage label; zero total or non-finite parts yield `0.0%`. */
+const PERCENT_MAX_DECIMALS = 6;
+const PERCENT_FLOOR = 10 ** -PERCENT_MAX_DECIMALS;
+
+function trimTrailingZeros(fixed: string): string {
+	if (!fixed.includes('.')) {
+		return fixed;
+	}
+	let end = fixed.length;
+	while (end > 0 && fixed[end - 1] === '0') {
+		end -= 1;
+	}
+	if (end > 0 && fixed[end - 1] === '.') {
+		end -= 1;
+	}
+	return fixed.slice(0, end);
+}
+
+/**
+ * Formats a share with precision that follows the value: two decimals for ordinary shares,
+ * extended for small positive shares so they never print as `0.0%` (which would be
+ * indistinguishable from zero seconds). Trailing zeros are trimmed.
+ */
 export function formatPercent(part: number, total: number): string {
 	if (!Number.isFinite(part) || !Number.isFinite(total) || total <= 0 || part <= 0) {
-		return '0.0%';
+		return '0%';
 	}
-	return `${((part / total) * 100).toFixed(1)}%`;
+	const percent = (part / total) * 100;
+	const decimals = Math.min(
+		PERCENT_MAX_DECIMALS,
+		Math.max(2, Math.ceil(-Math.log10(percent)) + 1),
+	);
+	const fixed = percent.toFixed(decimals);
+	if (Number(fixed) === 0 && percent > 0) {
+		return `<${PERCENT_FLOOR.toFixed(PERCENT_MAX_DECIMALS)}%`;
+	}
+	return `${trimTrailingZeros(fixed)}%`;
 }
 
 /**
