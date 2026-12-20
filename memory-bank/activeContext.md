@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、**P10.4 设置面板**（v0.13.0）已交付；P10 其他候选见主计划
-- **版本**：`0.13.0`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付 + tag `v0.13.0` + GitHub Release 附 VSIX）
+- **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、**热力图相对色阶与满宽修复**（v0.13.1）已交付；P10 其他候选见主计划
+- **版本**：`0.13.1`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付 + tag `v0.13.1` + GitHub Release 附 VSIX）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
-- **验证**：远端 Mac 真实宿主套件 **607 passing**（VS Code 1.151.1，P10.4 新增 49 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
-- **最近合并**：P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）、tag `v0.13.0` + Release；P10.3a → `develop`（PR #23，merge `2312ec6`）。
+- **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
+- **最近合并**：热力图修复 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）、tag `v0.13.1` + Release；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）、tag `v0.13.0` + Release。
 
 ## 领域索引
 
@@ -55,6 +55,20 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 热力图修复：相对色阶 + 小时热力图满宽（v0.13.1）
+
+- **问题（用户验收发现）**：统计面板每周-小时热力图所有格子一个浅色、右侧大块空白。根因：色阶用绝对阈值
+  `[300,1800,3600]` 秒，但该图是「每 weekday-hour 平均值」，真实数据峰值仅 ~93 秒 → 全部落在 level 1；
+  网格固定 `2rem` 单元格宽导致右侧留白。年热力图也用绝对阈值 `[900,3600,7200]`。
+- **修复**：`render-model.ts` 新增 `buildHeatThresholds`（按可见序列最大值四分位）+ `heatLevel`（`!(x>0)`→0，
+  覆盖 NaN）；两张热力图都改用相对色阶；小时网格 `repeat(24, minmax(0,1fr))` + `aspect-ratio:1` 满宽方形、
+  `<540px` 隔列隐藏小时标签、小时标签行 `aria-hidden`；年热力图 `--year-cell: clamp(0.62rem, calc((100cqw - 14.5rem)/53), 1.16rem)`
+  （`.heatmap-scroll` 设 `container-type: inline-size`）在 1240 满宽、900 不溢出。
+- **验证**：两路独立评审 APPROVE（可选项已并入：aria、NaN/边界测试、年格子防溢出）；远程已装 VS Code 1.151.1
+  跑宿主套件 **611 passing**（5 项新测试）；自审：合成 + 真实本地库数据 420/600/900/1240 浅/深色预览 + 本机 VS Code 实机截图。
+- **交付**：`fix/stats-heatmap-scale` → PR #27 → develop `df0e0ee`；master PR #28 → `1a84be3`；tag `v0.13.1` + Release（VSIX 97.05 KB，SHA-256 `b3623090…`）。
+- **教训（已写入 `domains/ui/practices.md`）**：数据可视化色阶必须相对数据分布（或按真实量级校准），并拿真实数据量级自审；网格容器必须随卡片宽度铺满。
 
 ## [2026-12-20] P10.4 设置面板（对齐 JetBrains 设置页）完成（v0.13.0）
 

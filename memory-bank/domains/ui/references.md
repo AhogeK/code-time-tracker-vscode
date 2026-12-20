@@ -35,7 +35,7 @@
 | `src/webview/main.ts` | `acquireVsCodeApi` 握手，`ready`/`refresh`/`filter` 发送与 loading/snapshot/error 应用（`renderSnapshot` 透传 `projectName`） |
 | `src/webview/protocol.ts` | `WebviewRequestMessage`（含 `filter`）、`ExtensionToWebviewMessage`（snapshot 带 `projectName`）、`parseWebviewMessage`、`parseExtensionMessage`、`normalizeProjectFilter`（三态：字符串/null/undefined）、`MAX_ERROR_MESSAGE_LENGTH=300` |
 | `src/webview/render.ts` | `ProjectFilterBar`（label/input/datalist/Apply/Clear/chip/校验提示，挂在持久 chrome）、`createApp`、`renderLoading`、`renderError`、`renderSnapshot`、八类视图 DOM/SVG 渲染（无 innerHTML） |
-| `src/webview/render-model.ts` | 纯图表数据/标签/百分比/周小时与时段零填充辅助；`buildProjectFilterState`、`collectProjectOptions`（排除 `OTHER_AGGREGATE_LABEL`、上限 `MAX_DISTRIBUTION_ENTRIES-1`）、`buildEmptyStateCopy`（按筛选区分文案） |
+| `src/webview/render-model.ts` | 纯图表数据/标签/百分比/周小时与时段零填充辅助；`buildProjectFilterState`、`collectProjectOptions`（排除 `OTHER_AGGREGATE_LABEL`、上限 `MAX_DISTRIBUTION_ENTRIES-1`）、`buildEmptyStateCopy`（按筛选区分文案）、`buildHeatThresholds`（可见序列最大值四分位）、`heatLevel`（0..4） |
 | `src/webview/styles.css` | 主题变量、语义布局、折行与窄宽度规则（`@media (max-width: 420px)` 筛选栏换行、`.filter-actions` 保持同排）、reduced-motion |
 | `src/stats/view-snapshot.ts` | `MAX_DISTRIBUTION_ENTRIES=12`、`OTHER_AGGREGATE_LABEL`（导出，聚合标签唯一来源）、`MAX_STREAK_DAYS`、`toViewSnapshot`、`parseSummaryStats`、`parseStatsSnapshot` |
 | `src/common/duration.ts` | `formatClockDuration`、`formatCompactDuration`、`formatPercent`、`escapeMarkdownInline` |

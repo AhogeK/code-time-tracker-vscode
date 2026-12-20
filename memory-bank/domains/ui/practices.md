@@ -130,6 +130,19 @@
   website?” 确认框（含确切 URL），验收时看该 URL 即可、不必真的打开浏览器；隔离 HOME 下无 Keychain 会弹
   “An OS keyring couldn't be identified…”（属环境限制）。
 
+## 数据可视化自审（2026-12-20，v0.13.1）
+
+- **色阶必须相对数据分布**：固定绝对阈值（例如 5/30/60 分钟）遇到「平均值」量级（真实峰值 ~93 秒）会把所有
+  格子涂成同一档，图例失去意义。热力图用 `buildHeatThresholds`（可见序列最大值的四分位）+ `heatLevel`；
+  新图表自审必须用**真实数据量级**（或真实本地库只读预览 `.omp/notes/p10-stats-ui-fix/preview-real.cjs`），
+  不能只看存在性/结构。
+- **热力图/网格要铺满卡片**：固定单元格宽度会在宽屏留大片空白；小时网格用 `repeat(24, minmax(0,1fr))`
+  + `aspect-ratio: 1`；年热力图用容器查询单位 `calc((100cqw - 14.5rem) / 53)`（`.heatmap-scroll` 设
+  `container-type: inline-size`）避免宽屏溢出与中宽横向滚动条两难。
+- **窄宽标签**：`<540px` 隐藏隔列小时标签（`visibility: hidden` 保持列对齐），小时标签行 `aria-hidden`，
+  信息由每格 `aria-label` + 数据表承载。
+- **自审姿势**：浅色/深色 × 420/600/900/1240 预览 + 本机真实 VS Code 截图逐张看；布局与观感问题在交付前修掉。
+
 ## 常用命令
 
 ```bash
