@@ -7,6 +7,7 @@ import {
 	buildDailyBars,
 	buildDistributionBars,
 	buildEmptyStateCopy,
+	buildHeatThresholds,
 	buildHourlyAxisLabels,
 	buildHourlyBars,
 	buildProjectFilterState,
@@ -14,6 +15,7 @@ import {
 	buildWeekHourGrid,
 	buildYearCalendar,
 	buildYearlySummaryText,
+	heatLevel,
 } from './render-model';
 import { normalizeProjectFilter } from './protocol';
 
@@ -298,22 +300,6 @@ function chartFigure(caption: string, subtext?: string): { figure: HTMLElement; 
 	return { figure, body };
 }
 
-function heatLevel(seconds: number, thresholds: readonly [number, number, number]): number {
-	if (seconds <= 0) {
-		return 0;
-	}
-	if (seconds < thresholds[0]) {
-		return 1;
-	}
-	if (seconds < thresholds[1]) {
-		return 2;
-	}
-	if (seconds < thresholds[2]) {
-		return 3;
-	}
-	return 4;
-}
-
 function appendLegend(parent: HTMLElement): void {
 	const legend = element('div', 'legend');
 	legend.setAttribute('aria-hidden', 'true');
@@ -360,8 +346,9 @@ function appendYearlySection(container: HTMLElement, snapshot: StatsSnapshot): v
 		blank.setAttribute('aria-hidden', 'true');
 		grid.append(blank);
 	}
+	const yearThresholds = buildHeatThresholds(calendar.cells.map((point) => point.seconds));
 	for (const point of calendar.cells) {
-		const level = heatLevel(point.seconds, [900, 3_600, 7_200]);
+		const level = heatLevel(point.seconds, yearThresholds);
 		const cell = element('span', `heat-cell heat-${level}`);
 		cell.setAttribute('aria-hidden', 'true');
 		cell.title = `${point.date}: ${formatCompactDuration(point.seconds)}`;
@@ -451,6 +438,7 @@ function appendWeekHourSection(container: HTMLElement, points: readonly WeekHour
 	week.setAttribute('role', 'group');
 	week.setAttribute('aria-label', 'Weekly coding activity by hour heatmap, Monday to Sunday, 00:00 to 23:00; see data table below');
 	const headerRow = element('div', 'week-row week-hour-labels');
+	headerRow.setAttribute('aria-hidden', 'true');
 	headerRow.append(element('span', 'week-label', ''));
 	const hourLabels = element('div', 'week-hours');
 	for (let hour = 0; hour < 24; hour += 1) {
@@ -458,13 +446,14 @@ function appendWeekHourSection(container: HTMLElement, points: readonly WeekHour
 	}
 	headerRow.append(hourLabels);
 	week.append(headerRow);
+	const weekThresholds = buildHeatThresholds(grid.map((cell) => cell.averageSeconds));
 	for (let dayOfWeek = 1; dayOfWeek <= 7; dayOfWeek += 1) {
 		const row = element('div', 'week-row');
 		const label = element('span', 'week-label', WEEKDAY_LABELS[dayOfWeek - 1].slice(0, 3));
 		const cells = element('div', 'week-hours');
 		for (let hour = 0; hour < 24; hour += 1) {
 			const cell = grid[(dayOfWeek - 1) * 24 + hour];
-			const level = heatLevel(cell.averageSeconds, [300, 1_800, 3_600]);
+			const level = heatLevel(cell.averageSeconds, weekThresholds);
 			const hourCell = element('span', `week-hour heat-${level}`);
 			hourCell.setAttribute('role', 'img');
 			hourCell.setAttribute('aria-label', weekCellLabel(dayOfWeek, hour, cell.averageSeconds));

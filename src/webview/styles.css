@@ -317,6 +317,7 @@ figure.card {
 .heatmap-scroll {
 	padding: 0.55rem 0.6rem;
 	background: var(--ctt-well);
+	container-type: inline-size;
 }
 
 .table-scroll {
@@ -418,7 +419,8 @@ details[open] summary {
 }
 
 .year-layout {
-	--year-cell: clamp(0.8rem, 1.2vw, 1.35rem);
+	/* 53 week columns plus the weekday gutter and 52 fixed 3px gaps must fit the well width. */
+	--year-cell: clamp(0.62rem, calc((100cqw - 14.5rem) / 53), 1.16rem);
 	display: flex;
 	gap: 0.45rem;
 	min-width: max-content;
@@ -502,11 +504,11 @@ details[open] summary {
 }
 
 .week-grid {
-	--week-cell: clamp(0.8rem, 2.2vw, 2rem);
+	width: 100%;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
-	min-width: max-content;
+	gap: clamp(2px, 0.25vw, 4px);
 }
 
 .week-row {
@@ -525,16 +527,17 @@ details[open] summary {
 }
 
 .week-hours {
+	flex: 1 1 auto;
+	min-width: 0;
 	display: grid;
-	grid-template-columns: repeat(24, var(--week-cell));
-	gap: 2px;
-	flex: 0 0 auto;
+	grid-template-columns: repeat(24, minmax(0, 1fr));
+	gap: clamp(2px, 0.25vw, 5px);
 }
 
 .week-hour {
-	width: var(--week-cell);
-	height: var(--week-cell);
-	border-radius: 4px;
+	width: 100%;
+	aspect-ratio: 1 / 1;
+	border-radius: clamp(2px, 0.25vw, 5px);
 	min-width: 0;
 }
 
@@ -549,10 +552,16 @@ details[open] summary {
 	background: transparent;
 	color: var(--ctt-muted);
 	font-size: 0.62em;
-	height: auto;
+	aspect-ratio: auto;
 	line-height: 1;
 	padding-bottom: 0.15rem;
 	font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 540px) {
+	.week-hour-labels .week-hour:nth-child(even) {
+		visibility: hidden;
+	}
 }
 
 .bar-list {
