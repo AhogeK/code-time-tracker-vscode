@@ -601,18 +601,20 @@ export function renderSnapshot(
 	};
 	const layout = element('div', 'stats-layout');
 	const yearlySection = extractSection((host) => appendYearlySection(host, snapshot));
-	const chartGrid = element('div', 'charts-grid');
-	chartGrid.append(
-		extractSection((host) => appendRecentSection(host, snapshot)),
+	const recentSection = extractSection((host) => appendRecentSection(host, snapshot));
+	// Both hour views share one two-column row so the weekday-hour grid keeps compact cells that
+	// match the yearly heatmap instead of stretching to the full card width.
+	const hourGrid = element('div', 'charts-grid');
+	hourGrid.append(
+		extractSection((host) => appendWeekHourSection(host, snapshot.weekHour.points)),
 		extractSection((host) => appendHourlySection(host, snapshot.hourly.hours, snapshot.hourly.activeDays)),
 	);
-	const weekHourSection = extractSection((host) => appendWeekHourSection(host, snapshot.weekHour.points));
 	const distributionGrid = element('div', 'distributions-grid');
 	distributionGrid.append(
 		extractSection((host) => appendDistributionSection(host, 'Language Distribution', snapshot.languages)),
 		extractSection((host) => appendDistributionSection(host, 'Project Distribution', snapshot.projects)),
 		extractSection((host) => appendTimeOfDaySection(host, snapshot.timeOfDay)),
 	);
-	layout.append(summarySection, yearlySection, chartGrid, weekHourSection, distributionGrid);
+	layout.append(summarySection, yearlySection, recentSection, hourGrid, distributionGrid);
 	app.data.replaceChildren(layout);
 }
