@@ -3,7 +3,6 @@ import type { DailyPoint, StatsSnapshot } from '../stats/models';
 import { computeStatsSnapshot } from '../stats/statistics';
 import { MIN_WALL_CLOCK_MS } from '../stats/time-range';
 import {
-	MAX_DISTRIBUTION_ENTRIES,
 	MAX_STREAK_DAYS,
 	parseStatsSnapshot,
 	parseSummaryStats,
@@ -42,47 +41,35 @@ function withOwnKey(value: object, key: string, nested: unknown): object {
 	return clone;
 }
 
-suite('View snapshot cap and parsers', () => {
-	test('should cap projects to the top entries plus Other while preserving the sum', () => {
+suite('View snapshot distributions and parsers', () => {
+	test('should preserve every project entry without aggregating an Other bucket', () => {
 		const snapshot = emptySnapshot();
 		const projects = Array.from({ length: 30 }, (_, index) => ({
 			name: `project-${index}`,
 			seconds: (30 - index) * 100,
 		}));
-		const capped = toViewSnapshot({ ...snapshot, projects });
-		assert.strictEqual(capped.projects.length, MAX_DISTRIBUTION_ENTRIES);
-		assert.strictEqual(capped.projects[0].name, 'Other');
-		assert.strictEqual(capped.projects[0].seconds, 19_000);
-		assert.strictEqual(capped.projects[1].seconds, 3_000);
-		assert.strictEqual(capped.projects[11].seconds, 2_000);
+		const view = toViewSnapshot({ ...snapshot, projects });
+		assert.deepStrictEqual(view.projects, projects);
+		assert.notStrictEqual(view.projects, projects);
 		assert.strictEqual(
-			capped.projects.reduce((sum, entry) => sum + entry.seconds, 0),
+			view.projects.reduce((sum, entry) => sum + entry.seconds, 0),
 			projects.reduce((sum, entry) => sum + entry.seconds, 0),
 		);
 	});
 
-	test('should merge the remainder into an existing Other bucket', () => {
+	test('should keep a real language named Other instead of merging into it', () => {
 		const snapshot = emptySnapshot();
 		const languages = [
 			{ name: 'TypeScript', seconds: 5_000 },
 			{ name: 'Other', seconds: 100 },
-			...Array.from({ length: 11 }, (_, index) => ({ name: `lang-${index}`, seconds: 10 })),
+			...Array.from({ length: 20 }, (_, index) => ({ name: `lang-${index}`, seconds: 10 })),
 		];
-		const capped = toViewSnapshot({ ...snapshot, languages });
-		// Keeping 11 entries includes the existing Other (index 1), so the remainder merges into it
-		// and the capped list has 11 entries rather than 12.
-		assert.strictEqual(capped.languages.length, MAX_DISTRIBUTION_ENTRIES - 1);
-		assert.deepStrictEqual(capped.languages.find((entry) => entry.name === 'Other'), {
-			name: 'Other',
-			seconds: 120,
-		});
-		assert.strictEqual(
-			capped.languages.reduce((sum, entry) => sum + entry.seconds, 0),
-			5_000 + 100 + 110,
-		);
+		const view = toViewSnapshot({ ...snapshot, languages });
+		assert.deepStrictEqual(view.languages, languages);
+		assert.strictEqual(view.languages.find((entry) => entry.name === 'Other')?.seconds, 100);
 	});
 
-	test('should leave small distributions untouched and not share arrays', () => {
+	test('should leave distributions untouched and not share arrays', () => {
 		const snapshot = emptySnapshot();
 		const languages = [{ name: 'Kotlin', seconds: 10 }];
 		const view = toViewSnapshot({ ...snapshot, languages });
@@ -218,7 +205,7 @@ suite('View snapshot cap and parsers', () => {
 			parseStatsSnapshot({ ...valid, hourly: { hours: swappedHours, activeDays: 0 } }),
 			null,
 		);
-		assert.strictEqual(
+		assert.notStrictEqual(
 			parseStatsSnapshot({
 				...valid,
 				languages: Array.from({ length: 13 }, (_, index) => ({ name: `l${index}`, seconds: 1 })),
@@ -249,7 +236,7 @@ suite('View snapshot cap and parsers', () => {
 		assert.strictEqual(parseSummaryStats(null), null);
 	});
 
-	test('should keep the maximum-cardinality view snapshot serialized under 48 KiB', () => {
+	test('should round-trip a large language and project distribution without truncation', () => {
 		const snapshot = emptySnapshot();
 		const full: StatsSnapshot = {
 			...snapshot,
@@ -261,12 +248,12 @@ suite('View snapshot cap and parsers', () => {
 				})),
 				weekdayCounts: Array.from({ length: 7 }, (_, index) => ({ dayOfWeek: index + 1, days: 99 })),
 			},
-			languages: Array.from({ length: 12 }, (_, index) => ({
-				name: `${index}-${'x'.repeat(250)}`,
+			languages: Array.from({ length: 600 }, (_, index) => ({
+				name: `language-${index}`,
 				seconds: 1_000_000 - index,
 			})),
-			projects: Array.from({ length: 12 }, (_, index) => ({
-				name: `${index}-${'p'.repeat(250)}`,
+			projects: Array.from({ length: 600 }, (_, index) => ({
+				name: `project-${index}`,
 				seconds: 1_000_000 - index,
 			})),
 			timeOfDay: [
@@ -277,8 +264,11 @@ suite('View snapshot cap and parsers', () => {
 			],
 		};
 		const view = toViewSnapshot(full);
-		const serialized = JSON.stringify(view);
-		assert.ok(serialized.length < 48 * 1024, `serialized ${serialized.length} bytes`);
-		assert.notStrictEqual(parseStatsSnapshot(JSON.parse(serialized)), null);
+		const parsed = parseStatsSnapshot(JSON.parse(JSON.stringify(view)));
+		assert.notStrictEqual(parsed, null);
+		assert.strictEqual(parsed?.languages.length, 600);
+		assert.strictEqual(parsed?.projects.length, 600);
+		assert.deepStrictEqual(parsed?.languages, full.languages);
+		assert.deepStrictEqual(parsed?.projects, full.projects);
 	});
 });
