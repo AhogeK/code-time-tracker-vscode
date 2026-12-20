@@ -1,22 +1,16 @@
 import { formatCompactDuration } from '../common/duration';
 import { MAX_PROJECT_NAME_LENGTH } from '../common/project-name';
-import type { DailyPoint, DistributionEntry, HourlyPoint, StatsSnapshot, SummaryStats, WeekHourPoint } from '../stats/models';
+import type { DistributionEntry, HourlyPoint, StatsSnapshot, SummaryStats, WeekHourPoint } from '../stats/models';
+import { disposeCharts, renderCharts } from './charts';
 import {
 	WEEKDAY_LABELS,
-	buildDailyAxisLabels,
-	buildDailyBars,
 	buildDistributionBars,
 	buildEmptyStateCopy,
-	buildHeatThresholds,
-	buildHourlyAxisLabels,
-	buildHourlyBars,
 	buildProjectFilterState,
 	buildTimeOfDayBars,
-	buildWeekHourGrid,
-	buildYearCalendar,
 	buildYearlySummaryText,
-	heatLevel,
 } from './render-model';
+import { expandWeekHourCells } from './chart-model';
 import { normalizeProjectFilter } from './protocol';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -194,6 +188,7 @@ export function createApp(
 
 /** Loading state: header stays mounted; only the data region changes. */
 export function renderLoading(app: AppHandles): void {
+	disposeCharts();
 	app.status.textContent = 'Loading statistics…';
 	app.data.setAttribute('aria-busy', 'true');
 	const message = element('p', 'subtext', 'Loading statistics…');
@@ -207,6 +202,7 @@ export function renderError(
 	message: string,
 	onRetry: () => void,
 ): void {
+	disposeCharts();
 	app.status.textContent = 'Statistics could not be loaded.';
 	app.data.setAttribute('aria-busy', 'false');
 	const box = element('section', 'error-state');
@@ -248,21 +244,18 @@ function appendSummaryCards(container: HTMLElement, summary: SummaryStats): void
 	container.append(grid);
 }
 
-function appendDataTable(
+/**
+ * Visually hidden data table: the charts are canvases (opaque to assistive tech), so every chart
+ * keeps a complete text alternative in the accessibility tree without a visible dropdown.
+ */
+function appendVisuallyHiddenTable(
 	parent: HTMLElement,
-	summaryLabel: string,
+	caption: string,
 	headers: readonly [string, string],
 	rows: readonly (readonly [string, string])[],
 ): void {
-	const details = element('details');
-	details.append(element('summary', undefined, summaryLabel));
-	if (rows.length === 0) {
-		details.append(element('p', 'subtext', 'No recorded activity.'));
-		parent.append(details);
-		return;
-	}
-	const scroll = element('div', 'table-scroll');
-	const table = element('table');
+	const table = element('table', 'visually-hidden');
+	table.append(element('caption', undefined, caption));
 	const thead = element('thead');
 	const headerRow = element('tr');
 	for (const header of headers) {
@@ -283,9 +276,33 @@ function appendDataTable(
 	}
 	tbody.append(fragment);
 	table.append(thead, tbody);
-	scroll.append(table);
-	details.append(scroll);
-	parent.append(details);
+	parent.append(table);
+}
+
+/**
+ * Screen-reader alternative for the weekday × hour heatmap: one `role="img"` label per cell,
+ * including quiet cells the canvas paints but the DOM no longer contains.
+ */
+function appendWeekHourAccessibilityLayer(
+	parent: HTMLElement,
+	points: readonly WeekHourPoint[],
+): void {
+	const group = element('div', 'visually-hidden');
+	group.setAttribute('role', 'group');
+	group.setAttribute('aria-label', 'Weekly coding activity by hour heatmap, Monday to Sunday, 00:00 to 23:00');
+	const fragment = document.createDocumentFragment();
+	for (const cell of expandWeekHourCells(points)) {
+		const label = element(
+			'span',
+			undefined,
+			`${WEEKDAY_LABELS[cell.dayOfWeek - 1]} ${formatHour(cell.hour)} - ${formatCompactDuration(cell.averageSeconds)}`,
+		);
+		label.setAttribute('role', 'img');
+		label.setAttribute('aria-label', label.textContent ?? '');
+		fragment.append(label);
+	}
+	group.append(fragment);
+	parent.append(group);
 }
 
 function chartFigure(caption: string, subtext?: string): { figure: HTMLElement; body: HTMLElement } {
@@ -322,80 +339,29 @@ function appendYearlySection(container: HTMLElement, snapshot: StatsSnapshot): v
 	);
 	section.append(heading, subtext);
 
-	const calendar = buildYearCalendar(snapshot.yearlyActivity.daily);
 	const scroll = element('div', 'heatmap-scroll');
-	const layout = element('div', 'year-layout');
-	const weekdays = element('div', 'year-weekdays');
-	weekdays.setAttribute('aria-hidden', 'true');
-	for (const label of WEEKDAY_LABELS) {
-		weekdays.append(element('span', undefined, label.slice(0, 3)));
-	}
-	const months = element('div', 'year-months');
-	months.setAttribute('aria-hidden', 'true');
-	months.style.gridTemplateColumns = `repeat(${Math.max(1, calendar.columns)}, var(--year-cell))`;
-	for (const tick of calendar.monthTicks) {
-		const label = element('span', 'year-month', tick.label);
-		label.style.gridColumn = String(tick.column + 1);
-		months.append(label);
-	}
-	const grid = element('div', 'year-grid');
-	grid.setAttribute('role', 'img');
-	grid.setAttribute('aria-label', 'Yearly coding activity heatmap; see data table below');
-	for (let index = 0; index < calendar.leadingBlanks; index += 1) {
-		const blank = element('span', 'heat-cell heat-empty');
-		blank.setAttribute('aria-hidden', 'true');
-		grid.append(blank);
-	}
-	const yearThresholds = buildHeatThresholds(calendar.cells.map((point) => point.seconds));
-	for (const point of calendar.cells) {
-		const level = heatLevel(point.seconds, yearThresholds);
-		const cell = element('span', `heat-cell heat-${level}`);
-		cell.setAttribute('aria-hidden', 'true');
-		cell.title = `${point.date}: ${formatCompactDuration(point.seconds)}`;
-		grid.append(cell);
-	}
-	const calendarBody = element('div', 'year-calendar');
-	calendarBody.append(months, grid);
-	layout.append(weekdays, calendarBody);
-	scroll.append(layout);
+	const host = element('div', 'chart-host');
+	host.dataset.chart = 'yearly';
+	host.setAttribute('role', 'img');
+	host.setAttribute('aria-label', 'Yearly coding activity heatmap; see data table below');
+	scroll.append(host);
 	section.append(scroll);
 	appendLegend(section);
-	appendDataTable(
+	appendVisuallyHiddenTable(
 		section,
-		'Show data table',
+		'Yearly Coding Activity data',
 		['Date', 'Coding time'],
 		snapshot.yearlyActivity.daily.map((point) => [point.date, formatCompactDuration(point.seconds)]),
 	);
 	container.append(section);
 }
 
-function appendBarChart(
-	parent: HTMLElement,
-	values: readonly { readonly label: string; readonly title: string; readonly heightPercent: number }[],
-	ariaLabel: string,
-): void {
-	if (values.length === 0) {
-		parent.append(element('p', 'subtext', 'No recorded activity.'));
-		return;
-	}
-	const chart = element('div', 'bar-chart');
-	chart.setAttribute('role', 'img');
-	chart.setAttribute('aria-label', ariaLabel);
-	const plot = element('div', 'bar-plot');
-	const axis = element('div', 'bar-axis');
-	axis.setAttribute('aria-hidden', 'true');
-	for (const value of values) {
-		const column = element('div', 'bar-column');
-		column.title = value.title;
-		const bar = element('div', 'bar');
-		const heightPercent = Math.max(0, Math.min(100, value.heightPercent));
-		bar.style.height = `${heightPercent}%`;
-		column.append(bar);
-		plot.append(column);
-		axis.append(element('span', 'bar-tick', value.label));
-	}
-	chart.append(plot, axis);
-	parent.append(chart);
+function appendChartHost(parent: HTMLElement, chartName: string, ariaLabel: string): void {
+	const host = element('div', 'chart-host chart-host-bars');
+	host.dataset.chart = chartName;
+	host.setAttribute('role', 'img');
+	host.setAttribute('aria-label', ariaLabel);
+	parent.append(host);
 }
 
 function appendRecentSection(container: HTMLElement, snapshot: StatsSnapshot): void {
@@ -403,28 +369,18 @@ function appendRecentSection(container: HTMLElement, snapshot: StatsSnapshot): v
 		'Coding Activity (Last 30 Days)',
 		`Total: ${formatCompactDuration(snapshot.recentActivity.totalSeconds)}`,
 	);
-	const bars = buildDailyBars(snapshot.recentActivity.daily);
-	const axisLabels = buildDailyAxisLabels(bars);
-	appendBarChart(
+	appendChartHost(
 		body,
-		bars.map((bar, index) => ({
-			label: axisLabels[index] ?? '',
-			title: `${bar.date}: ${bar.durationLabel}`,
-			heightPercent: bar.heightPercent,
-		})),
+		'recent',
 		`Daily coding activity bar chart for the last 30 days; total ${formatCompactDuration(snapshot.recentActivity.totalSeconds)}. See data table.`,
 	);
-	appendDataTable(
+	appendVisuallyHiddenTable(
 		body,
-		'Show data table',
+		'Coding Activity (Last 30 Days) data',
 		['Date', 'Coding time'],
-		bars.map((bar) => [bar.date, bar.durationLabel]),
+		snapshot.recentActivity.daily.map((point) => [point.date, formatCompactDuration(point.seconds)]),
 	);
 	container.append(figure);
-}
-
-function weekCellLabel(dayOfWeek: number, hour: number, averageSeconds: number): string {
-	return `${WEEKDAY_LABELS[dayOfWeek - 1]} ${formatHour(hour)} - ${formatCompactDuration(averageSeconds)}`;
 }
 
 function appendWeekHourSection(container: HTMLElement, points: readonly WeekHourPoint[]): void {
@@ -432,71 +388,29 @@ function appendWeekHourSection(container: HTMLElement, points: readonly WeekHour
 		'Weekly Coding Activity by Hour',
 		'Average per weekday-hour cell over the session date span.',
 	);
-	const grid = buildWeekHourGrid(points);
 	const scroll = element('div', 'heatmap-scroll');
-	const week = element('div', 'week-grid');
-	week.setAttribute('role', 'group');
-	week.setAttribute('aria-label', 'Weekly coding activity by hour heatmap, Monday to Sunday, 00:00 to 23:00; see data table below');
-	const headerRow = element('div', 'week-row week-hour-labels');
-	headerRow.setAttribute('aria-hidden', 'true');
-	headerRow.append(element('span', 'week-label', ''));
-	const hourLabels = element('div', 'week-hours');
-	for (let hour = 0; hour < 24; hour += 1) {
-		hourLabels.append(element('span', 'week-hour', String(hour).padStart(2, '0')));
-	}
-	headerRow.append(hourLabels);
-	week.append(headerRow);
-	const weekThresholds = buildHeatThresholds(grid.map((cell) => cell.averageSeconds));
-	for (let dayOfWeek = 1; dayOfWeek <= 7; dayOfWeek += 1) {
-		const row = element('div', 'week-row');
-		const label = element('span', 'week-label', WEEKDAY_LABELS[dayOfWeek - 1].slice(0, 3));
-		const cells = element('div', 'week-hours');
-		for (let hour = 0; hour < 24; hour += 1) {
-			const cell = grid[(dayOfWeek - 1) * 24 + hour];
-			const level = heatLevel(cell.averageSeconds, weekThresholds);
-			const hourCell = element('span', `week-hour heat-${level}`);
-			hourCell.setAttribute('role', 'img');
-			hourCell.setAttribute('aria-label', weekCellLabel(dayOfWeek, hour, cell.averageSeconds));
-			hourCell.title = weekCellLabel(dayOfWeek, hour, cell.averageSeconds);
-			cells.append(hourCell);
-		}
-		row.append(label, cells);
-		week.append(row);
-	}
-	scroll.append(week);
+	const host = element('div', 'chart-host');
+	host.dataset.chart = 'week-hour';
+	host.setAttribute('aria-hidden', 'true');
+	scroll.append(host);
 	body.append(scroll);
 	appendLegend(body);
-	const activeCells = grid.filter((cell) => cell.averageSeconds > 0);
-	appendDataTable(
-		body,
-		'Show data table',
-		['Weekday and hour', 'Average'],
-		activeCells.map((cell) => [
-			`${WEEKDAY_LABELS[cell.dayOfWeek - 1]} ${formatHour(cell.hour)}`,
-			formatCompactDuration(cell.averageSeconds),
-		]),
-	);
+	appendWeekHourAccessibilityLayer(body, points);
 	container.append(figure);
 }
 
 function appendHourlySection(container: HTMLElement, hours: readonly HourlyPoint[], activeDays: number): void {
 	const { figure, body } = chartFigure('Average Hourly Coding Duration', `Based on ${activeDays} active days`);
-	const bars = buildHourlyBars(hours);
-	const axisLabels = buildHourlyAxisLabels();
-	appendBarChart(
+	appendChartHost(
 		body,
-		bars.map((bar) => ({
-			label: axisLabels[bar.hour] ?? '',
-			title: `${formatHour(bar.hour)}: ${bar.durationLabel}`,
-			heightPercent: bar.heightPercent,
-		})),
+		'hourly',
 		`Average hourly coding duration across 24 hours, based on ${activeDays} active days. See data table.`,
 	);
-	appendDataTable(
+	appendVisuallyHiddenTable(
 		body,
-		'Show data table',
+		'Average Hourly Coding Duration data',
 		['Hour', 'Average'],
-		bars.map((bar) => [formatHour(bar.hour), bar.durationLabel]),
+		hours.map((point) => [formatHour(point.hour), formatCompactDuration(point.averageSeconds)]),
 	);
 	container.append(figure);
 }
@@ -577,6 +491,7 @@ export function renderSnapshot(
 	generatedAtMs: number,
 	projectName: string | null,
 ): void {
+	disposeCharts();
 	app.updated.textContent = `Last updated: ${formatLocalTime(generatedAtMs)}`;
 	app.status.textContent = 'Statistics updated.';
 	app.data.setAttribute('aria-busy', 'false');
@@ -617,4 +532,5 @@ export function renderSnapshot(
 	);
 	layout.append(summarySection, yearlySection, recentSection, hourGrid, distributionGrid);
 	app.data.replaceChildren(layout);
+	renderCharts(layout, snapshot);
 }

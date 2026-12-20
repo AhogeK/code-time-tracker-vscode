@@ -11,9 +11,6 @@ import { MAX_DISTRIBUTION_ENTRIES, OTHER_AGGREGATE_LABEL } from '../stats/view-s
 import { normalizeProjectFilter } from './protocol';
 
 export const DAYS_PER_WEEK = 7;
-export const HOURS_PER_DAY = 24;
-export const WEEK_HOUR_CELL_COUNT = DAYS_PER_WEEK * HOURS_PER_DAY;
-
 /** Maximum number of project names the filter suggestions may hold. */
 export const MAX_PROJECT_FILTER_OPTIONS = MAX_DISTRIBUTION_ENTRIES - 1;
 
@@ -49,30 +46,6 @@ export const MONTH_LABELS: readonly string[] = [
 	'Nov',
 	'Dec',
 ];
-
-export interface WeekHourCell {
-	readonly dayOfWeek: number;
-	readonly hour: number;
-	readonly averageSeconds: number;
-	readonly label: string;
-}
-
-/** Synthesizes all 168 weekday-hour cells (Mon–Sun × 00–23) with missing cells as zero. */
-export function buildWeekHourGrid(points: readonly WeekHourPoint[]): WeekHourCell[] {
-	const secondsByKey = new Map<string, number>();
-	for (const point of points) {
-		secondsByKey.set(`${point.dayOfWeek}:${point.hour}`, point.averageSeconds);
-	}
-	const cells: WeekHourCell[] = [];
-	for (let dayOfWeek = 1; dayOfWeek <= DAYS_PER_WEEK; dayOfWeek += 1) {
-		for (let hour = 0; hour < HOURS_PER_DAY; hour += 1) {
-			const averageSeconds = secondsByKey.get(`${dayOfWeek}:${hour}`) ?? 0;
-			const label = `${WEEKDAY_LABELS[dayOfWeek - 1]} ${String(hour).padStart(2, '0')}:00 - ${formatCompactDuration(averageSeconds)}`;
-			cells.push({ dayOfWeek, hour, averageSeconds, label });
-		}
-	}
-	return cells;
-}
 
 export interface TimeOfDayBar {
 	readonly name: string;
@@ -118,17 +91,6 @@ export function buildDistributionBars(entries: readonly DistributionEntry[]): Di
 		percentLabel: formatPercent(entry.seconds, total),
 	}));
 }
-
-export interface DailyBar {
-	readonly date: string;
-	readonly seconds: number;
-	readonly durationLabel: string;
-	/** 0..100 relative to the largest value in the series (0 when the series is empty). */
-	readonly heightPercent: number;
-}
-
-export const DAILY_AXIS_STEP = 5;
-export const HOURLY_AXIS_STEP = 3;
 
 export interface YearMonthTick {
 	readonly column: number;
@@ -177,64 +139,6 @@ export function buildYearCalendar(points: readonly DailyPoint[]): YearCalendar {
 		monthTicks.push({ column, label });
 	}
 	return { leadingBlanks, cells: points, columns, monthTicks };
-}
-
-function shortDateLabel(date: string): string {
-	const match = /^\d{4}-(\d{2}-\d{2})$/.exec(date);
-	return match?.[1] ?? date;
-}
-
-/** Axis labels for the daily bars: short dates on a fixed cadence so narrow widths never collide. */
-export function buildDailyAxisLabels(bars: readonly DailyBar[], step = DAILY_AXIS_STEP): string[] {
-	const safeStep = Math.max(1, Math.floor(step));
-	return bars.map((bar, index) => (index % safeStep === 0 ? shortDateLabel(bar.date) : ''));
-}
-
-/** Axis labels for the 24 hourly bars: two-digit hours every step-th slot, empty otherwise. */
-export function buildHourlyAxisLabels(step = HOURLY_AXIS_STEP): string[] {
-	const safeStep = Math.max(1, Math.floor(step));
-	const labels: string[] = [];
-	for (let hour = 0; hour < HOURS_PER_DAY; hour += 1) {
-		labels.push(hour % safeStep === 0 ? String(hour).padStart(2, '0') : '');
-	}
-	return labels;
-}
-
-/** Builds bar labels and relative heights (0–100) for a daily series. */
-export function buildDailyBars(points: readonly DailyPoint[]): DailyBar[] {
-	const maxSeconds = points.reduce((max, point) => (point.seconds > max ? point.seconds : max), 0);
-	return points.map((point) => ({
-		date: point.date,
-		seconds: point.seconds,
-		durationLabel: formatCompactDuration(point.seconds),
-		heightPercent: maxSeconds > 0 ? Math.round((point.seconds / maxSeconds) * 1000) / 10 : 0,
-	}));
-}
-
-export interface HourlyBar {
-	readonly hour: number;
-	readonly averageSeconds: number;
-	readonly durationLabel: string;
-	readonly heightPercent: number;
-}
-
-/** Always returns 24 hourly bars ordered 0..23 with relative heights. */
-export function buildHourlyBars(hours: readonly HourlyPoint[]): HourlyBar[] {
-	const byHour = new Map<number, number>();
-	for (const point of hours) {
-		byHour.set(point.hour, point.averageSeconds);
-	}
-	const values: number[] = [];
-	for (let hour = 0; hour < HOURS_PER_DAY; hour += 1) {
-		values.push(byHour.get(hour) ?? 0);
-	}
-	const maxSeconds = values.reduce((max, value) => (value > max ? value : max), 0);
-	return values.map((averageSeconds, hour) => ({
-		hour,
-		averageSeconds,
-		durationLabel: formatCompactDuration(averageSeconds),
-		heightPercent: maxSeconds > 0 ? Math.round((averageSeconds / maxSeconds) * 1000) / 10 : 0,
-	}));
 }
 
 function daysLabel(count: number): string {
@@ -287,41 +191,6 @@ function collectProjectOptions(snapshot: StatsSnapshot): readonly string[] {
 		options.push(name);
 	}
 	return options;
-}
-
-/**
- * Relative heat thresholds derived from the largest value in the series. The legend reads
- * "Less … More", so absolute cut-offs (tuned for daily totals) would paint an average-per-cell
- * heatmap a single flat colour.
- */
-export function buildHeatThresholds(values: readonly number[]): readonly [number, number, number] {
-	let max = 0;
-	for (const value of values) {
-		if (Number.isFinite(value) && value > max) {
-			max = value;
-		}
-	}
-	if (max <= 0) {
-		return [1, 2, 3];
-	}
-	return [max / 4, max / 2, (max / 4) * 3];
-}
-
-/** Buckets a duration into heat level 0 (no activity) or 1–4 for the legend ramp. */
-export function heatLevel(seconds: number, thresholds: readonly [number, number, number]): number {
-	if (!(seconds > 0)) {
-		return 0;
-	}
-	if (seconds < thresholds[0]) {
-		return 1;
-	}
-	if (seconds < thresholds[1]) {
-		return 2;
-	}
-	if (seconds < thresholds[2]) {
-		return 3;
-	}
-	return 4;
 }
 
 /** Copy of the empty state, aware of an active project filter. */

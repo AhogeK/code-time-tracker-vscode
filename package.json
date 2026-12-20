@@ -2,7 +2,7 @@
   "name": "code-time-tracker-vscode",
   "displayName": "Code Time Tracker",
   "description": "Automatically tracks your coding time and provides comprehensive analytics to help you understand your development patterns and improve productivity.",
-	"version": "0.13.3",
+  "version": "0.14.0",
   "publisher": "AhogeK",
   "license": "MIT",
   "repository": {
@@ -157,20 +157,23 @@
     "verify:vsix": "bash scripts/verify-vsix.sh"
   },
   "devDependencies": {
-    "@types/vscode": "^1.137.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "24.x",
-    "typescript-eslint": "^8.61.1",
-    "eslint": "^10.5.0",
-    "esbuild": "^0.28.1",
-    "npm-run-all": "^4.1.5",
-    "typescript": "^6.0.3",
+    "@types/vscode": "^1.137.0",
     "@vscode/test-cli": "^0.0.15",
     "@vscode/test-electron": "^3.0.0",
-    "@vscode/vsce": "4.1.1"
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "^0.28.1",
+    "eslint": "^10.5.0",
+    "npm-run-all": "^4.1.5",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.61.1"
   },
   "overrides": {
     "diff": "^8.0.4",
     "serialize-javascript": "^7.0.6"
+  },
+  "dependencies": {
+    "echarts": "^6.1.0"
   }
 }

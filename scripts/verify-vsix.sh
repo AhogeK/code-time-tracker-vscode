@@ -66,6 +66,7 @@ entry_ok() {
 		extension/readme.md) return 0 ;;
 		extension/changelog.md) return 0 ;;
 		extension/LICENSE.txt) return 0 ;;
+		extension/THIRD-PARTY-NOTICES.txt) return 0 ;;
 		extension/dist/*) return 0 ;;
 		*) return 1 ;;
 	esac
@@ -96,6 +97,7 @@ required=(
 	extension/readme.md
 	extension/changelog.md
 	extension/LICENSE.txt
+	extension/THIRD-PARTY-NOTICES.txt
 	extension/dist/extension.js
 	extension/dist/storage-worker.js
 	extension/dist/data-transfer-worker.js
@@ -116,6 +118,14 @@ fi
 
 extract_dir="${tmp}/zip"
 unzip -q "${vsix}" -d "${extract_dir}"
+
+if ! grep -qF 'Apache ECharts' "${extract_dir}/extension/THIRD-PARTY-NOTICES.txt"; then
+	fail 'THIRD-PARTY-NOTICES.txt must carry the bundled Apache ECharts notice'
+fi
+
+if ! grep -qF 'Mike Bostock' "${extract_dir}/extension/THIRD-PARTY-NOTICES.txt"; then
+	fail 'THIRD-PARTY-NOTICES.txt must carry the d3 license bundled by Apache ECharts'
+fi
 
 if ! grep -qF 'ABAP CDS' "${extract_dir}/extension/dist/storage-worker.js"; then
 	fail "extension/dist/storage-worker.js does not contain the bundled language vocabulary token"
@@ -147,7 +157,11 @@ check(
 		pkg.repository.url === 'https://github.com/AhogeK/code-time-tracker-vscode.git',
 	'repository.url must be the exact public git URL (no userinfo)',
 );
-check(!pkg.dependencies || Object.keys(pkg.dependencies).length === 0, 'runtime dependencies must be absent or empty');
+const runtimeDeps = pkg.dependencies ? Object.keys(pkg.dependencies) : [];
+check(
+	runtimeDeps.every((name) => name === 'echarts'),
+	'runtime dependencies must be absent or bundle-only (echarts, inlined into dist/webview)',
+);
 const props = pkg.contributes && pkg.contributes.configuration && pkg.contributes.configuration.properties;
 check(
 	Boolean(props) &&

@@ -16,6 +16,7 @@ export type WebviewRequestMessage =
 /** Messages the extension may send to the webview. */
 export type ExtensionToWebviewMessage =
 	| { readonly type: 'loading' }
+	| { readonly type: 'theme' }
 	| {
 			readonly type: 'snapshot';
 			readonly snapshot: StatsSnapshot;
@@ -97,6 +98,9 @@ export function parseExtensionMessage(value: unknown): ExtensionToWebviewMessage
 	}
 	if (value.type === 'loading') {
 		return hasExactKeys(value, ['type']) ? { type: 'loading' } : null;
+	}
+	if (value.type === 'theme') {
+		return hasExactKeys(value, ['type']) ? { type: 'theme' } : null;
 	}
 	if (value.type === 'snapshot') {
 		if (!hasExactKeys(value, ['type', 'snapshot', 'generatedAtMs', 'projectName'])) {

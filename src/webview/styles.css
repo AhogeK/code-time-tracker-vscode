@@ -112,8 +112,7 @@ button:hover {
 }
 
 button:focus-visible,
-input:focus-visible,
-summary:focus-visible {
+input:focus-visible {
 	outline: 2px solid var(--ctt-focus);
 	outline-offset: 2px;
 }
@@ -306,23 +305,13 @@ figure.card {
 	flex-direction: column;
 }
 
-.heatmap-scroll,
-.table-scroll {
+.heatmap-scroll {
 	overflow-x: auto;
 	max-width: 100%;
 	border: 1px solid var(--ctt-border-soft);
 	border-radius: 8px;
-}
-
-.heatmap-scroll {
 	padding: 0.55rem 0.6rem;
 	background: var(--ctt-well);
-	container-type: inline-size;
-}
-
-.table-scroll {
-	max-height: 18rem;
-	overflow-y: auto;
 }
 
 table {
@@ -346,153 +335,16 @@ th {
 	background: var(--ctt-surface);
 }
 
-details {
-	margin-top: 0.65rem;
-	border-top: 1px solid var(--ctt-border-soft);
-	padding-top: 0.45rem;
-}
-
-details summary {
-	cursor: pointer;
-	color: var(--ctt-muted);
-	user-select: none;
-	font-size: 0.8em;
-}
-
-details summary:hover {
-	color: var(--ctt-fg);
-}
-
-details[open] summary {
-	margin-bottom: 0.4rem;
-}
-
-.bar-chart {
-	margin-top: 0.2rem;
-}
-
-.bar-plot {
-	display: flex;
-	align-items: flex-end;
-	gap: 2px;
-	height: 10rem;
-	border-bottom: 1px solid var(--ctt-border);
-	background-image: linear-gradient(to top, var(--ctt-border-soft) 1px, transparent 1px);
-	background-size: 100% 25%;
-}
-
-.bar-column {
-	flex: 1 1 0;
-	min-width: 0;
-	height: 100%;
-	display: flex;
-	align-items: flex-end;
-}
-
-.bar {
-	width: 100%;
-	min-height: 0;
-	background: linear-gradient(180deg, color-mix(in srgb, var(--ctt-accent) 72%, transparent), var(--ctt-accent));
-	border-radius: 3px 3px 0 0;
-	transition: filter 120ms ease;
-}
-
-.bar-column:hover .bar {
-	filter: brightness(1.2);
-}
-
-.bar-axis {
-	display: flex;
-	gap: 2px;
-	margin-top: 0.35rem;
-}
-
-.bar-tick {
-	flex: 1 1 0;
-	min-width: 0;
-	color: var(--ctt-muted);
-	font-size: 0.68em;
-	letter-spacing: 0.02em;
-	text-align: center;
-	white-space: nowrap;
-	font-variant-numeric: tabular-nums;
-}
-
-.year-layout {
-	/* 53 week columns plus the weekday gutter and 52 fixed 3px gaps must fit the well width. */
-	--year-cell: clamp(0.62rem, calc((100cqw - 14.5rem) / 53), 1.16rem);
-	display: flex;
-	gap: 0.45rem;
-	min-width: max-content;
-}
-
-.year-weekdays {
-	display: grid;
-	grid-template-rows: repeat(7, var(--year-cell));
-	gap: 3px;
-	padding-top: 1.25rem;
-	color: var(--ctt-muted);
-	font-size: 0.7em;
-}
-
-.year-weekdays span {
-	display: flex;
-	align-items: center;
-	height: var(--year-cell);
-	line-height: 1;
-}
-
-.year-calendar {
-	display: flex;
-	flex-direction: column;
-	gap: 0.3rem;
-}
-
-.year-months {
-	display: grid;
-	column-gap: 3px;
-	height: 0.95rem;
-	color: var(--ctt-muted);
-	font-size: 0.68em;
-	line-height: 1;
-}
-
-.year-month {
-	grid-row: 1;
-	white-space: nowrap;
-	overflow: visible;
-}
-
-.year-grid {
-	display: grid;
-	grid-auto-flow: column;
-	grid-template-rows: repeat(7, var(--year-cell));
-	grid-auto-columns: var(--year-cell);
-	gap: 3px;
-}
-
-.heat-cell {
-	display: block;
-	width: var(--year-cell);
-	height: var(--year-cell);
-	border-radius: 3px;
-	background: color-mix(in srgb, var(--ctt-fg) 7%, transparent);
-}
-
-.heat-empty {
-	background: transparent;
-}
-
 .heat-0 {
 	background: color-mix(in srgb, var(--ctt-fg) 8%, transparent);
 }
 
 .heat-1 {
-	background: color-mix(in srgb, var(--ctt-accent) 30%, transparent);
+	background: color-mix(in srgb, var(--ctt-accent) 25%, transparent);
 }
 
 .heat-2 {
-	background: color-mix(in srgb, var(--ctt-accent) 50%, transparent);
+	background: color-mix(in srgb, var(--ctt-accent) 48%, transparent);
 }
 
 .heat-3 {
@@ -503,72 +355,36 @@ details[open] summary {
 	background: var(--ctt-accent);
 }
 
-.week-grid {
+.chart-host {
 	width: 100%;
-	min-width: 22rem;
-	display: flex;
-	flex-direction: column;
-	gap: clamp(2px, 0.25vw, 4px);
+	animation: chart-fade-in 320ms ease-out both;
 }
 
-.week-row {
-	display: flex;
-	align-items: center;
-	gap: 0.45rem;
+.chart-host-bars {
+	animation-delay: 40ms;
 }
 
-.week-label {
-	width: 2.5rem;
-	flex: 0 0 auto;
-	color: var(--ctt-muted);
-	font-size: 0.74em;
-	font-weight: 500;
-	letter-spacing: 0.02em;
+/* Text alternative for the canvas charts: present in the accessibility tree, hidden on screen. */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
 }
 
-.week-hours {
-	flex: 1 1 auto;
-	min-width: 0;
-	display: grid;
-	grid-template-columns: repeat(24, minmax(0, 1fr));
-	gap: clamp(2px, 0.25vw, 5px);
-}
-
-.week-hour {
-	width: 100%;
-	aspect-ratio: 1 / 1;
-	border-radius: clamp(2px, 0.25vw, 5px);
-	min-width: 0;
-}
-
-.week-hour-labels {
-	margin-bottom: 0.1rem;
-}
-
-.week-hour-labels .week-hour {
-	display: flex;
-	align-items: flex-end;
-	justify-content: center;
-	background: transparent;
-	color: var(--ctt-muted);
-	font-size: 0.62em;
-	aspect-ratio: auto;
-	line-height: 1;
-	padding-bottom: 0.15rem;
-	font-variant-numeric: tabular-nums;
-}
-
-/* The heatmap well is a size container: thin out the hour labels by the grid's own width so
-   every 24 labels stay legible in a half-width card and in narrow panels. */
-@container (max-width: 480px) {
-	.week-hour-labels .week-hour:nth-child(even) {
-		visibility: hidden;
+@keyframes chart-fade-in {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
 	}
-}
-
-@container (max-width: 300px) {
-	.week-hour-labels .week-hour:nth-child(4n + 3) {
-		visibility: hidden;
+	to {
+		opacity: 1;
+		transform: none;
 	}
 }
 
