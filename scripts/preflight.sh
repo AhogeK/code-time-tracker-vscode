@@ -7,6 +7,62 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 bash scripts/check-worktree.sh
+
+# Version gate: the version shown to readers must match package.json exactly, the
+# rendered hero must match its source, and a host version must never sit in the hero
+# badge row where it reads as the product version.
+version_token_pattern='v?[0-9]+\.[0-9]+\.[0-9]+'
+
+fail_gate() {
+	echo "Version gate failed: $1" >&2
+	if [[ -n "${2:-}" ]]; then
+		echo "$2" >&2
+	fi
+	exit 1
+}
+
+check_version_gate() {
+	local package_version status_line hero_text token changelog_entry lock_svg lock_png
+	package_version="$(node -p "require('./package.json').version")"
+
+	status_line="$(grep -m1 '^\*\*Status:\*\*' README.md || true)"
+	[[ -n "$status_line" ]] || fail_gate "README.md has no status line" "README.md"
+	printf '%s\n' "$status_line" | grep -qF "v${package_version}" ||
+		fail_gate "README.md status line does not show v${package_version}" "README.md"
+	while IFS= read -r token; do
+		[[ "$token" == "v${package_version}" ]] ||
+			fail_gate "README.md status line also shows ${token}" "README.md"
+	done < <(printf '%s\n' "$status_line" | grep -oE "${version_token_pattern}" || true)
+
+	hero_text="$(grep -oE '<text[^>]*>[^<]*</text>' assets/readme/hero.svg | tr '\n' ' ')"
+	printf '%s\n' "$hero_text" | grep -qF "v${package_version}" ||
+		fail_gate "assets/readme/hero.svg does not show v${package_version}" "assets/readme/hero.svg"
+	while IFS= read -r token; do
+		[[ "$token" == "v${package_version}" ]] ||
+			fail_gate "assets/readme/hero.svg also shows ${token}" "assets/readme/hero.svg"
+	done < <(printf '%s\n' "$hero_text" | grep -oE "${version_token_pattern}" || true)
+	if printf '%s\n' "$hero_text" | grep -qE 'VS Code[^<]*[0-9]+\.[0-9]+'; then
+		fail_gate "assets/readme/hero.svg shows a host version in the badge row" "assets/readme/hero.svg"
+	fi
+
+	grep -qE '^## \[Unreleased\]' CHANGELOG.md ||
+		fail_gate "CHANGELOG.md has no Unreleased section" "CHANGELOG.md"
+	changelog_entry="$(grep -m1 -E "^#+ \[${package_version}\]" CHANGELOG.md || true)"
+	[[ -n "$changelog_entry" ]] ||
+		fail_gate "CHANGELOG.md has no [${package_version}] entry" "CHANGELOG.md"
+
+	lock_svg="$(awk '$1=="svg"{print $2}' assets/readme/hero.lock 2>/dev/null || true)"
+	lock_png="$(awk '$1=="png"{print $2}' assets/readme/hero.lock 2>/dev/null || true)"
+	[[ -n "$lock_svg" && -n "$lock_png" ]] ||
+		fail_gate "assets/readme/hero.lock is missing" "assets/readme/hero.lock"
+	[[ "$(shasum -a 256 assets/readme/hero.svg | awk '{print $1}')" == "$lock_svg" ]] ||
+		fail_gate "assets/readme/hero.svg changed without regenerating hero.png" "assets/readme/hero.svg"
+	[[ "$(shasum -a 256 assets/readme/hero.png | awk '{print $1}')" == "$lock_png" ]] ||
+		fail_gate "assets/readme/hero.png does not match assets/readme/hero.lock" "assets/readme/hero.png"
+}
+
+check_version_gate
+
 pnpm run compile
 
 if [[ -n "$(git ls-files .plans)" ]]; then
@@ -108,6 +164,11 @@ check_repository_files
 base=""
 if git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null 2>&1; then
 	base="@{upstream}"
+elif [[ "$(git branch --show-current)" == release/* ]] && git rev-parse --verify origin/master >/dev/null 2>&1; then
+	# A master delivery branch carries no AI files, so it must not be compared
+	# against origin/develop: the develop side holds AI files whose lines would
+	# otherwise be scanned as if this branch had introduced them.
+	base="origin/master"
 elif git rev-parse --verify origin/develop >/dev/null 2>&1; then
 	base="origin/develop"
 fi
