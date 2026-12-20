@@ -42,11 +42,11 @@ suite('Render model', () => {
 			seconds: 3_600,
 			durationLabel: '1h 0m 0s',
 			percentLabel: '100%',
-			barPercent: 100,
+			percent: 100,
 		});
 		assert.strictEqual(partial[0].seconds, 0);
 		assert.strictEqual(partial[0].rangeLabel, '00:00–05:59');
-		assert.strictEqual(partial[0].barPercent, 0);
+		assert.strictEqual(partial[0].percent, 0);
 
 		const mixed = buildTimeOfDayBars([
 			{ name: 'Night', seconds: 1 },
@@ -54,8 +54,8 @@ suite('Render model', () => {
 		]);
 		assert.strictEqual(mixed[0].percentLabel, '25%');
 		assert.strictEqual(mixed[1].percentLabel, '75%');
-		assert.strictEqual(mixed[0].barPercent, (1 / 3) * 100);
-		assert.strictEqual(mixed[1].barPercent, 100);
+		assert.strictEqual(mixed[0].percent, 25);
+		assert.strictEqual(mixed[1].percent, 75);
 	});
 
 	test('should scale distribution bars to the longest row against their own total', () => {
