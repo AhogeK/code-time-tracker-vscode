@@ -123,6 +123,10 @@ if ! grep -qF 'Apache ECharts' "${extract_dir}/extension/THIRD-PARTY-NOTICES.txt
 	fail 'THIRD-PARTY-NOTICES.txt must carry the bundled Apache ECharts notice'
 fi
 
+if ! grep -qF 'Mike Bostock' "${extract_dir}/extension/THIRD-PARTY-NOTICES.txt"; then
+	fail 'THIRD-PARTY-NOTICES.txt must carry the d3 license bundled by Apache ECharts'
+fi
+
 if ! grep -qF 'ABAP CDS' "${extract_dir}/extension/dist/storage-worker.js"; then
 	fail "extension/dist/storage-worker.js does not contain the bundled language vocabulary token"
 fi

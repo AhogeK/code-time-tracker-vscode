@@ -112,8 +112,7 @@ button:hover {
 }
 
 button:focus-visible,
-input:focus-visible,
-summary:focus-visible {
+input:focus-visible {
 	outline: 2px solid var(--ctt-focus);
 	outline-offset: 2px;
 }
@@ -306,22 +305,13 @@ figure.card {
 	flex-direction: column;
 }
 
-.heatmap-scroll,
-.table-scroll {
+.heatmap-scroll {
 	overflow-x: auto;
 	max-width: 100%;
 	border: 1px solid var(--ctt-border-soft);
 	border-radius: 8px;
-}
-
-.heatmap-scroll {
 	padding: 0.55rem 0.6rem;
 	background: var(--ctt-well);
-}
-
-.table-scroll {
-	max-height: 18rem;
-	overflow-y: auto;
 }
 
 table {
@@ -343,27 +333,6 @@ th {
 	position: sticky;
 	top: 0;
 	background: var(--ctt-surface);
-}
-
-details {
-	margin-top: 0.65rem;
-	border-top: 1px solid var(--ctt-border-soft);
-	padding-top: 0.45rem;
-}
-
-details summary {
-	cursor: pointer;
-	color: var(--ctt-muted);
-	user-select: none;
-	font-size: 0.8em;
-}
-
-details summary:hover {
-	color: var(--ctt-fg);
-}
-
-details[open] summary {
-	margin-bottom: 0.4rem;
 }
 
 .heat-0 {
