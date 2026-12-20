@@ -10,6 +10,7 @@ import {
 	formatApiKeyStatus,
 	formatResultText,
 	formatSyncTimestamp,
+	reconcilePersistedSyncEnabled,
 	shouldPopulateForm,
 	type StatusTimerScheduler,
 } from '../webview/settings-render-model';
@@ -138,6 +139,32 @@ suite('Settings render model', () => {
 		assert.strictEqual(shouldPopulateForm(-1, 1), true);
 		assert.strictEqual(shouldPopulateForm(1, 1), false);
 		assert.strictEqual(shouldPopulateForm(1, 2), true);
+	});
+
+	test('should reconcile a clean sync checkbox with persisted flips and keep a dirty draft', () => {
+		// Clean checkbox: follows the persisted value in both directions.
+		assert.strictEqual(
+			reconcilePersistedSyncEnabled({ draftValue: false, previousPersisted: false, nextPersisted: true }),
+			true,
+		);
+		assert.strictEqual(
+			reconcilePersistedSyncEnabled({ draftValue: true, previousPersisted: true, nextPersisted: false }),
+			false,
+		);
+		// Dirty draft: an unsaved toggle is preserved instead of following the persisted value.
+		assert.strictEqual(
+			reconcilePersistedSyncEnabled({ draftValue: true, previousPersisted: false, nextPersisted: false }),
+			true,
+		);
+		assert.strictEqual(
+			reconcilePersistedSyncEnabled({ draftValue: true, previousPersisted: false, nextPersisted: true }),
+			true,
+		);
+		// Unchanged persisted value keeps the draft as-is.
+		assert.strictEqual(
+			reconcilePersistedSyncEnabled({ draftValue: false, previousPersisted: true, nextPersisted: true }),
+			false,
+		);
 	});
 
 	test('should auto-clear after the fixed delay and cancel on new message or dispose', () => {
