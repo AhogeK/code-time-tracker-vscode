@@ -6,11 +6,12 @@ Automatic coding-time tracking and local analytics for Visual Studio Code. Part 
 [ctt-web](https://github.com/AhogeK/ctt-web) dashboard, and the data format of the
 [JetBrains plugin](https://github.com/AhogeK/code-time-tracker).
 
-**Status: v0.12.0.** Automatic tracking with idle detection, a shared local SQLite database,
-a status bar timer and statistics panel, JetBrains-compatible JSON import/export, optional
-cloud sync with a self-hosted ctt-server, and redacted logs and diagnostics. This release
-adds an installable VSIX distribution (GitHub Release only; not published to the VS Code
-Marketplace). See the
+**Status: v0.13.0.** Automatic tracking with idle detection, a shared local SQLite database,
+a status bar timer, a statistics panel with a project filter, and a dedicated settings panel
+aligned with the JetBrains plugin, JetBrains-compatible JSON import/export, optional cloud sync
+with a self-hosted ctt-server, and redacted logs and diagnostics. This release adds an
+installable VSIX distribution (GitHub Release only; not published to the VS Code Marketplace).
+See the
 [CHANGELOG](https://github.com/AhogeK/code-time-tracker-vscode/blob/master/CHANGELOG.md)
 for release history.
 

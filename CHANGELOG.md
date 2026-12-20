@@ -5,6 +5,30 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-12-20
+
+### Added
+
+- **Dedicated Settings panel** mirroring the JetBrains plugin's settings page:
+  - **Sync** — server address with **Test connection** (probes the public config endpoint of the
+    edited URL without saving), **Enable synchronization**, API key status with device pill,
+    **Get an API key** (opens the ctt-web API keys page), paste + **Bind pasted API key** /
+    **Unbind API key**, sync interval + **Sync now**, and a status row
+    (`Last sync: ... / Pending: N / Last error: ...`).
+  - **Tracking** — idle threshold.
+  - **Status bar** — period and current-project-only.
+  - **Save / Reset** apply or discard the form draft; **Open VS Code Settings** opens the native
+    settings list. Drafts survive background state refreshes while the Enable synchronization
+    checkbox reconciles with bind/unbind.
+
+### Changed
+
+- Default sync server URL is now the public ctt-server `https://ctt.ahogek.com/ctt-server`
+  (overridable for self-hosted servers); the API keys page is
+  `https://ctt.ahogek.com/settings/api-keys`.
+- `Code Time Tracker: Open Settings` now opens the dedicated Settings panel.
+- Test connection is backed by an unauthenticated reachability probe (`GET /api/v1/config/public`).
+
 ## [0.12.0] - 2026-12-20
 
 ### Added
