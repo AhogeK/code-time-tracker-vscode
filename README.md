@@ -12,11 +12,7 @@ the [ctt-web dashboard](https://github.com/AhogeK/ctt-web) and the self-hosted
 and Linux are unverified, and the VSIX is unsigned. `1.0.0` is reserved for the first stable release.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/stats-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="./assets/readme/stats-light.png">
-    <img src="./assets/readme/stats-light.png" width="100%" alt="Code Time Tracker statistics panel with summary cards, a yearly activity heatmap, 30-day activity, weekly and hourly charts, ranked language and project distributions, and a time-of-day split">
-  </picture>
+  <img src="./assets/readme/stats-light.png" width="100%" alt="Code Time Tracker statistics panel with summary cards, a yearly activity heatmap, 30-day activity, weekly and hourly charts, ranked language and project distributions, and a time-of-day split">
 </p>
 <p align="center"><sub>Statistics panel — every view is computed locally from your session database.</sub></p>
 
@@ -41,17 +37,21 @@ and Linux are unverified, and the VSIX is unsigned. `1.0.0` is reserved for the 
 **Requirements:** VS Code `^1.137.0` (tested on 1.137.0 and 1.151.0, macOS arm64). The VSIX is
 unsigned.
 
-Install the released build:
+Install from the **VS Code Marketplace**: search `Code Time Tracker for VS Code` in the Extensions
+view, or run:
 
 ```bash
-# from the GitHub Release assets of this version
+code --install-extension AhogeK.code-time-tracker-vscode
+```
+
+To install a specific released build from GitHub Releases:
+
+```bash
 code --install-extension code-time-tracker-vscode-0.15.7.vsix
 ```
 
 Alternatively, in VS Code open **Extensions** → `...` → **Install from VSIX...** and pick the
-downloaded `.vsix`. The same build is submitted to the Open VSX and VS Code Marketplace registries
-under `AhogeK.code-time-tracker-vscode`; until a listing for your platform is available, the release
-asset above is the source of truth.
+downloaded `.vsix`. The Marketplace listing is `AhogeK.code-time-tracker-vscode`.
 
 To build from source instead:
 
