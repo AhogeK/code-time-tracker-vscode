@@ -430,7 +430,7 @@ suite('Settings panel controller', () => {
 		assert.strictEqual(harness.calls.saves.length, 1);
 	});
 
-	test('should bump formRevision after successful bind and unbind', async () => {
+	test('should leave formRevision unchanged after bind and unbind so drafts survive', async () => {
 		const harness = setup();
 		const surface = await openReady(harness);
 		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 1);
@@ -438,7 +438,8 @@ suite('Settings panel controller', () => {
 		surface.emitMessage({ type: 'bindApiKey', apiKey: syntheticKey() });
 		await flush();
 		assert.strictEqual(resultMessages(surface).at(-1)?.ok, true);
-		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 2);
+		assert.strictEqual(stateMessages(surface).length, 2);
+		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 1);
 
 		harness.controls.bindImpl = async () => {
 			throw new AppError({ code: 'SYNC_AUTH_FAILED', message: 'rejected' });
@@ -446,17 +447,23 @@ suite('Settings panel controller', () => {
 		surface.emitMessage({ type: 'bindApiKey', apiKey: syntheticKey() });
 		await flush();
 		assert.strictEqual(resultMessages(surface).at(-1)?.ok, false);
-		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 2);
+		assert.strictEqual(stateMessages(surface).length, 3);
+		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 1);
 
 		surface.emitMessage({ type: 'unbindApiKey' });
 		await flush();
 		assert.strictEqual(resultMessages(surface).at(-1)?.ok, true);
-		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 3);
+		assert.strictEqual(stateMessages(surface).length, 4);
+		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 1);
 
+		const resultsBeforeCancel = resultMessages(surface).length;
+		const statesBeforeCancel = stateMessages(surface).length;
 		harness.controls.confirm = false;
 		surface.emitMessage({ type: 'unbindApiKey' });
 		await flush();
-		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 3);
+		assert.strictEqual(resultMessages(surface).length, resultsBeforeCancel);
+		assert.strictEqual(stateMessages(surface).length, statesBeforeCancel);
+		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 1);
 	});
 
 	test('should test the edited URL without persisting and map probe results', async () => {
