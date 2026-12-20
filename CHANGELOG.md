@@ -5,6 +5,15 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.2] - 2026-12-20
+
+### Changed
+
+- **Distribution row composition fixed.** Language and Project (two unbounded ranked lists) now
+  share a two-column row, while Time of Day Distribution becomes a full-width single stacked day
+  strip with a four-column legend instead of a fourth bar list. Progress tracks are solid gradient
+  bars without quarter-tick seams.
+
 ## [0.15.1] - 2026-12-20
 
 ### Changed
