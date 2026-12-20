@@ -50,11 +50,16 @@ docs(memory-bank): record <记了什么>    # AI 记忆 —— 绝不与代码�
   （ctt-server、ctt-web、JetBrains 插件均为 0.x，已发布也未到 1.0）。未达条件不得出现 1.x。
 - **未发布不得伪装成已发布**：发布前不打 tag、不建 GitHub Release；CHANGELOG 未发布内容归入
   `## [Unreleased]`，不写成带日期的已发布版本，也不链接到不存在的 release。
-- **版本显示必须无歧义**：README、CHANGELOG、扩展内展示的版本号与 `package.json` 一致并标明
-  「已发布 / 未发布」；宿主版本（VS Code `1.x`）不得出现在会被读成本扩展版本的位置（hero 徽标、标题
+- **版本显示必须无歧义**：README、CHANGELOG、hero 徽标展示的版本号与 `package.json` 一致并标明
+  「已发布 / 未发布」；扩展内（如诊断报告）只展示 `package.json` 的版本号——发布状态是仓库事实，写在
+  文档里，不写进产物；宿主版本（VS Code `1.x`）不得出现在会被读成本扩展版本的位置（hero 徽标、标题
   附近、状态行）。`scripts/preflight.sh` 的版本门禁校验 README、hero、CHANGELOG 与 `package.json` 同版。
 - **踩过的坑**：hero 徽标只放宿主要求 `VS Code ^1.137.0`，被用户当成扩展自身的 1.x 版本号。版本号必须
-  出现在产品名旁边并自带发布状态。
+  出现在产品名旁边并自带发布状态；宿主版本只能留在 README 的 Requirements/Compatibility 段。
+- **渲染图与源文件要绑住**：hero 是光栅图，改了 `hero.svg` 必须跑 `pnpm run render:hero`（同时刷新
+  `assets/readme/hero.lock`），门禁会比对两份哈希，避免源改了图没改还发出去。
+- **门禁必须能被证伪**：每个版本漂移场景（版本号缺失/残留、宿主版本混入徽标、hero 源与图不一致）都要
+  实测过「会失败」，并把失败信息与修复命令写进提示语；只验证「当前状态通过」等于没验证。
 
 ## master 同步（AGENTS.md §2）
 

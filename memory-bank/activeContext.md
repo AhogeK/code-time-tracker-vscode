@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.15.4`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
+- **版本**：`0.15.4`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付 PR #52 待合并；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,16 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 规则一致性修订（评审驱动）
+
+- **触发**：PR #50/#51 的两轮独立评审指出规则文件之间互相矛盾，本轮统一。
+- `AGENTS.md` §2 不再说「纯 AI/文档轮不 bump」，改为只有 AI 记忆/规则文件豁免，其余进入发布产物的改动
+  都要带一次版本更新（与 §6 一致）。
+- `AGENTS.md` §6 的「版本显示必须无歧义」收敛为：README/CHANGELOG/hero 徽标标明版本与发布状态，
+  **扩展内只展示 `package.json` 的版本号**——把「unreleased」写进产物会在首个公开版之后变成假话。
+- master 同步口径统一为「每个可独立验收阶段立即开交付 PR，tag/Release 只在里程碑产出」
+  （`AGENTS.md` §6 与 `memory-bank/domains/ai-workflow/practices.md` 同步改写）。
 
 ## [2026-12-20] 版本显示与版本策略（v0.15.4）
 
