@@ -37,6 +37,11 @@ function applyMessage(message: ExtensionToWebviewMessage): void {
 			lastSnapshot = undefined;
 			renderLoading(app);
 			break;
+		case 'theme':
+			if (lastSnapshot !== undefined) {
+				renderSnapshot(app, lastSnapshot.snapshot, lastSnapshot.generatedAtMs, lastSnapshot.projectName);
+			}
+			break;
 		case 'snapshot':
 			lastSnapshot = {
 				snapshot: message.snapshot,
@@ -63,14 +68,5 @@ const statusNode = document.getElementById('status');
 const contentNode = document.getElementById('content');
 if (statusNode !== null && contentNode !== null) {
 	app = createApp(statusNode, contentNode, requestRefresh, requestFilter);
-	renderLoading(app);
-	const appRoot = app;
-	// Canvas charts cannot follow CSS variables: repaint when VS Code switches the theme kind
-	// (the body class flips between vscode-light / vscode-dark / vscode-high-contrast).
-	new MutationObserver(() => {
-		if (lastSnapshot !== undefined) {
-			renderSnapshot(appRoot, lastSnapshot.snapshot, lastSnapshot.generatedAtMs, lastSnapshot.projectName);
-		}
-	}).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-}
+	renderLoading(app);}
 vscodeApi.postMessage({ type: 'ready' });

@@ -10,6 +10,7 @@ import {
 	buildTimeOfDayBars,
 	buildYearlySummaryText,
 } from './render-model';
+import { expandWeekHourCells } from './chart-model';
 import { normalizeProjectFilter } from './protocol';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -243,21 +244,18 @@ function appendSummaryCards(container: HTMLElement, summary: SummaryStats): void
 	container.append(grid);
 }
 
-function appendDataTable(
+/**
+ * Visually hidden data table: the charts are canvases (opaque to assistive tech), so every chart
+ * keeps a complete text alternative in the accessibility tree without a visible dropdown.
+ */
+function appendVisuallyHiddenTable(
 	parent: HTMLElement,
-	summaryLabel: string,
+	caption: string,
 	headers: readonly [string, string],
 	rows: readonly (readonly [string, string])[],
 ): void {
-	const details = element('details');
-	details.append(element('summary', undefined, summaryLabel));
-	if (rows.length === 0) {
-		details.append(element('p', 'subtext', 'No recorded activity.'));
-		parent.append(details);
-		return;
-	}
-	const scroll = element('div', 'table-scroll');
-	const table = element('table');
+	const table = element('table', 'visually-hidden');
+	table.append(element('caption', undefined, caption));
 	const thead = element('thead');
 	const headerRow = element('tr');
 	for (const header of headers) {
@@ -278,9 +276,33 @@ function appendDataTable(
 	}
 	tbody.append(fragment);
 	table.append(thead, tbody);
-	scroll.append(table);
-	details.append(scroll);
-	parent.append(details);
+	parent.append(table);
+}
+
+/**
+ * Screen-reader alternative for the weekday × hour heatmap: one `role="img"` label per cell,
+ * including quiet cells the canvas paints but the DOM no longer contains.
+ */
+function appendWeekHourAccessibilityLayer(
+	parent: HTMLElement,
+	points: readonly WeekHourPoint[],
+): void {
+	const group = element('div', 'visually-hidden');
+	group.setAttribute('role', 'group');
+	group.setAttribute('aria-label', 'Weekly coding activity by hour heatmap, Monday to Sunday, 00:00 to 23:00');
+	const fragment = document.createDocumentFragment();
+	for (const cell of expandWeekHourCells(points)) {
+		const label = element(
+			'span',
+			undefined,
+			`${WEEKDAY_LABELS[cell.dayOfWeek - 1]} ${formatHour(cell.hour)} - ${formatCompactDuration(cell.averageSeconds)}`,
+		);
+		label.setAttribute('role', 'img');
+		label.setAttribute('aria-label', label.textContent ?? '');
+		fragment.append(label);
+	}
+	group.append(fragment);
+	parent.append(group);
 }
 
 function chartFigure(caption: string, subtext?: string): { figure: HTMLElement; body: HTMLElement } {
@@ -325,9 +347,9 @@ function appendYearlySection(container: HTMLElement, snapshot: StatsSnapshot): v
 	scroll.append(host);
 	section.append(scroll);
 	appendLegend(section);
-	appendDataTable(
+	appendVisuallyHiddenTable(
 		section,
-		'Show data table',
+		'Yearly Coding Activity data',
 		['Date', 'Coding time'],
 		snapshot.yearlyActivity.daily.map((point) => [point.date, formatCompactDuration(point.seconds)]),
 	);
@@ -352,9 +374,9 @@ function appendRecentSection(container: HTMLElement, snapshot: StatsSnapshot): v
 		'recent',
 		`Daily coding activity bar chart for the last 30 days; total ${formatCompactDuration(snapshot.recentActivity.totalSeconds)}. See data table.`,
 	);
-	appendDataTable(
+	appendVisuallyHiddenTable(
 		body,
-		'Show data table',
+		'Coding Activity (Last 30 Days) data',
 		['Date', 'Coding time'],
 		snapshot.recentActivity.daily.map((point) => [point.date, formatCompactDuration(point.seconds)]),
 	);
@@ -369,22 +391,11 @@ function appendWeekHourSection(container: HTMLElement, points: readonly WeekHour
 	const scroll = element('div', 'heatmap-scroll');
 	const host = element('div', 'chart-host');
 	host.dataset.chart = 'week-hour';
-	host.setAttribute('role', 'img');
-	host.setAttribute('aria-label', 'Weekly coding activity by hour heatmap, Monday to Sunday, 00:00 to 23:00; see data table below');
+	host.setAttribute('aria-hidden', 'true');
 	scroll.append(host);
 	body.append(scroll);
 	appendLegend(body);
-	appendDataTable(
-		body,
-		'Show data table',
-		['Weekday and hour', 'Average'],
-		points
-			.filter((cell) => cell.averageSeconds > 0)
-			.map((cell) => [
-				`${WEEKDAY_LABELS[cell.dayOfWeek - 1]} ${formatHour(cell.hour)}`,
-				formatCompactDuration(cell.averageSeconds),
-			]),
-	);
+	appendWeekHourAccessibilityLayer(body, points);
 	container.append(figure);
 }
 
@@ -395,9 +406,9 @@ function appendHourlySection(container: HTMLElement, hours: readonly HourlyPoint
 		'hourly',
 		`Average hourly coding duration across 24 hours, based on ${activeDays} active days. See data table.`,
 	);
-	appendDataTable(
+	appendVisuallyHiddenTable(
 		body,
-		'Show data table',
+		'Average Hourly Coding Duration data',
 		['Hour', 'Average'],
 		hours.map((point) => [formatHour(point.hour), formatCompactDuration(point.averageSeconds)]),
 	);
@@ -480,6 +491,7 @@ export function renderSnapshot(
 	generatedAtMs: number,
 	projectName: string | null,
 ): void {
+	disposeCharts();
 	app.updated.textContent = `Last updated: ${formatLocalTime(generatedAtMs)}`;
 	app.status.textContent = 'Statistics updated.';
 	app.data.setAttribute('aria-busy', 'false');

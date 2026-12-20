@@ -371,11 +371,11 @@ details[open] summary {
 }
 
 .heat-1 {
-	background: color-mix(in srgb, var(--ctt-accent) 30%, transparent);
+	background: color-mix(in srgb, var(--ctt-accent) 25%, transparent);
 }
 
 .heat-2 {
-	background: color-mix(in srgb, var(--ctt-accent) 50%, transparent);
+	background: color-mix(in srgb, var(--ctt-accent) 48%, transparent);
 }
 
 .heat-3 {
@@ -392,8 +392,20 @@ details[open] summary {
 }
 
 .chart-host-bars {
-	height: 11rem;
 	animation-delay: 40ms;
+}
+
+/* Text alternative for the canvas charts: present in the accessibility tree, hidden on screen. */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 @keyframes chart-fade-in {
