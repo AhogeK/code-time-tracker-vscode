@@ -254,7 +254,10 @@ function appendVisuallyHiddenTable(
 	headers: readonly [string, string],
 	rows: readonly (readonly [string, string])[],
 ): void {
-	const table = element('table', 'visually-hidden');
+	// The 1px clipping box must be a wrapper: a table ignores height/overflow on itself, so the
+	// full row stack would still extend the document's scrollable height.
+	const wrapper = element('div', 'visually-hidden');
+	const table = element('table');
 	table.append(element('caption', undefined, caption));
 	const thead = element('thead');
 	const headerRow = element('tr');
@@ -276,7 +279,8 @@ function appendVisuallyHiddenTable(
 	}
 	tbody.append(fragment);
 	table.append(thead, tbody);
-	parent.append(table);
+	wrapper.append(table);
+	parent.append(wrapper);
 }
 
 /**
