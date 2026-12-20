@@ -1,8 +1,6 @@
 import * as assert from 'assert';
 import type { DailyPoint, HourlyPoint, WeekHourPoint } from '../stats/models';
 import {
-	WEEK_HEATMAP_COLUMNS,
-	WEEK_HEATMAP_ROWS,
 	buildHeatScale,
 	buildHourlyBarPoints,
 	buildRecentBarPoints,
@@ -10,6 +8,7 @@ import {
 	buildWeekHourGeometry,
 	buildYearCells,
 	buildYearGeometry,
+	expandWeekHourCells,
 	heatColorFor,
 	mixColor,
 	parseColor,
@@ -55,18 +54,35 @@ suite('Chart model', () => {
 		assert.strictEqual(scale.high, LIGHT_THEME.accent);
 	});
 
-	test('should paint zero and flat series quiet and the peak with the full accent', () => {
+	test('should paint zero, non-finite and flat series quiet and the peak with the full accent', () => {
 		const scale = buildHeatScale(LIGHT_THEME);
 		assert.strictEqual(heatColorFor(0, 100, scale), scale.quiet);
 		assert.strictEqual(heatColorFor(-5, 100, scale), scale.quiet);
 		assert.strictEqual(heatColorFor(Number.NaN, 100, scale), scale.quiet);
 		assert.strictEqual(heatColorFor(50, 0, scale), scale.quiet);
+		assert.strictEqual(heatColorFor(50, Number.POSITIVE_INFINITY, scale), scale.quiet);
 		assert.strictEqual(heatColorFor(100, 100, scale), scale.high);
 		const low = heatColorFor(10, 100, scale);
 		const mid = heatColorFor(50, 100, scale);
 		assert.notStrictEqual(low, scale.quiet);
 		assert.notStrictEqual(low, mid);
 		assert.notStrictEqual(mid, scale.high);
+	});
+
+	test('should move monotonically through the ramp as the value grows', () => {
+		const scale = buildHeatScale(LIGHT_THEME);
+		const luminance = (color: string): number => {
+			const parsed = parseColor(color);
+			assert.notStrictEqual(parsed, null);
+			return parsed === null ? 0 : parsed.r * 0.299 + parsed.g * 0.587 + parsed.b * 0.114;
+		};
+		let previous = Number.POSITIVE_INFINITY;
+		for (const value of [1, 5, 15, 30, 60, 100]) {
+			const current = luminance(heatColorFor(value, 100, scale));
+			assert.ok(current <= previous, `value ${value} must not get lighter (${current} > ${previous})`);
+			previous = current;
+		}
+		assert.strictEqual(previous, luminance(scale.high));
 	});
 
 	test('should floor the week grid cell size and thin hour labels as the card narrows', () => {
@@ -81,20 +97,37 @@ suite('Chart model', () => {
 		assert.strictEqual(narrow.cell, 8);
 		assert.strictEqual(narrow.hourLabelStep, 4);
 		assert.ok(narrow.totalWidth > 150);
-		assert.strictEqual(WEEK_HEATMAP_ROWS, 7);
-		assert.strictEqual(WEEK_HEATMAP_COLUMNS, 24);
 	});
 
-	test('should build week cells with tooltips and colours against the series peak', () => {
+	test('should expand sparse week-hour points into the full 7x24 grid', () => {
+		const empty = expandWeekHourCells([]);
+		assert.strictEqual(empty.length, 168);
+		assert.strictEqual(empty[0].dayOfWeek, 1);
+		assert.strictEqual(empty[0].hour, 0);
+		assert.strictEqual(empty[167].dayOfWeek, 7);
+		assert.strictEqual(empty[167].hour, 23);
+		assert.ok(empty.every((cell) => cell.averageSeconds === 0));
+
+		const sparse = expandWeekHourCells([{ dayOfWeek: 3, hour: 7, averageSeconds: 90 }]);
+		assert.strictEqual(sparse.length, 168);
+		assert.strictEqual(sparse[(3 - 1) * 24 + 7].averageSeconds, 90);
+		assert.strictEqual(sparse.filter((cell) => cell.averageSeconds > 0).length, 1);
+	});
+
+	test('should build all 168 week cells with tooltips and colours against the series peak', () => {
 		const points: WeekHourPoint[] = [
 			{ dayOfWeek: 5, hour: 18, averageSeconds: 93 },
 			{ dayOfWeek: 1, hour: 0, averageSeconds: 0 },
 		];
 		const cells = buildWeekCells(points, buildHeatScale(LIGHT_THEME));
-		assert.strictEqual(cells[0].tooltip, '<strong>Friday 18:00</strong><br/>Average: 1m 33s');
-		assert.strictEqual(cells[1].tooltip, '<strong>Monday 00:00</strong><br/>No coding recorded');
-		assert.strictEqual(cells[0].color, LIGHT_THEME.accent);
-		assert.notStrictEqual(cells[1].color, cells[0].color);
+		assert.strictEqual(cells.length, 168);
+		const friday = cells[(5 - 1) * 24 + 18];
+		const monday = cells[0];
+		assert.strictEqual(friday.tooltip, '<strong>Friday 18:00</strong><br/>Average: 1m 33s');
+		assert.strictEqual(monday.tooltip, '<strong>Monday 00:00</strong><br/>No coding recorded');
+		assert.strictEqual(friday.color, LIGHT_THEME.accent);
+		assert.notStrictEqual(monday.color, friday.color);
+		assert.deepStrictEqual(buildWeekCells([], buildHeatScale(LIGHT_THEME)).length, 168);
 	});
 
 	test('should size year cells from the card width and keep a minimum cell', () => {
@@ -107,15 +140,18 @@ suite('Chart model', () => {
 		assert.ok(narrow.totalWidth > 400);
 	});
 
-	test('should build year cells with date tooltips and weekday labels', () => {
+	test('should build year cells with escaped date tooltips and weekday labels', () => {
 		const daily: DailyPoint[] = [
 			{ date: '2026-12-18', seconds: 3720 },
 			{ date: '2026-12-19', seconds: 0 },
+			{ date: '2026-<&">', seconds: 1 },
 		];
 		const cells = buildYearCells(daily, buildHeatScale(LIGHT_THEME));
 		assert.strictEqual(cells[0].tooltip, '<strong>2026-12-18</strong><br/>Coding time: 1h 2m 0s');
 		assert.strictEqual(cells[1].tooltip, '<strong>2026-12-19</strong><br/>No coding recorded');
+		assert.strictEqual(cells[2].tooltip, '<strong>2026-&lt;&amp;&quot;&gt;</strong><br/>Coding time: 1s');
 		assert.deepStrictEqual(yearWeekdayLabels(), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+		assert.deepStrictEqual(buildYearCells([], buildHeatScale(LIGHT_THEME)), []);
 	});
 
 	test('should build bar points with axis labels and tooltips', () => {
@@ -128,5 +164,7 @@ suite('Chart model', () => {
 		assert.strictEqual(hourly[0].axisLabel, '23:00');
 		assert.ok(hourly[0].tooltip.includes('23:00–00:00'));
 		assert.ok(hourly[0].tooltip.includes('Average: 59s'));
+		assert.deepStrictEqual(buildRecentBarPoints([]), []);
+		assert.deepStrictEqual(buildHourlyBarPoints([]), []);
 	});
 });

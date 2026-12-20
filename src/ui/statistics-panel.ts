@@ -127,6 +127,14 @@ export class StatisticsPanelController {
 		this.disposeSubscription = undefined;
 	}
 
+	/** Repaints the canvas charts after the active colour theme changed (any kind, incl. same-kind). */
+	notifyThemeChanged(): void {
+		if (this.disposed) {
+			return;
+		}
+		this.surface?.postMessage({ type: 'theme' });
+	}
+
 	private requestLoad(): void {
 		const surface = this.surface;
 		if (this.disposed || surface === undefined) {
