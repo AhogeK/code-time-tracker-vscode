@@ -7,6 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.15.7] - 2026-12-20
+
+The VS Code Marketplace requires a globally unique extension display name, and "Code Time Tracker" is
+already taken on the Marketplace. The display name is now "Code Time Tracker for VS Code" (matching the
+README and contributing guide); the extension id `AhogeK.code-time-tracker-vscode` and all command
+titles are unchanged.
+
+### Changed
+
+- **Display name** is now "Code Time Tracker for VS Code" so the Marketplace listing can be published.
+
 ## [0.15.6] - 2026-12-20
 
 First public release of the VS Code extension, published as a pre-release: macOS arm64 is verified,
@@ -298,5 +309,6 @@ internal versions; every entry is attributed to the internal version that introd
   symlinks that resolve to the shared database; the selected database path is exposed for the
   isolation assertion.
 
-[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.15.6...HEAD
+[Unreleased]: https://github.com/AhogeK/code-time-tracker-vscode/compare/v0.15.7...HEAD
+[0.15.7]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.15.7
 [0.15.6]: https://github.com/AhogeK/code-time-tracker-vscode/releases/tag/v0.15.6
