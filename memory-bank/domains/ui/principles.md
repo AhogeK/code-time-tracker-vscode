@@ -1,7 +1,8 @@
 # ui — principles
 
-> 来源：P4 实现 + 三路独立评审两轮 + `.omp/design/p4-ui/decisions.md` D1–D8
-> 最后确认：2026-12-18 ｜ 适用范围：状态栏、命令、统计 Webview、协议与公开错误 ｜ 状态：**已核实**
+> 来源：P4 实现 + 三路独立评审两轮 + `.omp/design/p4-ui/decisions.md` D1–D8；P10.3a 项目筛选；
+> P10.4 设置面板（`.omp/plans/p10-settings-panel/plan.md` rev 5）
+> 最后确认：2026-12-20 ｜ 适用范围：状态栏、命令、统计 Webview、设置面板、协议与公开错误 ｜ 状态：**已核实**
 
 ## U1. 状态栏状态机与刷新合同
 
@@ -22,8 +23,9 @@
 
 ## U2. Webview 安全与协议
 
-- **窗口承载**：单例 `WebviewPanel`（`codeTimeTracker.statistics`），`retainContextWhenHidden: false`，
-  `enableScripts: true`，`localResourceRoots` 仅 `dist/webview`；已打开时 `reveal()` 并重新加载。
+- **窗口承载**：单例 `WebviewPanel`（统计 `codeTimeTracker.statistics`、设置 `codeTimeTracker.settings`），
+  `retainContextWhenHidden: false`，`enableScripts: true`，`localResourceRoots` 仅 `dist/webview`；
+  已打开时 `reveal()` 并重新加载；宿主适配共用 `src/ui/webview-surface.ts` 的泛型 `PanelSurface`。
 - **CSP/nonce**：`default-src 'none'; base-uri 'none'; form-action 'none'; style-src ${cspSource};
   script-src 'nonce-<random>';`；每面板 `randomBytes(16).toString('base64url')`；无远程脚本、无
   inline script/style、无 `data:`；模板只插入转义后的本地资源 URI 与 nonce。
@@ -58,14 +60,19 @@
 - 命令 ID 单一来源 `src/ui/commands.ts` 的 `CONTRIBUTED_COMMAND_IDS`，与 `package.json`
   `contributes.commands` 逐字/顺序一致；命令回调忽略外部参数。
 - 菜单为静态项数组（id/描述/action），只通过静态 id 查表；未知/undefined 选择忽略。
-- `updateWindowSetting` 只接受 `statusBarPeriod`（必须 ∈ `STATUS_BAR_PERIODS`）与
-  `statusBarCurrentProjectOnly`（boolean）；按 `inspect`: workspace 已有值写 Workspace，否则写 Global，
-  状态栏点击不创建 workspace 覆盖。
+- `updateWindowSetting` 接受 `statusBarPeriod`（必须 ∈ `STATUS_BAR_PERIODS`）、
+  `statusBarCurrentProjectOnly`（boolean）与 `idleThresholdSeconds`（整数 10–3600）；按 `inspect`:
+  workspace 已有值写 Workspace，否则写 Global，状态栏点击不创建 workspace 覆盖。同步 scope 键
+  （`sync.enabled/serverUrl/intervalMinutes`）由设置面板 `settings-actions.ts` 校验后写 Global。
 - 命令与菜单 Refresh 共用 `refreshStatisticsSurfaces()`：先刷新状态栏（等待 applied run），再刷新
   打开的 panel；菜单错误由 `runStatusBarMenu` 展示，命令错误展示公开文案；test 模式无数据库时只显示
   固定 disabled 文案。
-- `openSettings` 只执行 `workbench.action.openSettings('codeTimeTracker')` 固定查询；`showLog` 打开
-  Output 通道。
+- **设置面板**（`codeTimeTracker.settings`）：`openSettings` 打开面板；面板内 **Open VS Code Settings**
+  才执行 `workbench.action.openSettings('codeTimeTracker')` 固定查询。消息严格解析、单飞动作 + `busy`、
+  `formRevision` 只在首次 `state`、成功保存、Reset（webview `refresh`）递增；绑定/解绑只做持久化
+  `sync.enabled` 与复选框对账（未脏时才跟随），不递增 revision 以免清空草稿；state 方向的 `settings`
+  不做输入长度/控制字符限制（仅 webview→扩展输入做）。
+- `showLog` 打开 Output 通道。
 
 ## U5. Tooltip 与字符串边界
 

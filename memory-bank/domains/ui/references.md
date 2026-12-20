@@ -1,6 +1,6 @@
 # ui — references
 
-> 来源：P4 源码（`src/ui/**`、`src/webview/**`、`src/stats/view-snapshot.ts`、`src/common/duration.ts`）+ P8 可观测性（`src/common/{logger,diagnostics,redact}.ts`、`src/ui/{sync-status-model,observability-commands}.ts`）+ P10.3a 统计面板项目筛选（`src/webview/{protocol,render-model,render,main}.ts`、`src/ui/statistics-panel.ts`、`src/common/project-name.ts`）+ 测试文件
+> 来源：P4 源码（`src/ui/**`、`src/webview/**`、`src/stats/view-snapshot.ts`、`src/common/duration.ts`）+ P8 可观测性（`src/common/{logger,diagnostics,redact}.ts`、`src/ui/{sync-status-model,observability-commands}.ts`）+ P10.3a 统计面板项目筛选（`src/webview/{protocol,render-model,render,main}.ts`、`src/ui/statistics-panel.ts`、`src/common/project-name.ts`）+ P10.4 设置面板（`src/ui/{settings-panel,settings-html,settings-actions,webview-surface}.ts`、`src/webview/{settings-protocol,settings-render-model,settings,settings.css}`、`src/sync/{api,http}.ts`）+ 测试文件
 > 最后确认：2026-12-20 ｜ 适用范围：文件、常量、协议、命令与测试速查 ｜ 状态：**已核实**
 
 ## 文件映射
@@ -15,7 +15,16 @@
 | `src/ui/current-project.ts` | `projectNameForDocument`、`resolveProjectNameForEditor`、`resolveCurrentProjectName` |
 | `src/ui/stats-provider.ts` | `StatsProvider`/`createStatsProvider`：`initialize()` + `summary`/`viewSnapshot`，RPC 用 `toWallClockMs`，`generatedAtMs` 真实 epoch |
 | `src/ui/statistics-html.ts` | `buildStatisticsHtml`、`escapeHtml`：严格 CSP/nonce 模板 |
-| `src/ui/statistics-panel.ts` | `StatisticsPanelController`、`createVscodePanelSurface`、`STATISTICS_PANEL_VIEW_TYPE='codeTimeTracker.statistics'` |
+| `src/ui/statistics-panel.ts` | `StatisticsPanelController`；surface 适配已抽到 `webview-surface.ts` |
+| `src/ui/webview-surface.ts` | 泛型 `PanelSurface<TMessage>` 与 VS Code 适配（统计/设置共用） |
+| `src/ui/settings-panel.ts` | `SettingsPanelController`：单飞动作 + `busy`、`formRevision`、`performSave`/`performTestConnection`/`performBind`/`performUnbind`/`performSyncNow`、`SETTINGS_PANEL_VIEW_TYPE='codeTimeTracker.settings'` |
+| `src/ui/settings-html.ts` | `buildSettingsHtml`：与统计同款严格 CSP/nonce 模板（`#app`/`#status`/`#settings-root`） |
+| `src/ui/settings-actions.ts` | 草稿校验、保存目标选择、`SETTINGS_LABELS` 与固定文案、`SettingsActionUnavailableError` |
+| `src/sync/api.ts` / `src/sync/http.ts` | `probePublicConfig` + `SyncHttpClient.getPublic`（无 Authorization 的 `GET /api/v1/config/public`，同源/代理/超时/重定向/重试/信封规则） |
+| `src/webview/settings-protocol.ts` | 设置面板双向严格协议、`parseSettingsWebviewMessage`/`parseSettingsExtensionMessage`、`formRevision`、`pendingCount: number\|null`、state 方向不做输入文本长度/控制字符限制 |
+| `src/webview/settings-render-model.ts` | `SETTINGS_LABELS`、`formatApiKeyStatus`、`buildDevicePill`、`buildSyncStatusRow`、`shouldPopulateForm`、`reconcilePersistedSyncEnabled`、`TransientStatusTimer`（5 s） |
+| `src/webview/settings.ts` | 设置面板 DOM（无 innerHTML；busy 仅禁用单飞按钮 + Reset；复选框随持久化 reconcile） |
+| `src/webview/settings.css` | 设置面板样式（`color-scheme` 跟随 `vscode-*`、API key 状态 pill、420px 堆叠、reduced-motion） |
 | `src/ui/public-errors.ts` | `projectPublicFailure`、`publicMessageForCode`；`AppErrorCode` 固定文案表（≤160 字符） |
 | `src/ui/observability-commands.ts` | `createObservabilityCommands`（`copyDiagnostics`/`showSyncStatus` 固定文案流程）、`buildSyncStatusInput`、`buildDiagnosticsSyncState` |
 | `src/ui/sync-status-model.ts` | `describeSyncStatus`、`SyncStateKind`（disabled/unbound/ok/retrying/failed）、`SyncDeviceState`、固定 tooltip/status 文案 |
@@ -39,8 +48,15 @@
   `.statusBarMenu`、`.exportData`、`.importData`、`code-time-tracker-vscode.bindApiKey`（Bind API Key）、
   `.testConnection`、`.unbindApiKey`、`.syncNow`、`.showSyncStatus`、`.copyDiagnostics`。
 - 设置键：`statusBarPeriod`（`total|today|thisWeek|thisMonth|thisYear`，默认 `today`）、
-  `statusBarCurrentProjectOnly`（boolean，默认 `false`）；`updateWindowSetting` 仅允许这两个键，
-  workspace 已有覆盖才写 Workspace，否则 Global。
+  `statusBarCurrentProjectOnly`（boolean，默认 `false`）、`idleThresholdSeconds`（10–3600，默认 60）；
+  `updateWindowSetting` 仅允许这三个 window 键，workspace 已有覆盖才写 Workspace，否则 Global。
+  同步 scope 键（`sync.enabled`、`sync.serverUrl` 默认 `https://ctt.ahogek.com/ctt-server`、
+  `sync.intervalMinutes` 0–1440）由设置面板校验后写 Global；`API_KEYS_PAGE_URL` 固定为
+  `https://ctt.ahogek.com/settings/api-keys`。
+- 设置面板消息：webview→扩展 `ready`/`refresh`/`saveSettings`/`testConnection`/`bindApiKey`/
+  `unbindApiKey`/`syncNow`/`openApiKeysPage`/`openNativeSettings`；扩展→webview `state`（settings/sync/
+  pendingCount/limits/formRevision）、`result`（action/ok/message）、`busy`（action/active）。单飞动作
+  为 save/testConnection/bind/unbind/syncNow；`openApiKeysPage`/`openNativeSettings` 不受 busy 限制。
 - 菜单静态项 id（顺序）：`period:<period>`、`toggle:currentProjectOnly`、`separator`、`action:refresh`、
   `action:showStatistics`、`action:exportData`、`action:importData`、`action:syncNow`、
   `action:showSyncStatus`、`action:openSettings`、`action:showLog`、`action:copyDiagnostics`。
@@ -74,6 +90,11 @@
 | `src/test/protocol.test.ts` | webview/extension 消息精确键、原型键、错误长度/控制字符、快照解析拒绝；`filter` 请求与 `snapshot.projectName` 必需、`normalizeProjectFilter` 三态与 255/256 边界、非 plain object 拒绝 |
 | `src/test/view-snapshot.test.ts` | 分布裁剪/Other 合并/总和守恒、严格 parser、最小墙钟边界往返、≤48 KiB |
 | `src/test/extension.test.ts` | 注册命令、隔离 DB、`refreshStatisticsSurfaces` 双 surface/disabled 路径 |
+| `src/test/settings-panel.test.ts` | 设置面板单飞/busy/result 顺序、`formRevision`（ready/save/Reset 递增；bind/unbind 不递增）、校验先于持久化、probe 原因映射、dispose/迟到丢弃、stale state 丢弃 |
+| `src/test/settings-protocol.test.ts` | 双向精确键/原型键/控制字符/整数边界；state 方向长 URL 可解析、输入方向拒绝；result/busy 形状 |
+| `src/test/settings-render-model.test.ts` | 标签文案、key 前缀/设备 pill、同步状态行、transient timer、`shouldPopulateForm`、`reconcilePersistedSyncEnabled` |
+| `src/test/settings-actions.test.ts` | 草稿校验（URL/间隔/空闲阈值/周期）、保存 patch 与目标 |
+| `src/test/settings-html.test.ts` | 设置页 CSP 精确指令、nonce、无远程/inline/unsafe、转义 |
 | `src/test/render-model.test.ts` | 图表建模/零填充/标签/百分比；筛选标签文案、建议列表排除 `Other` 聚合并按当前未筛选分布替换、按筛选区分的空状态文案 |
 | `src/test/logger.test.ts` | 日志脱敏、缓冲环形/容量/600 截断、注入时钟、`errorLogTag` |
 | `src/test/redact.test.ts` | key/headers/email/家目录/查询/JSON/URL/标签 ID/UUID（保留 `traceId=`） |

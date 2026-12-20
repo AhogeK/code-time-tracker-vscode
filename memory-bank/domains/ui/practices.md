@@ -1,8 +1,8 @@
 # ui — practices
 
 > 来源：P4 实现、测试与真实宿主验收（`src/ui/**`、`src/webview/**`、`src/test/*`、`.omp/acceptance/p4-ui/`）；
-> P9 统计面板布局重构与视觉打磨（`c6e911d`、`53c56b0`）
-> 最后确认：2026-12-19 ｜ 适用范围：实现/改动 UI 与验收时的具体做法 ｜ 状态：**已核实**
+> P9 统计面板布局重构与视觉打磨（`c6e911d`、`53c56b0`）；P10.4 设置面板（`.omp/acceptance/p10-settings-panel/`）
+> 最后确认：2026-12-20 ｜ 适用范围：实现/改动 UI 与验收时的具体做法 ｜ 状态：**已核实**
 
 ## 代码组织
 
@@ -46,7 +46,7 @@
 ## 真实宿主验收配方（macOS/yabai）
 
 1. 先构建：`pnpm run compile`（产出 `dist/extension.js`、`dist/storage-worker.js`、
-   `dist/webview/main.js`、`dist/webview/main.css`）。
+   `dist/webview/main.js`、`dist/webview/main.css`、`dist/webview/settings.js`、`dist/webview/settings.css`）。
 2. 准备隔离数据库：复制/编写合成 fixture（含跨年/近 30 天/敌意项目名/语言名），用
    `CTT_DATABASE_PATH=/tmp/.../coding_data.db` 指向临时文件；单独 `--user-data-dir` 与
    `--extensions-dir`。
@@ -55,9 +55,12 @@
 4. **yabai 环境**：启动后先用 `yabai -m query --windows --pid <pid>` 查窗口 id、当前
    `is-floating` 与宽高；按需要 toggle float（或让测试窗口不受 yabai 管理）并显式设置/确认合适宽高，
    确认浮动与尺寸后再截图/缩放/移动窗口；绝不操作操作者自己的 VS Code 窗口。
-5. 覆盖真实表面：状态栏值/菜单/周期与项目切换（确认未写 `.vscode/settings.json`）、面板八类视图、
-   深/浅主题、200% zoom、窄宽度、键盘打开数据表、错误/空状态与 Retry、关闭/重开、deactivate。
-   截图保存到 `.omp/acceptance/<stage>/shots/`，操作记录写 `acceptance.md`。
+5. **交付前自用**：覆盖真实表面并**逐个控件实操**——状态栏值/菜单/周期与项目切换（确认未写
+   `.vscode/settings.json`）、面板八类视图、深/浅主题、200% zoom、窄宽度、键盘打开数据表、错误/空
+   状态与 Retry、关闭/重开、deactivate；设置页/表单类 UI 另需：逐字段保存并回读持久化值、Reset 还原、
+   校验失败提示、异步动作（测试连接/绑定/同步）的成功与失败路径。每个关键状态在**窄宽度（≈420px）与
+   正常宽度**下截图并亲自审阅排版与观感（层次/留白/换行/按钮成组），缺陷交付前修掉。截图保存到
+   `.omp/acceptance/<stage>/shots/`，操作记录写 `acceptance.md`。
 6. 收尾：按记录的 PID `kill -TERM` 测试宿主并确认退出；只清理由本任务启动的 profile/fixture；
    检查 yabai 剩余窗口只属于操作者；清理临时目录与 .log 残留。
 7. 隐私门：`bash scripts/preflight.sh --test` 必须看到 `Privacy scan passed` 与宿主测试计数。
@@ -106,6 +109,26 @@
 - **视觉自评**：不只判断“排得下”，还要截图判断好不好看（层次、留白、对比、字重、圆角一致性）。
   先用真实构建产物 + 样本快照在本地无头 Chrome 以 420/620/1120 宽度截图迭代，再在远端安装 VSIX
   的真实 VS Code 截图确认；截图存档到 `.omp/acceptance/<stage>/screenshots/`。
+
+## P10.4 设置面板（2026-12-20，v0.13.0）
+
+- **对齐 JetBrains 设置页**：参照 `../code-time-tracker/.../ui/SyncSettingsConfigurable.kt` 与生成的
+  `SyncWebConfig`（服务器默认 `https://ctt.ahogek.com/ctt-server`、API key 页
+  `https://ctt.ahogek.com/settings/api-keys`）；文案逐字对照冻结在 `.omp/plans/p10-settings-panel/plan.md`。
+- **formRevision 与草稿**：只在首次 `state`、成功 `saveSettings`、webview Reset 时递增；
+  bind/unbind 会持久化 `sync.enabled`，但只通过 `reconcilePersistedSyncEnabled` 对账未脏的复选框，
+  不要递增 revision（会清空未保存草稿，评审已拦下）。
+- **解析方向差异**：`state.settings` 来自 `resolveSettings`，不做输入长度/控制字符限制；webview 输入
+  方向（`saveSettings`/`testConnection`）保留严格长度与控制字符拒绝。`pendingCount` 为 `number | null`。
+- **还原真实布局的预览**：无头 Chrome 顶层视口最小约 500 CSS px，`--window-size=420` 会被钳制并截断
+  截图；要测窄宽用 iframe 精确宽度（`.omp/notes/p10-settings-panel/preview-settings.cjs`，iframe 居中 +
+  `sips` 居中裁剪对齐），状态用同步 `window.dispatchEvent(new MessageEvent('message',{data}))` 注入，
+  否则截图可能早于状态应用；无内联结果的空行会折叠，坐标点击前先按当前截图重算。
+- **原生控件主题**：webview 的 checkbox 默认亮色白块；`body.vscode-dark, body.vscode-high-contrast
+  { color-scheme: dark }`（及 light 对应）让原生控件跟随主题。
+- **VS Code 原生行为**：`vscode.env.openExternal` 会先弹 “Do you want Code to open the external
+  website?” 确认框（含确切 URL），验收时看该 URL 即可、不必真的打开浏览器；隔离 HOME 下无 Keychain 会弹
+  “An OS keyring couldn't be identified…”（属环境限制）。
 
 ## 常用命令
 

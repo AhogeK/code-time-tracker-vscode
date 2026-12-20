@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- **阶段**：P0–P9 完成并交付；P10 已评估，先落地 **P10.3a 统计面板项目筛选**（v0.12.0）；P10 其他候选见主计划
-- **版本**：`0.12.0`（`package.json`；`CHANGELOG`、`README` Status 已同步，master tag/Release 见对应提交）
+- **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、**P10.4 设置面板**（v0.13.0）已交付；P10 其他候选见主计划
+- **版本**：`0.13.0`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付 + tag `v0.13.0` + GitHub Release 附 VSIX）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
-- **验证**：远端 Mac 真实宿主套件 **558 passing**（VS Code 1.151.1，含 P10.3a 新增 16 项；P9 时为 542）；`preflight.sh`、`verify:vsix` 通过；P10.3a 验收见 `.omp/acceptance/p10-stats-filters/`；P9 安装验收与 API Key 持久化复验见 `.omp/acceptance/p9-release/`。
-- **最近合并**：P10.3a 项目筛选 → `develop`（PR #23，merge `2312ec6`）；P9 发布交付见 `0ed67db` / `96420c1` / tag `v0.11.0`。
+- **验证**：远端 Mac 真实宿主套件 **607 passing**（VS Code 1.151.1，P10.4 新增 49 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
+- **最近合并**：P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）、tag `v0.13.0` + Release；P10.3a → `develop`（PR #23，merge `2312ec6`）。
 
 ## 领域索引
 
@@ -55,6 +55,31 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] P10.4 设置面板（对齐 JetBrains 设置页）完成（v0.13.0）
+
+- **产品**：`Open Settings` 改为打开专用设置面板（新 `codeTimeTracker.settings` webview），照搬
+  JetBrains `SyncSettingsConfigurable`：Sync（服务器地址 + Test connection、Enable synchronization、
+  API key 状态 + 设备 pill + Get an API key、粘贴/Bind/Unbind、Sync interval + Sync now、
+  `Last sync / Pending / Last error` 状态行）、Tracking（空闲阈值）、Status bar（周期 + 当前项目）；
+  Save/Reset 草稿语义 + Open VS Code Settings 入口。默认服务器 `https://ctt.ahogek.com/ctt-server`、
+  API keys 页 `https://ctt.ahogek.com/settings/api-keys`（取自插件生成常量 `SyncWebConfig`）。
+- **实现要点**：严格双向协议（state/result/busy；`formRevision` 只在首次 state/成功保存/Reset 递增；
+  state 方向不做输入文本限制）；单飞动作 + busy，打开外链/原生设置不受 busy 限制；`probePublicConfig`
+  走无 Authorization 的 `GET /api/v1/config/public`；通用 `PanelSurface` 抽到 `webview-surface.ts`；
+  bind/unbind 后只对账未脏的 Enable synchronization 复选框；checkbox 用 `color-scheme` 跟随主题。
+- **评审**：设计评审 3 轮 + 一致性复审；实现评审两路（逻辑 approve，规范/安全 3 轮：拦下
+  `prefers-reduced-motion` 缺失与 bind/unbind 递增 `formRevision` 清空草稿的回归）后全部 APPROVE。
+- **验证**：`pnpm run compile`/`compile-tests`/`preflight`/`verify:vsix` 通过；远端宿主套件 **607 passing**
+  （558 基线 + 49 新增）；agent 本人远端实机自用验收（隔离 profile/DB + loopback stub）：Test connection
+  （生产默认 URL/stub/非法输入）、Save 回读 settings.json、Bind（输入清空 + stub users/me/devices/pull/push）、
+  Sync now、Unbind 确认（`sync.enabled:false` + 复选框对账）、Reset 还原、Open VS Code Settings、
+  Get an API key 外链确认框显示确切 URL、~430px 窄宽堆叠；宿主日志 `grep -c cttak` = 0。验收记录与截图
+  见 `.omp/acceptance/p10-settings-panel/`。
+- **交付**：PR #25（→ develop，merge `1c93316`）；PR #26（→ master，rebase `51c602d`/`5b49330`/`78ee9d7`/`d901c58`，
+  无 AI 文件）；annotated tag `v0.13.0` + GitHub Release（VSIX 98,946 B，SHA-256 `095dc3a5…`）。worktree/分支已清理。
+- **规则沉淀**：`AGENTS.md` §5 新增「UI/交互必须交付前自用」（真实宿主逐个控件实操 + 多宽度截图亲自审阅）；
+  ui/practices 增补设置面板条目（formRevision/解析方向/无头预览 500px 钳制与 iframe 方案/原生控件主题）。
 
 ## [2026-12-20] P10.3a 统计面板项目筛选完成（v0.12.0）
 
