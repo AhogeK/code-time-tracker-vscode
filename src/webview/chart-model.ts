@@ -1,6 +1,7 @@
 import { formatCompactDuration } from '../common/duration';
 import type { DailyPoint, HourlyPoint, WeekHourPoint } from '../stats/models';
-import { DAYS_PER_WEEK, WEEKDAY_LABELS } from './render-model';
+import { escapeHtml } from '../ui/statistics-html';
+import { WEEKDAY_LABELS } from './render-model';
 
 /**
  * Resolved theme tokens handed to the canvas charts. ECharts paints into a canvas, so it cannot
@@ -97,8 +98,8 @@ export function withAlpha(color: string, alpha: number): string {
 
 /**
  * Heat ramp derived from the resolved theme tokens: a quiet cell blends the well and foreground,
- * and the data ramp runs from a light accent tint to the full accent. Mirrors the CSS swatches
- * (heat-0..heat-4) so the legend under the chart keeps matching the painted cells.
+ * and the data ramp runs from a light accent tint to the full accent. Approximates the CSS
+ * swatches (heat-0..heat-4) so the legend under the chart stays visually in sync.
  */
 export function buildHeatScale(theme: ChartTheme): HeatScale {
 	return {
@@ -114,7 +115,7 @@ export function buildHeatScale(theme: ChartTheme): HeatScale {
  * values interpolate low → mid → high. A flat series (max ≤ 0) paints everything quiet.
  */
 export function heatColorFor(value: number, max: number, scale: HeatScale): string {
-	if (!(value > 0) || !(max > 0)) {
+	if (!Number.isFinite(value) || !Number.isFinite(max) || !(value > 0) || !(max > 0)) {
 		return scale.quiet;
 	}
 	// Compress the low end: average-per-cell values cluster far below the peak and a linear
@@ -172,34 +173,41 @@ export interface WeekCell {
 	readonly dayOfWeek: number;
 	readonly hour: number;
 	readonly averageSeconds: number;
-	readonly color: string;
 	readonly tooltip: string;
 }
 
-/** Builds the visible week-hour cells with per-cell colours against the series peak. */
-export function buildWeekCells(points: readonly WeekHourPoint[], scale: HeatScale): readonly WeekCell[] {
-	let max = 0;
+/**
+ * Expands the sparse weekday-hour points (the statistics layer only emits active cells) into the
+ * full Monday–Sunday × 00–23 grid so quiet cells still render.
+ */
+export function expandWeekHourCells(points: readonly WeekHourPoint[]): readonly { dayOfWeek: number; hour: number; averageSeconds: number }[] {
+	const byKey = new Map<string, number>();
 	for (const point of points) {
+		byKey.set(`${point.dayOfWeek}:${point.hour}`, point.averageSeconds);
+	}
+	const cells: { dayOfWeek: number; hour: number; averageSeconds: number }[] = [];
+	for (let dayOfWeek = 1; dayOfWeek <= WEEK_ROWS; dayOfWeek += 1) {
+		for (let hour = 0; hour < WEEK_HOURS; hour += 1) {
+			cells.push({ dayOfWeek, hour, averageSeconds: byKey.get(`${dayOfWeek}:${hour}`) ?? 0 });
+		}
+	}
+	return cells;
+}
+
+/** Builds the full 168 week-hour cells with per-cell colours against the series peak. */
+export function buildWeekCells(points: readonly WeekHourPoint[], scale: HeatScale): readonly (WeekCell & { readonly color: string })[] {
+	const expanded = expandWeekHourCells(points);
+	let max = 0;
+	for (const point of expanded) {
 		if (Number.isFinite(point.averageSeconds) && point.averageSeconds > max) {
 			max = point.averageSeconds;
 		}
 	}
-	return points.map((point) => ({
-		dayOfWeek: point.dayOfWeek,
-		hour: point.hour,
-		averageSeconds: point.averageSeconds,
+	return expanded.map((point) => ({
+		...point,
 		color: heatColorFor(point.averageSeconds, max, scale),
 		tooltip: weekCellTooltip(point.dayOfWeek, point.hour, point.averageSeconds),
 	}));
-}
-
-function escapeHtml(value: string): string {
-	return value
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/'/g, '&#39;');
 }
 
 function weekCellTooltip(dayOfWeek: number, hour: number, averageSeconds: number): string {
@@ -275,11 +283,6 @@ export function yearWeekdayLabels(): readonly string[] {
 	return WEEKDAY_LABELS.map((label) => label.slice(0, 3));
 }
 
-/** Hour axis labels for the 24-hour bar chart. */
-export function hourCategoryLabels(): readonly string[] {
-	return Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'));
-}
-
 export interface BarPoint {
 	readonly axisLabel: string;
 	readonly seconds: number;
@@ -304,8 +307,3 @@ export function buildHourlyBarPoints(hours: readonly HourlyPoint[]): readonly Ba
 	}));
 }
 
-/** Day count (7) used by the week grid; exported for geometry callers/tests. */
-export const WEEK_HEATMAP_ROWS = WEEK_ROWS;
-export const WEEK_HEATMAP_COLUMNS = WEEK_HOURS;
-/** Days per week referenced by the yearly calendar builder. */
-export const YEAR_HEATMAP_DAYS_PER_WEEK = DAYS_PER_WEEK;

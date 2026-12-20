@@ -43,6 +43,8 @@ suite('Webview protocol', () => {
 	test('should validate loading, snapshot and error extension messages strictly', () => {
 		assert.deepStrictEqual(parseExtensionMessage({ type: 'loading' }), { type: 'loading' });
 		assert.strictEqual(parseExtensionMessage({ type: 'loading', extra: 1 }), null);
+		assert.deepStrictEqual(parseExtensionMessage({ type: 'theme' }), { type: 'theme' });
+		assert.strictEqual(parseExtensionMessage({ type: 'theme', extra: 1 }), null);
 
 		const snapshot = validSnapshot();
 		const message = parseExtensionMessage({

@@ -12,7 +12,6 @@ import {
 	buildWeekHourGeometry,
 	buildYearCells,
 	buildYearGeometry,
-	hourCategoryLabels,
 	mixColor,
 	withAlpha,
 	yearWeekdayLabels,
@@ -336,12 +335,10 @@ function barOption(
 	compactLabels: boolean,
 ): EChartsOption {
 	const accent = theme.accent;
-	const top = graphic.LinearGradient
-		? new graphic.LinearGradient(0, 0, 0, 1, [
-				{ offset: 0, color: withAlpha(accent, 0.72) },
-				{ offset: 1, color: accent },
-			])
-		: accent;
+	const top = new graphic.LinearGradient(0, 0, 0, 1, [
+		{ offset: 0, color: withAlpha(accent, 0.72) },
+		{ offset: 1, color: accent },
+	]);
 	return {
 		backgroundColor: 'transparent',
 		animation: !reduced && animate,
@@ -427,6 +424,3 @@ export function renderCharts(root: ParentNode, snapshot: StatsSnapshot): void {
 		renderBarChart(hourlyHost, buildHourlyBarPoints(snapshot.hourly.hours), theme, true);
 	}
 }
-
-/** Hour labels for the hourly bar chart axis; exported for callers that need the same labels. */
-export { hourCategoryLabels };

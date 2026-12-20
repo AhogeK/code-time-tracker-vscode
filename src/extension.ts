@@ -549,6 +549,11 @@ export function activate(context: vscode.ExtensionContext): void {
 	});
 	const panelController = panel;
 	activePanel = panelController;
+	context.subscriptions.push(
+		vscode.window.onDidChangeActiveColorTheme(() => {
+			panelController.notifyThemeChanged();
+		}),
+	);
 	context.subscriptions.push({
 		dispose: () => {
 			panelController.dispose();
