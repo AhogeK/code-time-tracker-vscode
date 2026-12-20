@@ -5,6 +5,14 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.1] - 2026-12-20
+
+### Fixed
+
+- The statistics panel no longer scrolls far past the footer: the screen-reader data tables were
+  clipped on the `<table>` element itself, which still expanded to its full row height and added
+  thousands of pixels of empty scrollable space. They now sit inside a clipped wrapper.
+
 ## [0.14.0] - 2026-12-20
 
 ### Added
