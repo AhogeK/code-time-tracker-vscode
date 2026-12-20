@@ -68,6 +68,7 @@ suite('Settings protocol parsing', () => {
 			{ type: 'saveSettings', settings: { ...settings(), extra: true } },
 			{ type: 'saveSettings', settings: { ...settings(), serverUrl: 7 } },
 			{ type: 'saveSettings', settings: settings({ serverUrl: 'https://ctt.example.test\n/ctt-server' }) },
+			{ type: 'saveSettings', settings: settings({ serverUrl: 'https://ctt.example.test/\u0001ctt-server' }) },
 			{ type: 'saveSettings', settings: settings({ serverUrl: `https://ctt.example.test/${'a'.repeat(2048)}` }) },
 			{
 				type: 'saveSettings',
@@ -96,6 +97,7 @@ suite('Settings protocol parsing', () => {
 			`https://ctt.example.test/${'a'.repeat(2048)}`,
 			`${' '.repeat(2049)}https://ctt.example.test`,
 			'http://x\n',
+			'https://ctt.example.test/\u0001ctt-server',
 		]) {
 			assert.strictEqual(parseSettingsWebviewMessage({ type: 'testConnection', serverUrl }), null);
 		}
@@ -106,6 +108,21 @@ suite('Settings protocol parsing', () => {
 		);
 		for (const apiKey of ['', '  ', `${longKey}k`, 'key\u0000', 42]) {
 			assert.strictEqual(parseSettingsWebviewMessage({ type: 'bindApiKey', apiKey }), null);
+		}
+	});
+
+	test('should parse state server URLs without the webview input text limits', () => {
+		for (const serverUrl of [
+			`https://ctt.example.test/${'a'.repeat(3000)}`,
+			'https://ctt.example.test/ctt-\u0001-server',
+		]) {
+			const parsed = parseSettingsExtensionMessage(
+				validState({ settings: { ...settings(), serverUrl } }),
+			);
+			assert.ok(parsed !== null && parsed.type === 'state');
+			if (parsed !== null && parsed.type === 'state') {
+				assert.strictEqual(parsed.settings.serverUrl, serverUrl);
+			}
 		}
 	});
 

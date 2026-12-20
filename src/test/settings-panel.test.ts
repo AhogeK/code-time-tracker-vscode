@@ -430,6 +430,35 @@ suite('Settings panel controller', () => {
 		assert.strictEqual(harness.calls.saves.length, 1);
 	});
 
+	test('should bump formRevision after successful bind and unbind', async () => {
+		const harness = setup();
+		const surface = await openReady(harness);
+		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 1);
+
+		surface.emitMessage({ type: 'bindApiKey', apiKey: syntheticKey() });
+		await flush();
+		assert.strictEqual(resultMessages(surface).at(-1)?.ok, true);
+		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 2);
+
+		harness.controls.bindImpl = async () => {
+			throw new AppError({ code: 'SYNC_AUTH_FAILED', message: 'rejected' });
+		};
+		surface.emitMessage({ type: 'bindApiKey', apiKey: syntheticKey() });
+		await flush();
+		assert.strictEqual(resultMessages(surface).at(-1)?.ok, false);
+		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 2);
+
+		surface.emitMessage({ type: 'unbindApiKey' });
+		await flush();
+		assert.strictEqual(resultMessages(surface).at(-1)?.ok, true);
+		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 3);
+
+		harness.controls.confirm = false;
+		surface.emitMessage({ type: 'unbindApiKey' });
+		await flush();
+		assert.strictEqual(stateMessages(surface).at(-1)?.formRevision, 3);
+	});
+
 	test('should test the edited URL without persisting and map probe results', async () => {
 		const harness = setup();
 		const surface = await openReady(harness);
