@@ -56,6 +56,19 @@
 
 ---
 
+## [2026-12-21] 家族第三个客户端：code-time-tracker-nvim 已初始化
+
+- **新仓库**：`~/ghq/github.com/AhogeK/code-time-tracker-nvim`（GitHub 公开仓库，默认分支 master）——
+  Neovim 客户端，只做初始化：骨架、`AGENTS.md`、`SKILL_GRAPH.md`、`memory-bank/`、`.omp/` 下的开发计划；
+  `master` 只收产品文件，`develop` 另带 AI 内容，与本仓库同构。功能实现由用户自己推进。
+- **家族契约实测**：共享库 `~/.config/code-time-tracker/coding_data.db`（本机 3,933 条会话），
+  schema 归 JetBrains 插件所有；词表在服务端与插件端逐字节相同（39,845 bytes，
+  sha256 `be7de602…8ea04`）；同步走 `/api/v1/sync/{pull,push}` + `/api/v1/devices`，
+  API key 形如 `cttak_<8 位前缀>_<32 位密钥>`，需 `SYNC` 作用域。
+- **技能库迁移**：本机技能已迁到 `~/.config/magpie/library/skills/`（实测 633 个 SKILL.md），
+  旧的 `~/.agents/skills`（368）与 `~/.config/opencode/skills`（64）已不存在。
+  本仓库与新仓库的 `SKILL_GRAPH.md` 均按实测重建（`e92df36`）。
+
 ## [2026-12-20] Marketplace 说明页文本修复（v0.15.8）
 
 - **用户发现**：Marketplace 条目把 README 里的 `<picture>` / `<source>` 当字面文本渲染出来；我此前只验证了条目可访问、版本正确、能安装，没有看渲染后的正文，属于漏检。
