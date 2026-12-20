@@ -68,5 +68,6 @@ const statusNode = document.getElementById('status');
 const contentNode = document.getElementById('content');
 if (statusNode !== null && contentNode !== null) {
 	app = createApp(statusNode, contentNode, requestRefresh, requestFilter);
-	renderLoading(app);}
+	renderLoading(app);
+}
 vscodeApi.postMessage({ type: 'ready' });

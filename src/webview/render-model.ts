@@ -11,7 +11,6 @@ import { MAX_DISTRIBUTION_ENTRIES, OTHER_AGGREGATE_LABEL } from '../stats/view-s
 import { normalizeProjectFilter } from './protocol';
 
 export const DAYS_PER_WEEK = 7;
-export const HOURS_PER_DAY = 24;
 /** Maximum number of project names the filter suggestions may hold. */
 export const MAX_PROJECT_FILTER_OPTIONS = MAX_DISTRIBUTION_ENTRIES - 1;
 
