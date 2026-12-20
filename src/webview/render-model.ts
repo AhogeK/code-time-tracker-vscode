@@ -289,6 +289,41 @@ function collectProjectOptions(snapshot: StatsSnapshot): readonly string[] {
 	return options;
 }
 
+/**
+ * Relative heat thresholds derived from the largest value in the series. The legend reads
+ * "Less … More", so absolute cut-offs (tuned for daily totals) would paint an average-per-cell
+ * heatmap a single flat colour.
+ */
+export function buildHeatThresholds(values: readonly number[]): readonly [number, number, number] {
+	let max = 0;
+	for (const value of values) {
+		if (Number.isFinite(value) && value > max) {
+			max = value;
+		}
+	}
+	if (max <= 0) {
+		return [1, 2, 3];
+	}
+	return [max / 4, max / 2, (max / 4) * 3];
+}
+
+/** Buckets a duration into heat level 0 (no activity) or 1–4 for the legend ramp. */
+export function heatLevel(seconds: number, thresholds: readonly [number, number, number]): number {
+	if (!(seconds > 0)) {
+		return 0;
+	}
+	if (seconds < thresholds[0]) {
+		return 1;
+	}
+	if (seconds < thresholds[1]) {
+		return 2;
+	}
+	if (seconds < thresholds[2]) {
+		return 3;
+	}
+	return 4;
+}
+
 /** Copy of the empty state, aware of an active project filter. */
 export interface EmptyStateCopy {
 	readonly heading: string;
