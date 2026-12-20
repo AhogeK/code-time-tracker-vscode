@@ -1,6 +1,6 @@
 {
   "name": "code-time-tracker-vscode",
-  "displayName": "Code Time Tracker",
+  "displayName": "Code Time Tracker for VS Code",
   "description": "Automatically tracks your coding time and provides comprehensive analytics to help you understand your development patterns and improve productivity.",
   "version": "0.15.6",
   "publisher": "AhogeK",
