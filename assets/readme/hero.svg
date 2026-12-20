@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="hero-title hero-desc">
   <title id="hero-title">Code Time Tracker for VS Code</title>
-  <desc id="hero-desc">Automatic coding-time tracking and local analytics for Visual Studio Code, with a yearly activity heatmap and local-first storage.</desc>
+  <desc id="hero-desc">Code Time Tracker for VS Code, version 0.15.4, unreleased. Automatic coding-time tracking and local analytics with a yearly activity heatmap and local-first storage.</desc>
   <defs>
     <linearGradient id="heroBg" x1="0" y1="0" x2="1200" y2="320" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#0B1220"/>
@@ -55,20 +55,20 @@
   <text x="56" y="232" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" fill="#CBD5E1">right inside Visual Studio Code.</text>
 
   <g>
-    <rect x="56" y="250" width="176" height="32" rx="16" fill="#111C31" stroke="#26364F"/>
-    <text x="144" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#CBD5E1">VS Code ^1.137.0</text>
+    <rect x="56" y="250" width="112" height="32" rx="16" fill="#111C31" stroke="#26364F"/>
+    <text x="112" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#7DD3FC">v0.15.4</text>
   </g>
   <g>
-    <rect x="242" y="250" width="174" height="32" rx="16" fill="#111C31" stroke="#26364F"/>
-    <text x="329" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#CBD5E1">Local-first SQLite</text>
+    <rect x="180" y="250" width="132" height="32" rx="16" fill="#111C31" stroke="#26364F"/>
+    <text x="246" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#94A3B8">Unreleased</text>
   </g>
   <g>
-    <rect x="426" y="250" width="140" height="32" rx="16" fill="#111C31" stroke="#26364F"/>
-    <text x="496" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#CBD5E1">Optional sync</text>
+    <rect x="324" y="250" width="168" height="32" rx="16" fill="#111C31" stroke="#26364F"/>
+    <text x="408" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#CBD5E1">VS Code 1.137+</text>
   </g>
   <g>
-    <rect x="576" y="250" width="66" height="32" rx="16" fill="#111C31" stroke="#26364F"/>
-    <text x="609" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#CBD5E1">MIT</text>
+    <rect x="504" y="250" width="174" height="32" rx="16" fill="#111C31" stroke="#26364F"/>
+    <text x="591" y="271" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#CBD5E1">Local-first SQLite</text>
   </g>
 
   <g id="activity-panel">
