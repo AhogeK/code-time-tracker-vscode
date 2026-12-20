@@ -56,6 +56,20 @@
 
 ---
 
+## [2026-12-20] README 主题化重设计
+
+- **用户反馈**：README 丑、不专业、不标准、难读、主题不明显；要求必须自己看过渲染版。
+- **实现**：新增 `assets/readme/hero.svg`（可编辑源）+ 2x `hero.png`（品牌深色 Hero：共享图标、
+  产品名、价值主张、能力 chips、年度热力图卡片）；用脱敏样例数据（无真实私有项目名）生成当前
+  0.15.3 统计面板浅/深色截图 `stats-light.png` / `stats-dark.png`，README 用 `<picture>` 跟随主题。
+  README 结构：Hero → 简介 → 真实界面证明 → Highlights → 准确安装步骤（尚无 Marketplace/Release，
+  源码构建 VSIX）→ Use it → Cloud sync → Privacy → `<details>` 设置/命令/排障参考 → Compatibility →
+  Contributing/Related/License；删除开发命令长清单，指到 CONTRIBUTING。`.vscodeignore` 排除 `assets/**`。
+- **验证**：本地 `/tmp` 用 marked + GitHub 风格 CSS 渲染 README，检查 1280 宽（顶部/中段/底部）与
+  500px 窄宽截图；`audit_readme.py` 通过；`vsce package` + `verify:vsix` 通过（16 files，未打包
+  assets）；vsce 拒绝 README 引用 SVG 后改用 PNG Hero（SVG 仍保留为源）。
+- **交付**：PR #47 → develop `ae20981`；PR #48 → master `abf9b0d`；无版本 bump（纯文档轮）。
+
 ## [2026-12-20] 扩展统一图标（v0.15.3）
 
 - **用户要求**：把 Code Time Tracker 插件族的统一图标做进 VS Code 扩展。
