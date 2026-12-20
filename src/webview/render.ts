@@ -494,11 +494,6 @@ function appendBarList(container: HTMLElement, items: readonly BarListItem[]): v
 		const fill = element('div', item.barPercent > 0 ? 'bar-fill bar-fill-nonzero' : 'bar-fill');
 		fill.style.width = `${Math.max(0, Math.min(100, item.barPercent))}%`;
 		track.append(fill);
-		for (const tick of [25, 50, 75] as const) {
-			const mark = element('span', `bar-tick tick-${tick}`);
-			mark.setAttribute('aria-hidden', 'true');
-			track.append(mark);
-		}
 		row.append(name, percent, duration, track);
 		list.append(row);
 	}
@@ -537,19 +532,46 @@ function appendDistributionSection(
 }
 
 function appendTimeOfDaySection(container: HTMLElement, entries: readonly DistributionEntry[]): void {
-	const { figure, body } = chartFigure('Time of Day Distribution');
+	const { figure, body } = chartFigure('Time of Day Distribution', 'Share of the day across four fixed time bands.');
 	const bars = buildTimeOfDayBars(entries);
-	appendBarList(
-		body,
-		bars.map((bar) => ({
-			label: `${bar.name} (${bar.rangeLabel})`,
-			durationLabel: bar.durationLabel,
-			percentLabel: bar.percentLabel,
-			barPercent: bar.barPercent,
-			className: `time-${bar.name.toLowerCase()}`,
-			folded: [],
-		})),
-	);
+	const total = bars.reduce((sum, bar) => sum + bar.seconds, 0);
+	if (total <= 0) {
+		body.append(element('p', 'subtext', 'No recorded activity.'));
+	} else {
+		const described = bars
+			.filter((bar) => bar.seconds > 0)
+			.map((bar) => `${bar.name} (${bar.rangeLabel}) ${bar.percentLabel}, ${bar.durationLabel}`)
+			.join('; ');
+		const strip = element('div', 'time-strip');
+		strip.setAttribute('role', 'img');
+		strip.setAttribute('aria-label', `Time of day distribution: ${described}`);
+		for (const bar of bars) {
+			if (bar.seconds <= 0) {
+				continue;
+			}
+			const segment = element('span', `time-seg time-${bar.name.toLowerCase()}`);
+			segment.style.flexGrow = String(bar.seconds);
+			segment.title = `${bar.name} (${bar.rangeLabel}): ${bar.percentLabel} · ${bar.durationLabel}`;
+			strip.append(segment);
+		}
+		const legend = element('div', 'time-legend');
+		for (const bar of bars) {
+			const item = element('div', `time-legend-item time-${bar.name.toLowerCase()}`);
+			const head = element('div', 'time-legend-head');
+			head.append(
+				element('span', 'time-swatch'),
+				element('span', 'time-legend-name', bar.name),
+				element('span', 'time-legend-range', bar.rangeLabel),
+			);
+			item.append(
+				head,
+				element('div', 'time-legend-percent', bar.percentLabel),
+				element('div', 'time-legend-duration', bar.durationLabel),
+			);
+			legend.append(item);
+		}
+		body.append(strip, legend);
+	}
 	container.append(figure);
 }
 
@@ -607,9 +629,9 @@ export function renderSnapshot(
 	distributionGrid.append(
 		extractSection((host) => appendDistributionSection(host, 'Language Distribution', snapshot.languages, 'language')),
 		extractSection((host) => appendDistributionSection(host, 'Project Distribution', snapshot.projects, 'project')),
-		extractSection((host) => appendTimeOfDaySection(host, snapshot.timeOfDay)),
 	);
-	layout.append(summarySection, yearlySection, recentSection, hourGrid, distributionGrid);
+	const timeOfDaySection = extractSection((host) => appendTimeOfDaySection(host, snapshot.timeOfDay));
+	layout.append(summarySection, yearlySection, recentSection, hourGrid, distributionGrid, timeOfDaySection);
 	app.data.replaceChildren(layout);
 	renderCharts(layout, snapshot);
 	setupDistributionScrolling(layout);
