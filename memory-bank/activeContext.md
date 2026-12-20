@@ -7,10 +7,10 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）已交付；P10 其他候选见主计划
-- **版本**：`0.13.2`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付 + tag `v0.13.2` + GitHub Release 附 VSIX）
+- **版本**：`0.13.2`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
-- **最近合并**：小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）、tag `v0.13.2` + Release；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）、tag `v0.13.1` + Release；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）、tag `v0.13.0` + Release。
+- **最近合并**：小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
 
 ## 领域索引
 
@@ -55,6 +55,15 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 纠正：开发期不创建 tag / GitHub Release
+
+- **用户指出**：里程碑才 release；开发尚未完成、没有正式发布，不应已经有一堆 release。
+- **处置**：删除 GitHub 上提前创建的 5 个 Release 与对应 tag（`v0.11.0`、`v0.12.0`、`v0.13.0`、
+  `v0.13.1`、`v0.13.2`）；master 上的产品提交与版本号提交保留；本地 `.omp/release/*/*.vsix`
+  仅作本机安装/验收产物，不代表发布。
+- **规则**：`AGENTS.md` §6 改为「tag 与 GitHub Release 只在正式发布（计划或用户明确宣布的里程碑）时创建；
+  开发期每阶段只做 master 交付 PR + 版本号提交」。后续阶段合并 master 后**不打 tag、不建 Release**。
 
 ## [2026-12-20] 小时热力图并入两列图表行（v0.13.2）
 
