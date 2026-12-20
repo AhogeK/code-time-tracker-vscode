@@ -1,7 +1,6 @@
 import * as assert from 'assert';
 import type { DailyPoint, DistributionEntry, StatsSnapshot } from '../stats/models';
 import {
-	MAX_PROJECT_FILTER_OPTIONS,
 	buildDistributionBars,
 	buildEmptyStateCopy,
 	buildProjectFilterState,
@@ -119,13 +118,14 @@ suite('Render model', () => {
 		assert.strictEqual(buildProjectFilterState(null, snapshot, []).chipText, null);
 	});
 
-	test('should never offer the distribution aggregate label as a filter suggestion', () => {
+	test('should offer every project name as a suggestion including one named Other', () => {
 		const snapshot = snapshotWithProjects([
 			{ name: 'Other', seconds: 30 },
 			{ name: 'alpha', seconds: 20 },
+			{ name: 'alpha', seconds: 10 },
 		]);
 		const state = buildProjectFilterState(null, snapshot, []);
-		assert.deepStrictEqual(state.options, ['alpha']);
+		assert.deepStrictEqual(state.options, ['Other', 'alpha']);
 	});
 
 	test('should keep the known projects from unfiltered snapshots while a filter is active', () => {
@@ -165,17 +165,18 @@ suite('Render model', () => {
 		assert.deepStrictEqual(second.options, ['gamma']);
 	});
 
-	test('should bound the filter suggestions to the distribution cap', () => {
+	test('should offer every project as a suggestion without a fixed cap', () => {
 		const projects = [
 			{ name: 'Other', seconds: 100 },
-			...Array.from({ length: MAX_PROJECT_FILTER_OPTIONS + 4 }, (_, index) => ({
+			...Array.from({ length: 150 }, (_, index) => ({
 				name: `project-${index}`,
 				seconds: index,
 			})),
 		];
 		const state = buildProjectFilterState(null, snapshotWithProjects(projects), []);
-		assert.strictEqual(state.options.length, MAX_PROJECT_FILTER_OPTIONS);
-		assert.ok(!state.options.includes('Other'));
+		assert.strictEqual(state.options.length, 151);
+		assert.ok(state.options.includes('Other'));
+		assert.ok(state.options.includes('project-149'));
 	});
 
 	test('should use a filter aware empty state copy', () => {

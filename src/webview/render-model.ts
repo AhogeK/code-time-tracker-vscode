@@ -7,12 +7,9 @@ import type {
 	StreakStats,
 	WeekHourPoint,
 } from '../stats/models';
-import { MAX_DISTRIBUTION_ENTRIES, OTHER_AGGREGATE_LABEL } from '../stats/view-snapshot';
 import { normalizeProjectFilter } from './protocol';
 
 export const DAYS_PER_WEEK = 7;
-/** Maximum number of project names the filter suggestions may hold. */
-export const MAX_PROJECT_FILTER_OPTIONS = MAX_DISTRIBUTION_ENTRIES - 1;
 
 export const TIME_OF_DAY_ORDER: readonly string[] = ['Night', 'Morning', 'Daytime', 'Evening'];
 export const TIME_OF_DAY_RANGES: Readonly<Record<string, string>> = {
@@ -175,22 +172,18 @@ export function buildProjectFilterState(
 }
 
 /**
- * Collects the project names of an unfiltered snapshot as filter suggestions, skipping the
- * distribution aggregate label, values that cannot be used as a filter and duplicates.
+ * Collects every project name of an unfiltered snapshot as filter suggestions, skipping values
+ * that cannot be used as a filter and duplicates.
  */
 function collectProjectOptions(snapshot: StatsSnapshot): readonly string[] {
-	const options: string[] = [];
+	const seen = new Set<string>();
 	for (const entry of snapshot.projects) {
 		const name = normalizeProjectFilter(entry.name);
-		if (typeof name !== 'string' || name === OTHER_AGGREGATE_LABEL || options.includes(name)) {
-			continue;
+		if (typeof name === 'string') {
+			seen.add(name);
 		}
-		if (options.length >= MAX_PROJECT_FILTER_OPTIONS) {
-			break;
-		}
-		options.push(name);
 	}
-	return options;
+	return [...seen];
 }
 
 /** Copy of the empty state, aware of an active project filter. */

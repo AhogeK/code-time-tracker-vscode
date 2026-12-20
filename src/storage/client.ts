@@ -158,7 +158,7 @@ export class StorageClient {
 		return parsed;
 	}
 
-	/** Bounded UI view snapshot (distributions capped) for the statistics panel. */
+	/** Complete UI view snapshot (unbounded language/project distributions) for the statistics panel. */
 	async computeStatsViewSnapshot(
 		owner: OwnerScope,
 		nowMs: number,
