@@ -8,6 +8,9 @@ local analytics. It shares its session database, export format and sync protocol
 the [ctt-web dashboard](https://github.com/AhogeK/ctt-web) and the self-hosted
 [ctt-server](https://github.com/AhogeK/ctt-server) — so one coding history carries across IDEs.
 
+**Status:** `v0.15.4` — unreleased. The extension is not on the VS Code Marketplace or Open VSX, and
+this repository has no GitHub Releases yet; `1.0.0` is reserved for the first public release.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/stats-dark.png">
