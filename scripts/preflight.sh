@@ -41,6 +41,20 @@ line_numbers_only() {
 	printf '%s\n' "$1" | sed -E 's/^([0-9]+):.*/line \1/' | head -20
 }
 
+# Version gate: the version shown to readers must match package.json, and the host
+# requirement must never be presented as the product version.
+package_version="$(node -p "require('./package.json').version")"
+for target in "assets/readme/hero.svg" "README.md"; do
+	if ! grep -qF "v${package_version}" "${target}"; then
+		echo "Version gate failed: ${target} does not show v${package_version}." >&2
+		exit 1
+	fi
+done
+if ! grep -qF "[${package_version}]" CHANGELOG.md; then
+	echo "Version gate failed: CHANGELOG.md has no [${package_version}] entry." >&2
+	exit 1
+fi
+
 file_patterns=(
 	'/Users/[A-Za-z0-9._-]+'
 	'/home/[A-Za-z0-9._-]+'
