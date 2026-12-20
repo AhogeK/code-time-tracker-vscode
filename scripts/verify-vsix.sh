@@ -65,9 +65,10 @@ entry_ok() {
 		extension/package.json) return 0 ;;
 		extension/readme.md) return 0 ;;
 		extension/changelog.md) return 0 ;;
-		extension/LICENSE.txt) return 0 ;;
-		extension/THIRD-PARTY-NOTICES.txt) return 0 ;;
-		extension/dist/*) return 0 ;;
+	extension/LICENSE.txt) return 0 ;;
+	extension/THIRD-PARTY-NOTICES.txt) return 0 ;;
+	extension/images/*) return 0 ;;
+	extension/dist/*) return 0 ;;
 		*) return 1 ;;
 	esac
 }
@@ -98,6 +99,7 @@ required=(
 	extension/changelog.md
 	extension/LICENSE.txt
 	extension/THIRD-PARTY-NOTICES.txt
+	extension/images/icon.png
 	extension/dist/extension.js
 	extension/dist/storage-worker.js
 	extension/dist/data-transfer-worker.js
@@ -150,6 +152,7 @@ check(pkg.version === expectedVersion, `version must equal VSIX filename version
 check(pkg.main === './dist/extension.js', 'main must be ./dist/extension.js');
 check(pkg.publisher === 'AhogeK', 'publisher must be AhogeK');
 check(pkg.license === 'MIT', 'license must be MIT');
+check(pkg.icon === 'images/icon.png', 'icon must be images/icon.png');
 check(pkg.engines && pkg.engines.vscode === '^1.137.0', 'engines.vscode must be ^1.137.0');
 check(
 	Boolean(pkg.repository) &&
@@ -172,6 +175,23 @@ check(
 if (failures.length > 0) {
 	console.error('verify-vsix failed: package.json contract violations:');
 	for (const failure of failures) console.error(`- ${failure}`);
+	process.exit(1);
+}
+NODE
+
+node - "${extract_dir}/extension/images/icon.png" <<'NODE'
+const fs = require('node:fs');
+const iconPath = process.argv[2];
+const icon = fs.readFileSync(iconPath);
+const signature = icon.subarray(0, 8).toString('hex');
+if (signature !== '89504e470d0a1a0a') {
+	console.error('verify-vsix failed: images/icon.png is not a PNG file');
+	process.exit(1);
+}
+const width = icon.readUInt32BE(16);
+const height = icon.readUInt32BE(20);
+if (width !== 128 || height !== 128) {
+	console.error(`verify-vsix failed: images/icon.png must be 128x128 (got ${width}x${height})`);
 	process.exit(1);
 }
 NODE
