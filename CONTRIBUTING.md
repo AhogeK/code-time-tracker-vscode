@@ -35,6 +35,7 @@ Set breakpoints in `src/**` as usual; source maps are enabled in development bui
 | `pnpm run lint` | `eslint src` only |
 | `pnpm run watch` | Parallel watch builds (what `F5` uses) |
 | `pnpm run package` | Production bundle (minified, no source maps) |
+| `pnpm run render:hero` | Regenerates `assets/readme/hero.png` from `assets/readme/hero.svg`. Required after editing the SVG — the local gate fails on a stale `assets/readme/hero.lock`. |
 | `pnpm test` | Runs the test suite in a real VS Code instance |
 
 ## Code Style
