@@ -10,8 +10,6 @@ import type {
 } from './models';
 import { DAY_MS, MAX_WALL_CLOCK_MS, MIN_WALL_CLOCK_MS } from './time-range';
 
-/** Maximum entries kept in each language/project distribution for the UI transport. */
-export const MAX_DISTRIBUTION_ENTRIES = 12;
 /** Inclusive local days supported by the wall-clock range (1970-01-01 through 9999-12-31). */
 export const MAX_STREAK_DAYS = Math.floor((MAX_WALL_CLOCK_MS - MIN_WALL_CLOCK_MS) / DAY_MS) + 1;
 
@@ -21,43 +19,14 @@ const RECENT_DAYS = 30;
 const DAYS_PER_WEEK = 7;
 const HOURS_PER_DAY = 24;
 const WEEK_HOUR_POINTS = DAYS_PER_WEEK * HOURS_PER_DAY;
-/** Label of the aggregated entry that holds the projects beyond the distribution cap. */
-export const OTHER_AGGREGATE_LABEL = 'Other';
 const TIME_OF_DAY_NAMES: readonly string[] = ['Night', 'Morning', 'Daytime', 'Evening'];
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const FORBIDDEN_KEYS: readonly string[] = ['__proto__', 'constructor', 'prototype'];
 
 /**
- * Caps a sorted distribution (seconds descending) to `MAX_DISTRIBUTION_ENTRIES`:
- * keeps the top `MAX - 1` entries and aggregates the remainder into one `Other` entry
- * (merged into an existing kept `Other` when present). Sum of seconds is preserved.
- */
-function capDistribution(entries: readonly DistributionEntry[]): DistributionEntry[] {
-	if (entries.length <= MAX_DISTRIBUTION_ENTRIES) {
-		return [...entries];
-	}
-	const keepCount = MAX_DISTRIBUTION_ENTRIES - 1;
-	const kept = entries.slice(0, keepCount).map((entry) => ({ name: entry.name, seconds: entry.seconds }));
-	let remainder = 0;
-	for (let index = keepCount; index < entries.length; index += 1) {
-		remainder += entries[index].seconds;
-	}
-	if (remainder <= 0) {
-		return kept;
-	}
-	const existing = kept.find((entry) => entry.name === OTHER_AGGREGATE_LABEL);
-	if (existing !== undefined) {
-		existing.seconds += remainder;
-	} else {
-		kept.push({ name: OTHER_AGGREGATE_LABEL, seconds: remainder });
-	}
-	// Stable sort keeps insertion order for equal seconds.
-	return kept.sort((left, right) => right.seconds - left.seconds);
-}
-
-/**
- * Produces the bounded UI transport snapshot from the full P3 snapshot. Only the language and
- * project distributions are capped; every other view is already bounded by its fixed shape.
+ * Produces the UI transport snapshot from the full statistics snapshot. Languages and projects
+ * are unbounded, so every entry is preserved (no aggregate bucket); fixed-shape views keep their
+ * bounded cardinality.
  */
 export function toViewSnapshot(snapshot: StatsSnapshot): StatsSnapshot {
 	return {
@@ -76,8 +45,8 @@ export function toViewSnapshot(snapshot: StatsSnapshot): StatsSnapshot {
 			weekdayCounts: [...snapshot.weekHour.weekdayCounts],
 		},
 		hourly: { hours: [...snapshot.hourly.hours], activeDays: snapshot.hourly.activeDays },
-		languages: capDistribution(snapshot.languages),
-		projects: capDistribution(snapshot.projects),
+		languages: [...snapshot.languages],
+		projects: [...snapshot.projects],
 		timeOfDay: [...snapshot.timeOfDay],
 	};
 }
@@ -124,11 +93,11 @@ function readText(value: unknown, maxLength: number): string | null {
 	return typeof value === 'string' && value.length <= maxLength ? value : null;
 }
 
-function readArray(value: unknown, maxLength: number): readonly unknown[] | null {
+function readArray(value: unknown, maxLength?: number): readonly unknown[] | null {
 	if (!Array.isArray(value)) {
 		return null;
 	}
-	if (value.length > maxLength) {
+	if (maxLength !== undefined && value.length > maxLength) {
 		return null;
 	}
 	for (let index = 0; index < value.length; index += 1) {
@@ -369,7 +338,7 @@ function parseDistributionEntry(value: unknown, allowedNames?: readonly string[]
 
 function parseDistribution(
 	value: unknown,
-	maxEntries: number,
+	maxEntries?: number,
 	allowedNames?: readonly string[],
 ): DistributionEntry[] | null {
 	const entries = readArray(value, maxEntries);
@@ -411,8 +380,8 @@ export function parseStatsSnapshot(value: unknown): StatsSnapshot | null {
 	const recentActivity = parseRecentActivity(record.recentActivity);
 	const weekHour = parseWeekHour(record.weekHour);
 	const hourly = parseHourly(record.hourly);
-	const languages = parseDistribution(record.languages, MAX_DISTRIBUTION_ENTRIES);
-	const projects = parseDistribution(record.projects, MAX_DISTRIBUTION_ENTRIES);
+	const languages = parseDistribution(record.languages);
+	const projects = parseDistribution(record.projects);
 	const timeOfDay = parseDistribution(record.timeOfDay, TIME_OF_DAY_NAMES.length, TIME_OF_DAY_NAMES);
 	if (
 		summary === null ||
