@@ -2,7 +2,7 @@
   "name": "code-time-tracker-vscode",
   "displayName": "Code Time Tracker",
   "description": "Automatically tracks your coding time and provides comprehensive analytics to help you understand your development patterns and improve productivity.",
-	"version": "0.12.0",
+	"version": "0.13.0",
   "publisher": "AhogeK",
   "license": "MIT",
   "repository": {
@@ -97,9 +97,9 @@
         },
         "codeTimeTracker.sync.serverUrl": {
           "type": "string",
-          "default": "",
+          "default": "https://ctt.ahogek.com/ctt-server",
           "scope": "application",
-          "markdownDescription": "Base URL of your ctt-server, including the `/ctt-server` context path (for example `https://your-host/ctt-server`)."
+          "markdownDescription": "Base URL of the ctt-server, including the `/ctt-server` context path. Pre-filled with the public ctt-server (`https://ctt.ahogek.com/ctt-server`); override it for a self-hosted server."
         },
         "codeTimeTracker.sync.intervalMinutes": {
           "type": "number",

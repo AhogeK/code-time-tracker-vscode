@@ -1,13 +1,29 @@
 import * as assert from 'assert';
-import { DEFAULT_SETTINGS, resolveSettings, type SettingReader } from '../common/settings';
+import {
+	API_KEYS_PAGE_URL,
+	DEFAULT_SERVER_URL,
+	DEFAULT_SETTINGS,
+	resolveSettings,
+	type SettingReader,
+} from '../common/settings';
 
 function reader(values: Record<string, unknown>): SettingReader {
 	return (key) => values[key];
 }
 
 suite('Settings resolver', () => {
+	test('should default to the public ctt-server and API keys page URLs', () => {
+		assert.strictEqual(DEFAULT_SERVER_URL, 'https://ctt.ahogek.com/ctt-server');
+		assert.strictEqual(API_KEYS_PAGE_URL, 'https://ctt.ahogek.com/settings/api-keys');
+		assert.strictEqual(DEFAULT_SETTINGS.serverUrl, DEFAULT_SERVER_URL);
+	});
+
 	test('should return defaults when nothing is configured', () => {
 		assert.deepStrictEqual(resolveSettings(reader({})), DEFAULT_SETTINGS);
+	});
+
+	test('should keep an explicit empty server URL as configured', () => {
+		assert.strictEqual(resolveSettings(reader({ 'sync.serverUrl': '' })).serverUrl, '');
 	});
 
 	test('should clamp numeric settings into supported bounds', () => {

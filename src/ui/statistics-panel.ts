@@ -1,5 +1,4 @@
 import { randomBytes } from 'crypto';
-import * as vscode from 'vscode';
 import type { OwnerScope } from '../storage/models';
 import {
 	parseWebviewMessage,
@@ -9,51 +8,13 @@ import {
 import { projectPublicFailure } from './public-errors';
 import { buildStatisticsHtml } from './statistics-html';
 import type { StatsProvider } from './stats-provider';
+import type { DisposableLike, PanelSurface as GenericPanelSurface } from './webview-surface';
 
 export const STATISTICS_PANEL_TITLE = 'Code Time Tracker Statistics';
 export const STATISTICS_PANEL_VIEW_TYPE = 'codeTimeTracker.statistics';
 
-interface DisposableLike {
-	dispose(): void;
-}
-
-/** Host-independent surface used by the panel controller (adapter over `vscode.WebviewPanel`). */
-export interface PanelSurface {
-	readonly cspSource: string;
-	readonly scriptUri: string;
-	readonly styleUri: string;
-	setHtml(html: string): void;
-	postMessage(message: ExtensionToWebviewMessage): void;
-	onDidReceiveMessage(listener: (raw: unknown) => void): DisposableLike;
-	onDidDispose(listener: () => void): DisposableLike;
-	reveal(): void;
-	dispose(): void;
-}
-
-/** Adapts a real VS Code webview panel to `PanelSurface`. */
-export function createVscodePanelSurface(
-	panel: vscode.WebviewPanel,
-	scriptResource: vscode.Uri,
-	styleResource: vscode.Uri,
-): PanelSurface {
-	return {
-		cspSource: panel.webview.cspSource,
-		scriptUri: panel.webview.asWebviewUri(scriptResource).toString(),
-		styleUri: panel.webview.asWebviewUri(styleResource).toString(),
-		setHtml: (html) => {
-			panel.webview.html = html;
-		},
-		postMessage: (message) => {
-			void Promise.resolve(panel.webview.postMessage(message)).catch(() => undefined);
-		},
-		onDidReceiveMessage: (listener) => panel.webview.onDidReceiveMessage(listener),
-		onDidDispose: (listener) => panel.onDidDispose(listener),
-		reveal: () => panel.reveal(),
-		dispose: () => {
-			panel.dispose();
-		},
-	};
-}
+/** Specialized surface for the statistics messages (kept as an alias for existing callers). */
+export type PanelSurface = GenericPanelSurface<ExtensionToWebviewMessage>;
 
 export interface StatisticsPanelControllerOptions {
 	readonly createSurface: () => PanelSurface;
