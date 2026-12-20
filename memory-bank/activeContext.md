@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.14.0`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
+- **版本**：`0.14.1`（`package.json`；`CHANGELOG`、`README` Status 已同步；master 交付完成；开发期不创建 tag/Release）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,18 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] 统计面板隐藏数据表导致底部大段空白滚动（v0.14.1）
+
+- **用户反馈**：统计面板滚到底后还能继续向下滚出整屏空白。
+- **根因**：给 screen-reader 数据表直接加 `.visually-hidden`（1px、overflow:hidden）无效——`<table>`
+  无视自身固定高度与裁剪，仍按全部行高展开（366 行 ≈ 9900px），撑大文档 scrollHeight。
+- **修复**：`render.ts` 的 `appendVisuallyHiddenTable` 改为把 `<table>` 放进 `.visually-hidden` 的
+  `<div>` 包装层，由块级容器裁剪；无障碍树内容不变。
+- **验证**：无头 Chrome 用 366 天完整快照测得 `scrollHeight` 从 10457px 降到 1374px（footer 底部
+  1342px + 32px 内边距）；`tsc`（扩展 + webview）、ESLint、esbuild 通过；本机 VS Code 安装 0.14.1 重载后
+  滚到底，footer 即文档末尾、无空白。
+- **交付**：fix PR #35 → develop `017b624`；master PR #36 → `7fa865a`；VSIX `0.14.1` 仅本地验收，无 tag/Release。
 
 ## [2026-12-20] 纠正：开发期不创建 tag / GitHub Release
 
