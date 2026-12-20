@@ -5,6 +5,27 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] - 2026-12-20
+
+### Added
+
+- **Animated statistic charts.** The yearly heatmap, weekday × hour heatmap, 30-day bar chart and
+  hourly bar chart are rendered with Apache ECharts 6.1.0 (tree-shaken into the offline webview
+  bundle, Apache-2.0 notices shipped in `THIRD-PARTY-NOTICES.txt`): hover tooltips with exact
+  values, rounded gradient bars that grow on first paint, a continuous colour ramp scaled to the
+  series peak, hover lift on heat cells, and a short card entrance fade. Reduced motion is honoured.
+- Charts repaint when the VS Code colour theme changes (including switching between two themes of
+  the same kind).
+- Screen-reader alternatives for the canvas charts: visually hidden data tables for every chart and
+  a per-cell `role="img"` label grid for the weekday × hour heatmap.
+
+### Changed
+
+- The visible **Show data table** disclosures are gone; the numbers are reachable through hover
+  tooltips (and remain in the accessibility tree as hidden tables).
+- The webview bundle now includes one runtime dependency (`echarts`), inlined into
+  `dist/webview/main.js` (production build 546 KB minified, 186 KB gzip).
+
 ## [0.13.3] - 2026-12-20
 
 ### Fixed

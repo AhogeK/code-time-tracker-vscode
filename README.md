@@ -6,7 +6,7 @@ Automatic coding-time tracking and local analytics for Visual Studio Code. Part 
 [ctt-web](https://github.com/AhogeK/ctt-web) dashboard, and the data format of the
 [JetBrains plugin](https://github.com/AhogeK/code-time-tracker).
 
-**Status: v0.13.3.** Automatic tracking with idle detection, a shared local SQLite database,
+**Status: v0.14.0.** Automatic tracking with idle detection, a shared local SQLite database,
 a status bar timer, a statistics panel with a project filter, and a dedicated settings panel
 aligned with the JetBrains plugin, JetBrains-compatible JSON import/export, optional cloud sync
 with a self-hosted ctt-server, and redacted logs and diagnostics. This release adds an
