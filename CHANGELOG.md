@@ -5,6 +5,18 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.1] - 2026-12-20
+
+### Changed
+
+- **Distribution lists follow the ctt-web ranked-list design.** Percentages use adaptive precision
+  (two decimals by default, extended for small positive shares) so a real duration never renders
+  as `0.0%`. Bar lengths scale to the longest row with a shared gradient ramp and quarter ticks,
+  and each row separates percent and duration into aligned lanes. The share below 0.1% folds into
+  one `Others` row whose hover text and accessible label list every folded entry.
+- The list keeps a bounded viewport with edge fades, a `Scroll for more` hint while rows remain
+  below, a visible scrollbar, and an entry-count footer.
+
 ## [0.15.0] - 2026-12-20
 
 ### Changed
