@@ -5,6 +5,19 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.1] - 2026-12-20
+
+### Fixed
+
+- **Heatmaps use the full colour ramp and card width.** The yearly and weekly heatmaps derived
+  their colour levels from fixed absolute cut-offs (hours per day, minutes per weekday-hour) while
+  the weekly heatmap plots an *average* per cell (seconds), so real data rendered as one flat
+  colour. Levels are now derived from the maximum of the visible series.
+- The **Weekly Coding Activity by Hour** grid now fills its card instead of leaving the right side
+  blank, keeps square cells across widths, and shows every second hour label on narrow panels.
+- The yearly heatmap sizes its cells from the available width so it fills the card without a
+  horizontal scrollbar on typical editor widths.
+
 ## [0.13.0] - 2026-12-20
 
 ### Added
