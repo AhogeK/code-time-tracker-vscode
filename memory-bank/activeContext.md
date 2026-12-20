@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.15.7`（`package.json`；`CHANGELOG`、`README` Status、hero 徽标已同步；master 交付 PR #57 / merge `d29b197`；v0.15.6 与 v0.15.7 为预发布 tag + GitHub Release；Marketplace 上传 0.15.7 后状态 Verifying）
+- **版本**：`0.15.8`（`package.json`；`CHANGELOG`、`README` Status、hero 徽标已同步；master 交付 PR #58 / merge `9b8b495`；v0.15.6–v0.15.8 为预发布 tag + GitHub Release；Marketplace 条目仍是 0.15.7，0.15.8 上传未完成）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,14 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-20] Marketplace 说明页文本修复（v0.15.8，上架未完成）
+
+- **用户发现**：Marketplace 条目把 README 里的 `<picture>` / `<source>` 当字面文本渲染出来；我此前只验证了条目可访问、版本正确、能安装，没有看渲染后的正文，属于漏检。
+- **改动**：统计面板改为单个 `<img>`（与 Hero 一致）；Install 段改成指向已上架条目；Status 行删掉「1.0.0 is reserved for the first stable release」这类对用户无意义的表述，只留预发布/平台/签名事实。
+- **交付**：develop `95f6c96`（README 修复）+ `e7f3961`（bump）；master PR #58 / merge `9b8b495`；tag `v0.15.8` + GitHub Release（VSIX SHA-256 `0d05e7d2…`）；`preflight` 与 `verify:vsix` 通过。
+- **未完成**：0.15.8 的 Marketplace 上传在原生文件选择框处被用户按 Esc 停止 computer use 中断；条目与本机 VS Code 仍是 0.15.7。恢复时需重走上传并在渲染页面逐项检查字面标签。
+- **资源**：本次打开的浏览器窗口已关闭、会话解绑、daemon 停止，用户窗口未动；worktree 与临时分支已清理。
 
 ## [2026-12-20] Marketplace 上架修复（v0.15.7）
 
