@@ -5,6 +5,14 @@ All notable changes to the Code Time Tracker VS Code extension are documented he
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.3] - 2026-12-20
+
+### Fixed
+
+- Hour labels in **Weekly Coding Activity by Hour** now thin out by the card's own width: all 24
+  above 480 px, every second hour down to 300 px, every fourth hour below that; the grid keeps a
+  22 rem minimum so very narrow panels scroll instead of collapsing into dots.
+
 ## [0.13.2] - 2026-12-20
 
 ### Changed
