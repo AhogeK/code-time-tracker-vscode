@@ -392,16 +392,18 @@ th {
 .bar-list {
 	display: flex;
 	flex-direction: column;
-	gap: 0.55rem;
+	gap: 0.65rem;
 }
 
-/* Languages and projects have no fixed row count; keep the cards bounded and scroll inside. */
+/* Languages and projects are unbounded: the card bounds the viewport, never the data. */
 .distributions-grid .bar-list {
 	max-height: 26rem;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	padding-right: 0.35rem;
+	padding: 0.1rem 0.55rem 0.15rem 0.1rem;
 	scrollbar-gutter: stable;
+	scrollbar-width: thin;
+	scrollbar-color: color-mix(in srgb, var(--ctt-fg) 28%, transparent) transparent;
 }
 
 .distributions-grid .bar-list::-webkit-scrollbar {
@@ -409,70 +411,183 @@ th {
 }
 
 .distributions-grid .bar-list::-webkit-scrollbar-thumb {
-	background: color-mix(in srgb, var(--ctt-fg) 22%, transparent);
+	background: color-mix(in srgb, var(--ctt-fg) 28%, transparent);
 	border-radius: 999px;
 }
 
 .distributions-grid .bar-list::-webkit-scrollbar-thumb:hover {
-	background: color-mix(in srgb, var(--ctt-fg) 34%, transparent);
+	background: color-mix(in srgb, var(--ctt-fg) 40%, transparent);
+}
+
+/* Edge fades signal hidden rows; the top/bottom classes come from the scroll watcher. */
+.distributions-grid .bar-list.is-scrollable {
+	mask-image: linear-gradient(
+		to bottom,
+		transparent 0,
+		#000 0.85rem,
+		#000 calc(100% - 0.85rem),
+		transparent 100%
+	);
+}
+
+.distributions-grid .bar-list.is-scrollable.at-top {
+	mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 0.85rem), transparent 100%);
+}
+
+.distributions-grid .bar-list.is-scrollable.at-bottom {
+	mask-image: linear-gradient(to bottom, transparent 0, #000 0.85rem, #000 100%);
+}
+
+.distributions-grid .bar-list.is-scrollable.at-top.at-bottom {
+	mask-image: none;
 }
 
 .bar-row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-columns: minmax(0, 1fr) 4rem 5.8rem;
 	grid-template-areas:
-		"name value"
-		"track track";
-	gap: 0.2rem 0.5rem;
+		"name percent duration"
+		"track track track";
+	gap: 0.3rem 0.55rem;
 	align-items: baseline;
 	min-width: 0;
+	border-radius: 4px;
+}
+
+.bar-row:focus-visible {
+	outline: 2px solid var(--ctt-focus);
+	outline-offset: 2px;
+}
+
+.bar-row.has-folded {
+	cursor: help;
 }
 
 .bar-name {
 	grid-area: name;
 	min-width: 0;
-	overflow-wrap: anywhere;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	font-weight: 500;
 }
 
-.bar-value {
-	grid-area: value;
+.bar-percent {
+	grid-area: percent;
 	min-width: 0;
-	color: var(--ctt-muted);
-	font-size: 0.84em;
+	font-size: 0.82em;
+	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 	text-align: right;
-	overflow-wrap: anywhere;
+	white-space: nowrap;
+}
+
+.bar-duration {
+	grid-area: duration;
+	min-width: 0;
+	color: var(--ctt-muted);
+	font-size: 0.82em;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	white-space: nowrap;
 }
 
 .bar-track {
 	grid-area: track;
+	position: relative;
 	display: block;
 	width: 100%;
-	height: 0.45rem;
+	height: 0.5rem;
 	border-radius: 999px;
-	background: color-mix(in srgb, var(--ctt-fg) 11%, transparent);
-	overflow: hidden;
+	background: color-mix(in srgb, var(--ctt-fg) 10%, transparent);
+	container-type: inline-size;
 }
 
-.bar-track rect {
-	fill: var(--ctt-purple);
+/* A track-wide ramp clipped to each row's width: every bar shares one dark→bright scale. */
+.bar-fill {
+	position: absolute;
+	inset-block: 0;
+	left: 0;
+	border-radius: 999px;
+	background-image: linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--ctt-accent) 58%, var(--ctt-surface)),
+		var(--ctt-accent)
+	);
+	background-repeat: no-repeat;
+	background-size: 100cqw 100%;
+	z-index: 0;
 }
 
-.bar-track.time-night rect {
-	fill: var(--ctt-purple);
+.bar-fill-nonzero {
+	min-width: 3px;
 }
 
-.bar-track.time-morning rect {
-	fill: var(--ctt-yellow);
+.bar-tick {
+	position: absolute;
+	top: 50%;
+	width: 1px;
+	height: 0.7rem;
+	transform: translateY(-50%);
+	background: color-mix(in srgb, var(--ctt-bg) 72%, transparent);
+	z-index: 1;
 }
 
-.bar-track.time-daytime rect {
-	fill: var(--ctt-orange);
+.bar-tick.tick-25 {
+	left: 25%;
 }
 
-.bar-track.time-evening rect {
-	fill: var(--ctt-accent);
+.bar-tick.tick-50 {
+	left: 50%;
+}
+
+.bar-tick.tick-75 {
+	left: 75%;
+}
+
+.bar-track.time-night .bar-fill {
+	background-image: linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--ctt-purple) 58%, var(--ctt-surface)),
+		var(--ctt-purple)
+	);
+}
+
+.bar-track.time-morning .bar-fill {
+	background-image: linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--ctt-yellow) 58%, var(--ctt-surface)),
+		var(--ctt-yellow)
+	);
+}
+
+.bar-track.time-daytime .bar-fill {
+	background-image: linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--ctt-orange) 58%, var(--ctt-surface)),
+		var(--ctt-orange)
+	);
+}
+
+.bar-track.time-evening .bar-fill {
+	background-image: linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--ctt-accent) 58%, var(--ctt-surface)),
+		var(--ctt-accent)
+	);
+}
+
+.distribution-footer {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.35rem;
+	margin: 0.6rem 0 0;
+	color: var(--ctt-muted);
+	font-size: 0.78em;
+}
+
+.distribution-scroll-hint {
+	opacity: 0.85;
 }
 
 .empty-state,
