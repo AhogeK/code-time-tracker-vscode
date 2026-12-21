@@ -5,7 +5,7 @@ import { errorLogTag, type Logger } from '../common/logger';
 import type { OwnerScope, SessionCheckpointInput } from '../storage/models';
 import { classifyDocument, isMeaningfulChange } from './activity';
 import { resolveProject } from './project';
-import { SessionTracker, type ActivityTarget } from './tracker';
+import { SessionTracker, type ActiveSessionSnapshot, type ActivityTarget } from './tracker';
 
 export interface TrackingStorage {
 	saveSessionCheckpoint(input: SessionCheckpointInput, owner: OwnerScope): Promise<unknown>;
@@ -30,6 +30,8 @@ export interface TrackingControllerOptions {
 	readonly isWritableFile?: (fsPath: string) => Promise<boolean>;
 	readonly isWindowFocused?: () => boolean;
 	readonly scheduler?: TrackingScheduler;
+	/** Called after a session checkpoint or final write lands in the database. */
+	readonly onSessionPersisted?: () => void;
 }
 
 interface WritableCacheEntry {
@@ -86,6 +88,7 @@ export class TrackingController {
 			nextUuid: () => randomUUID(),
 			persist: async (input, owner) => {
 				await options.storage.saveSessionCheckpoint(input, owner);
+				options.onSessionPersisted?.();
 			},
 			ownerProvider: options.ownerProvider ?? (() => ({ kind: 'unbound' })),
 			idleThresholdMs: options.idleThresholdMs,
@@ -130,6 +133,14 @@ export class TrackingController {
 					this.enqueue(() => this.tracker.handleWindowBlur(atMs));
 				}
 			}),
+			vscode.workspace.onDidChangeWorkspaceFolders((event) => {
+				if (event.removed.length === 0) {
+					return;
+				}
+				const atMs = this.nowMs();
+				const removedKeys = event.removed.map((folder) => folder.uri.toString());
+				this.enqueue(() => this.tracker.handleProjectsRemoved(removedKeys, atMs));
+			}),
 		);
 		this.scheduler.startInterval(() => {
 			void this.tickIdle();
@@ -140,6 +151,11 @@ export class TrackingController {
 	/** True while a session is still being tracked. */
 	hasActiveSession(): boolean {
 		return this.tracker.hasActiveSession();
+	}
+
+	/** Snapshot of the running session for live UI display, if any. */
+	activeSession(): ActiveSessionSnapshot | undefined {
+		return this.tracker.currentSession();
 	}
 
 	/** Runs the idle check: closes an idle session or writes a checkpoint. */
