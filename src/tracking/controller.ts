@@ -30,8 +30,12 @@ export interface TrackingControllerOptions {
 	readonly isWritableFile?: (fsPath: string) => Promise<boolean>;
 	readonly isWindowFocused?: () => boolean;
 	readonly scheduler?: TrackingScheduler;
+	/** Called when a new session opens so the UI can reload time persisted by other windows. */
+	readonly onSessionStarted?: () => void;
 	/** Called after a session checkpoint or final write lands in the database. */
 	readonly onSessionPersisted?: () => void;
+	/** Called when the window regains focus so other instances' persisted work shows up at once. */
+	readonly onWindowActivated?: () => void;
 }
 
 interface WritableCacheEntry {
@@ -96,6 +100,7 @@ export class TrackingController {
 			platform: options.platform ?? process.platform,
 			ideName: 'VSCode',
 			ideVersion: options.ideVersion ?? vscode.version,
+			onSessionStarted: () => options.onSessionStarted?.(),
 			logger: {
 				debug: (message) => options.logger.debug(message),
 				warn: (message, error) => options.logger.warn(message, error),
@@ -119,19 +124,22 @@ export class TrackingController {
 			vscode.workspace.onDidSaveTextDocument((document) => {
 				this.handleDocumentActivity(document);
 			}),
-			vscode.window.onDidChangeActiveTextEditor((editor) => {
-				if (editor) {
-					this.handleDocumentActivity(editor.document);
-				}
-			}),
+			// Opening or focusing an editor is not coding activity: only typing, saving and
+			// user-driven cursor movement are. JetBrains has no activity hook on project or
+			// editor restore either, so viewing a file starts no session.
 			vscode.window.onDidChangeTextEditorSelection((event) => {
+				if (event.kind === undefined) {
+					return;
+				}
 				this.handleDocumentActivity(event.textEditor.document);
 			}),
 			vscode.window.onDidChangeWindowState((state) => {
 				if (!state.focused) {
 					const atMs = this.nowMs();
 					this.enqueue(() => this.tracker.handleWindowBlur(atMs));
+					return;
 				}
+				this.options.onWindowActivated?.();
 			}),
 			vscode.workspace.onDidChangeWorkspaceFolders((event) => {
 				if (event.removed.length === 0) {

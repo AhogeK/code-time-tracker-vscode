@@ -32,6 +32,8 @@ export interface SessionTrackerOptions {
 	readonly ideName: string;
 	readonly ideVersion?: string;
 	readonly logger: TrackerLogger;
+	/** Called when a new session opens, before any checkpoint; the UI reloads the database then. */
+	readonly onSessionStarted?: () => void;
 }
 
 interface ActiveSession {
@@ -230,6 +232,7 @@ export class SessionTracker {
 			lastCheckpointMs: atMs,
 		};
 		this.options.logger.debug(`Coding session started (language=${target.language}).`);
+		this.options.onSessionStarted?.();
 	}
 
 	private logFlushed(session: ActiveSession, endTimeMs: number): void {
