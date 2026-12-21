@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-21
+
+- **Activity sources**: opening or switching to an editor is no longer coding activity, so viewing a
+  file starts no session; only edits, saves and cursor changes driven by keyboard, mouse or a
+  command count, matching the JetBrains plugin's action hooks.
+- **Shared database across windows**: regaining focus reloads the statistics, and a new session
+  reloads them again, so sessions persisted by another window show up as soon as you return or
+  start typing there, with the new session starting at that moment.
+
 ## [0.16.0] - 2026-12-21
 
 - **Live status bar**: the running session now ticks once a second on top of the stored summary.
