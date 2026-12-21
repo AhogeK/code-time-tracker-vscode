@@ -7,6 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-21
+
+- **Live status bar**: the running session now ticks once a second on top of the stored summary.
+  The live seconds are clipped to the current period window (a session opened before midnight only
+  counts after midnight for "Today") and stop accruing at the idle threshold, mirroring the
+  JetBrains widget.
+- **Statistics panel refresh**: the open panel now refreshes with the status bar's 30 s timer and at
+  period boundaries, so a new day/week/month/year appears without another event to trigger it.
+- **Persist on write and on project close**: the status bar and panel refresh right after a session
+  checkpoint or final write lands, and removing a workspace folder finalizes the session that
+  belongs to it — the same as closing a project in the JetBrains IDE.
+
 ## [0.15.8] - 2026-12-20
 
 - **Marketplace README**: replaced the `<picture>`/`<source>` block with a single `<img>` — the
