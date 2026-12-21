@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { onDidChangeSettings } from '../common/config';
-import type { ExtensionSettings } from '../common/settings';
+import type { ExtensionSettings, StatusBarPeriod } from '../common/settings';
+import type { SummaryStats } from '../stats/models';
 import type { OwnerScope } from '../storage/models';
 import { projectPublicFailure, type PublicFailure } from './public-errors';
 import {
@@ -17,6 +18,7 @@ import { STATUS_BAR_MENU_COMMAND } from './commands';
 export const STATUS_REFRESH_INTERVAL_MS = 30_000;
 export const MAX_TIMER_DELAY_MS = 2_147_483_647;
 export const EDITOR_DEBOUNCE_MS = 250;
+export const LIVE_TICK_INTERVAL_MS = 1_000;
 
 export interface StatusBarScheduler {
 	setTimeout(callback: () => void, delayMs: number): unknown;
@@ -68,6 +70,10 @@ export interface StatusBarControllerOptions {
 	readonly onWarn?: (message: string) => void;
 	readonly commandId?: string;
 	readonly getSyncStatus?: () => Promise<SyncStatusSummary | undefined>;
+	/** Seconds of the running session for a period at the given real epoch; projectName is set for current-project mode. */
+	readonly getLiveSeconds?: (period: StatusBarPeriod, nowEpochMs: number, projectName?: string) => number;
+	/** Called on the periodic and boundary timers so other surfaces can refresh with the bar. */
+	readonly onSurfaceRefresh?: () => void;
 }
 
 /**
@@ -102,6 +108,15 @@ export class StatusBarController {
 	private boundaryTarget: number | undefined;
 	private periodicHandle: unknown;
 	private debounceHandle: unknown;
+	private liveHandle: unknown;
+	private lastRendered:
+		| {
+				readonly summary: SummaryStats;
+				readonly currentProjectOnly: boolean;
+				readonly projectName?: string;
+				readonly syncLine?: string;
+		  }
+		| undefined;
 
 	constructor(private readonly options: StatusBarControllerOptions) {
 		this.scheduler = options.scheduler ?? nodeScheduler;
@@ -128,6 +143,9 @@ export class StatusBarController {
 
 		this.armBoundaryTimer();
 		this.schedulePeriodicRefresh();
+		if (options.getLiveSeconds !== undefined) {
+			this.scheduleLiveTick();
+		}
 		void this.refresh();
 	}
 
@@ -169,6 +187,11 @@ export class StatusBarController {
 			this.scheduler.clearTimeout(this.debounceHandle);
 			this.debounceHandle = undefined;
 		}
+		if (this.liveHandle !== undefined) {
+			this.scheduler.clearTimeout(this.liveHandle);
+			this.liveHandle = undefined;
+		}
+		this.lastRendered = undefined;
 		this.settingsSubscription.dispose();
 		this.editorSubscription.dispose();
 		this.resolveWaiters(undefined);
@@ -223,11 +246,24 @@ export class StatusBarController {
 			if (this.disposed || generation !== this.generation) {
 				return { applied: false, failure: undefined };
 			}
+			const live =
+				this.options.getLiveSeconds?.(
+					settings.statusBarPeriod,
+					this.nowEpoch(),
+					settings.statusBarCurrentProjectOnly ? projectName : undefined,
+				) ?? 0;
 			const content = buildStatusBarContent(settings.statusBarPeriod, summary, {
 				currentProjectOnly: settings.statusBarCurrentProjectOnly,
 				projectName,
 				...(sync === undefined ? {} : { syncLine: sync.tooltipLine }),
+				liveSeconds: live,
 			});
+			this.lastRendered = {
+				summary,
+				currentProjectOnly: settings.statusBarCurrentProjectOnly,
+				...(projectName === undefined ? {} : { projectName }),
+				...(sync === undefined ? {} : { syncLine: sync.tooltipLine }),
+			};
 			this.item.text = content.text;
 			this.item.tooltip = toTooltip(content.tooltip);
 			this.item.backgroundColor = undefined;
@@ -238,6 +274,7 @@ export class StatusBarController {
 			if (this.disposed || generation !== this.generation) {
 				return { applied: false, failure: undefined };
 			}
+			this.lastRendered = undefined;
 			const content = buildUnavailableStatus(failure);
 			this.item.text = content.text;
 			this.item.tooltip = toTooltip(content.tooltip);
@@ -297,8 +334,43 @@ export class StatusBarController {
 				return;
 			}
 			void this.refresh();
+			this.options.onSurfaceRefresh?.();
 			this.schedulePeriodicRefresh();
 		}, STATUS_REFRESH_INTERVAL_MS);
+	}
+
+	/** Re-renders the cached summary with the running session once a second, without DB reads. */
+	private scheduleLiveTick(): void {
+		if (this.disposed) {
+			return;
+		}
+		this.liveHandle = this.scheduler.setTimeout(() => {
+			this.liveHandle = undefined;
+			if (this.disposed) {
+				return;
+			}
+			this.renderLive();
+			this.scheduleLiveTick();
+		}, LIVE_TICK_INTERVAL_MS);
+	}
+
+	private renderLive(): void {
+		const rendered = this.lastRendered;
+		if (rendered === undefined) {
+			return;
+		}
+		const settings = this.options.getSettings();
+		const live =
+			this.options.getLiveSeconds?.(settings.statusBarPeriod, this.nowEpoch(), rendered.projectName) ?? 0;
+		const content = buildStatusBarContent(settings.statusBarPeriod, rendered.summary, {
+			currentProjectOnly: rendered.currentProjectOnly,
+			...(rendered.projectName === undefined ? {} : { projectName: rendered.projectName }),
+			...(rendered.syncLine === undefined ? {} : { syncLine: rendered.syncLine }),
+			liveSeconds: live,
+		});
+		if (content.text !== this.item.text) {
+			this.item.text = content.text;
+		}
 	}
 
 	private armBoundaryTimer(): void {
@@ -340,6 +412,7 @@ export class StatusBarController {
 		}
 		this.boundaryTarget = undefined;
 		void this.refresh();
+		this.options.onSurfaceRefresh?.();
 		this.armBoundaryTimer();
 	}
 }
