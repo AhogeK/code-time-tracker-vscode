@@ -8,7 +8,7 @@ local analytics. It shares its session database, export format and sync protocol
 the [ctt-web dashboard](https://github.com/AhogeK/ctt-web) and the self-hosted
 [ctt-server](https://github.com/AhogeK/ctt-server) — so one coding history carries across IDEs.
 
-**Status:** `v0.15.8` — pre-release; verified on macOS arm64 only, Windows and Linux unverified,
+**Status:** `v0.16.0` — pre-release; verified on macOS arm64 only, Windows and Linux unverified,
 VSIX unsigned.
 
 <p align="center">
