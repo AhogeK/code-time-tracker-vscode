@@ -9,6 +9,14 @@ export interface ActivityTarget {
 	readonly language: string;
 }
 
+export interface ActiveSessionSnapshot {
+	readonly projectName: string;
+	readonly startTimeMs: number;
+	readonly lastActivityMs: number;
+	/** End of the last checkpoint written for this session; the summary already includes it. */
+	readonly lastPersistedEndMs?: number;
+}
+
 export interface TrackerLogger {
 	debug(message: string): void;
 	warn(message: string, error?: unknown): void;
@@ -35,6 +43,7 @@ interface ActiveSession {
 	endTimeMs: number;
 	lastActivityMs: number;
 	lastCheckpointMs: number;
+	lastPersistedEndMs?: number;
 }
 
 interface PendingWrite {
@@ -102,6 +111,30 @@ export class SessionTracker {
 
 	hasActiveSession(): boolean {
 		return this.active !== undefined;
+	}
+
+	/** Snapshot of the session being tracked, for the live status bar display. */
+	currentSession(): ActiveSessionSnapshot | undefined {
+		const active = this.active;
+		if (active === undefined) {
+			return undefined;
+		}
+		return {
+			projectName: active.projectName,
+			startTimeMs: active.startTimeMs,
+			lastActivityMs: active.lastActivityMs,
+			...(active.lastPersistedEndMs === undefined ? {} : { lastPersistedEndMs: active.lastPersistedEndMs }),
+		};
+	}
+
+	/** Ends the session when its workspace folder is removed, mirroring a closed project. */
+	async handleProjectsRemoved(removedKeys: readonly string[], nowMs: number): Promise<void> {
+		await this.retryPendingWrites();
+		const current = this.active;
+		if (current === undefined || !removedKeys.includes(current.projectKey)) {
+			return;
+		}
+		await this.finalize(current, Math.min(nowMs, current.lastActivityMs + this.idleThresholdMs()));
 	}
 
 	/** Number of finalized sessions that still wait for a successful write. */
@@ -278,6 +311,7 @@ export class SessionTracker {
 		};
 		try {
 			await this.options.persist(input, this.options.ownerProvider());
+			session.lastPersistedEndMs = endTimeMs;
 			this.warnedFailures.clear();
 			return { kind: 'written' };
 		} catch (error) {

@@ -459,4 +459,47 @@ suite('Session tracker state machine', () => {
 		assert.deepStrictEqual(warnings, ['Dropped a coding session after a permanent storage error.']);
 		assert.deepStrictEqual(warningTags, ['TypeError']);
 	});
+
+	test('should expose the running session snapshot for live display', async () => {
+		let now = 1_000_000;
+		const { tracker } = harness({ now: () => now });
+		assert.strictEqual(tracker.currentSession(), undefined);
+		await tracker.recordActivity(TYPESCRIPT, now);
+		now += 5_000;
+		await tracker.recordActivity(TYPESCRIPT, now);
+		assert.deepStrictEqual(tracker.currentSession(), {
+			projectName: TYPESCRIPT.projectName,
+			startTimeMs: 1_000_000,
+			lastActivityMs: 1_005_000,
+		});
+		await tracker.flush(now);
+		assert.strictEqual(tracker.currentSession(), undefined);
+	});
+
+	test('should report the last checkpoint end on the session snapshot', async () => {
+		let now = 1_000_000;
+		const { tracker, inputs } = harness({ now: () => now, checkpointIntervalMs: 30_000 });
+		await tracker.recordActivity(TYPESCRIPT, now);
+		now += 10_000;
+		await tracker.recordActivity(TYPESCRIPT, now);
+		now += 25_000;
+		await tracker.tickIdle(now);
+		assert.strictEqual(inputs.length, 1);
+		assert.strictEqual(tracker.currentSession()?.lastPersistedEndMs, 1_010_000);
+	});
+
+	test('should finalize the session when its workspace folder is removed', async () => {
+		let now = 1_000_000;
+		const { tracker, inputs } = harness({ now: () => now });
+		await tracker.recordActivity(TYPESCRIPT, now);
+		now += 10_000;
+		await tracker.recordActivity(TYPESCRIPT, now);
+		await tracker.handleProjectsRemoved(['file:///work/other'], now);
+		assert.strictEqual(inputs.length, 0);
+		assert.strictEqual(tracker.hasActiveSession(), true);
+		await tracker.handleProjectsRemoved(['file:///work/repo'], now);
+		assert.strictEqual(inputs.length, 1);
+		assert.strictEqual(inputs[0].endTimeMs, now);
+		assert.strictEqual(tracker.hasActiveSession(), false);
+	});
 });
