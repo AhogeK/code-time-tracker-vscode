@@ -74,8 +74,11 @@ suite('Session tracker state machine', () => {
 		await tracker.recordActivity(TYPESCRIPT, now);
 		assert.strictEqual(starts, 1);
 		now += 61_000;
-		await tracker.recordActivity(JAVA, now);
+		await tracker.recordActivity(TYPESCRIPT, now);
 		assert.strictEqual(starts, 2);
+		now += 2_000;
+		await tracker.recordActivity(JAVA, now);
+		assert.strictEqual(starts, 3);
 	});
 
 	test('should start a session on the first activity without writing a row', async () => {

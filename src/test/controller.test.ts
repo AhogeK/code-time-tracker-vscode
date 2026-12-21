@@ -304,6 +304,21 @@ suite('Tracking controller in the extension host', () => {
 		});
 	});
 
+	test('should start a session when the cursor is moved by a command', async () => {
+		await withHarness(async (harness) => {
+			const filePath = path.join(harness.directory, 'move.ts');
+			fs.writeFileSync(filePath, 'const value = 1;\nconst other = 2;\n', 'utf8');
+			const document = await vscode.workspace.openTextDocument(filePath);
+			await vscode.window.showTextDocument(document);
+			harness.controller.start();
+			await vscode.commands.executeCommand('cursorMove', { to: 'down', by: 'line', value: 1 });
+			harness.advance(2_000);
+			await harness.controller.flush();
+			const rows = await listRows(harness.client);
+			assert.strictEqual(rows.length, 1);
+		});
+	});
+
 	test('should release timers and listeners on dispose', async () => {
 		await withHarness(async (harness) => {
 			const filePath = path.join(harness.directory, 'main.ts');
