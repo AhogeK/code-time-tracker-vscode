@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.15.8`（`package.json`；`CHANGELOG`、`README` Status、hero 徽标已同步；master 交付 PR #58 / merge `9b8b495`；v0.15.6–v0.15.8 为预发布 tag + GitHub Release；Marketplace 条目已是 0.15.8，页面渲染无字面标签）
+- **版本**：`0.16.0`（`package.json`；`CHANGELOG`、`README` Status、hero 徽标已同步；master 交付 PR #60 / merge `b4d1256`；tag `v0.16.0` + GitHub Release 含 VSIX；Marketplace 已上传 0.16.0）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,20 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-21] 状态栏实时秒数 + 周期/写入刷新（v0.16.0）
+
+- **用户原问题**：JetBrains 端把「跨天时底部 today 自动归零」作为一组定时任务处理；要求对 VS Code 扩展做同一维度的全局检查并补齐与 `../code-time-tracker` 的遗漏。
+- **VS Code 端审计结论**：跨天边界定时器、30 s 周期刷新、空闲超时落盘、语言/项目切分、窗口失焦/退出落盘、周期同步调度、时钟注入与 DST 测试**均已存在**；缺失项是：
+  1. 状态栏只看数据库值（30 s 刷新 + 30 s checkpoint）→ 无逐秒实时显示，空闲期间会继续累加；
+  2. 统计面板 webview 没有周期边界/周期刷新（只在显式事件时刷新）；
+  3. 会话写入后不主动刷新状态栏/面板；
+  4. 移除工作区文件夹时不落盘该项目的会话（JetBrains：关闭项目即落盘）。
+- **修复**：状态栏每秒用缓存 summary + 实时秒数重绘（不读库）；实时秒数从「上次 checkpoint 之后」起算（避免重复计数）、按当前周期窗口裁剪（`periodRange().startMs`）、在真实时间轴加空闲阈值后再转墙钟（跨 DST 与入库行一致）、当前项目模式下忽略其他项目的会话；面板在 30 s 与周期边界随状态栏一起刷新；会话 checkpoint/终写后立即刷新两个表面；`onDidChangeWorkspaceFolders` 移除项目时终结该会话。
+- **评审**：独立 reviewer 三轮（P1 重复计数、P2 项目范围、P2 墙钟/DST、P2 空闲封顶 DST、P3 午夜 DST 窗口起点）→ APPROVE（`42ec0ab`）。
+- **验证**：远端 Mac 真实 EDH（VS Code 1.151.1，隔离 profile + 临时库 + 10 s 空闲阈值）：状态栏 00:00:03 → 00:00:09 逐秒跳动，空闲后冻结在 00:00:10，入库行 `start 10:43:12 / end 10:43:22`（= 最后活动 + 阈值）；远端 `vscode-test --code-version 1.151.0` 623 passing；`preflight.sh` 通过。证据 `.omp/acceptance/p16-time-display/`。
+- **交付**：develop PR #59（rebase `27d65cb`、`174a667`）；master PR #60（rebase `3bd5654`、`b4d1256`）；tag `v0.16.0` → `b4d1256`；GitHub Release + VSIX（16 项，299,906 bytes，sha256 `ca5fa44d…fd7e`）；Marketplace 通过管理页 More Actions → Update 上传（VSIX 用 computer use 在原生文件框选 `/tmp/ctt-0.16.0.vsix`）。
+- **未做/边界**：Windows/Linux 未验证；面板边界刷新与工作区移除仅单测覆盖；设置变更不 flush（VS Code 配置逐键触发，idle 阈值已动态读取）。
 
 ## [2026-12-21] 家族第三个客户端：code-time-tracker-nvim 已初始化
 
