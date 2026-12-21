@@ -640,7 +640,19 @@ export function activate(context: vscode.ExtensionContext): void {
 				checkpointIntervalMs: CHECKPOINT_INTERVAL_MS,
 				platform: mapPlatform(process.platform),
 				ownerProvider,
+				onSessionStarted: () => {
+					// Another window may have persisted sessions while this one was inactive; a new
+					// session is the first user action here, so reload the shared database now.
+					void statusBar?.refresh();
+					panel?.refresh();
+				},
 				onSessionPersisted: () => {
+					void statusBar?.refresh();
+					panel?.refresh();
+				},
+				onWindowActivated: () => {
+					// Another window may have persisted sessions in the shared database while
+					// this one was inactive; pick them up immediately on return.
 					void statusBar?.refresh();
 					panel?.refresh();
 				},

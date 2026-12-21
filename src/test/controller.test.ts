@@ -290,6 +290,20 @@ suite('Tracking controller in the extension host', () => {
 		});
 	});
 
+	test('should not start a session when a file is opened without interaction', async () => {
+		await withHarness(async (harness) => {
+			const filePath = path.join(harness.directory, 'read.ts');
+			fs.writeFileSync(filePath, 'const value = 1;\n', 'utf8');
+			harness.controller.start();
+			const document = await vscode.workspace.openTextDocument(filePath);
+			await vscode.window.showTextDocument(document);
+			harness.advance(5_000);
+			await harness.controller.tickIdle();
+			assert.strictEqual(harness.controller.hasActiveSession(), false);
+			assert.strictEqual((await listRows(harness.client)).length, 0);
+		});
+	});
+
 	test('should release timers and listeners on dispose', async () => {
 		await withHarness(async (harness) => {
 			const filePath = path.join(harness.directory, 'main.ts');
