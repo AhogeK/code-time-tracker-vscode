@@ -7,7 +7,7 @@
 ## Current Status
 
 - **阶段**：P0–P9 完成并交付；P10.3a 项目筛选（v0.12.0）、P10.4 设置面板（v0.13.0）、热力图相对色阶（v0.13.1）、**小时热力图并入两列图表行**（v0.13.2）、**小时标签按卡片宽度分级**（v0.13.3）、**ECharts 图表动效与交互**（v0.14.0）已交付；P10 其他候选见主计划
-- **版本**：`0.16.0`（`package.json`；`CHANGELOG`、`README` Status、hero 徽标已同步；master 交付 PR #60 / merge `b4d1256`；tag `v0.16.0` + GitHub Release 含 VSIX；Marketplace 已上传 0.16.0）
+- **版本**：`0.16.1`（`package.json`；`CHANGELOG`、`README` Status、hero 徽标已同步；develop PR #61、master 交付 PR #62 / merge `34ccd16`；tag `v0.16.1` + GitHub Release 含 VSIX；Marketplace 已上传 0.16.1）
 - **分支**：`develop`（AI 工作分支；`master` 为发布分支，保持无 AI 文件）
 - **验证**：远端 Mac 真实宿主套件 **611 passing**（VS Code 1.151.1；热力图修复新增 5 项）；`preflight.sh`、`verify:vsix` 通过；P10.4 验收见 `.omp/acceptance/p10-settings-panel/`；P10.3a 见 `.omp/acceptance/p10-stats-filters/`；P9 见 `.omp/acceptance/p9-release/`。
 - **最近合并**：ECharts 图表动效 → `develop`（PR #33，merge `56c4476`）；小时标签宽度分级 → `develop`（PR #31，merge `2c34314`）、master（PR #32，rebase `f5f9744`）；小时热力图两列行 → `develop`（PR #29，merge `517cdb2`）、master（PR #30，rebase `88fb181`）；热力图相对色阶 → `develop`（PR #27，merge `df0e0ee`）、master（PR #28，rebase `1a84be3`）；P10.4 设置面板 → `develop`（PR #25，merge `1c93316`）、master（PR #26，rebase `d901c58`）。**早期为这些阶段创建的 tag/Release 已撤销（见下方纠正条目）。**
@@ -55,6 +55,13 @@
 切换逻辑为未来能力预留并由 mock 测试覆盖）。
 
 ---
+
+## [2026-12-21] 活动来源修正 + 多窗口共享库刷新（v0.16.1）
+
+- **打开/切换编辑器不再算活动**：移除 `onDidChangeActiveTextEditor` 活动源，选区变化只在 `kind !== undefined`（键盘/鼠标/命令）时计入，对齐 JetBrains 只在真实动作（GlobalActionListener / 键入）上报活动；只看文件不再起会话。
+- **多窗口共享库**：窗口重新获得焦点时刷新状态栏/统计面板；新会话开始（`onSessionStarted`）时再刷新一次，所以另一窗口已入库的时间回到本窗口即显示，新会话从本窗口第一次操作起算。
+- **证据**：远端 Mac 宿主套件 626 passing；远程双窗口 EDH（同一 `CTT_DATABASE_PATH`）实测打开文件 `00:00:00` 且 0 行、输入逐秒跳、B 输入后回 A 立即显示合计并从当下起算；评审 1 轮（2 条 P3 测试覆盖已修）；验收记录 `.omp/acceptance/p16-time-display/`。
+- **未做**：Windows/Linux 未验证；焦点刷新与另一窗口失焦写库存在毫秒级竞态，下一次刷新（会话开始/30 s 定时）自动收敛。
 
 ## [2026-12-21] 状态栏实时秒数 + 周期/写入刷新（v0.16.0）
 
