@@ -8,6 +8,7 @@ import {
 	STATUS_BAR_UNAVAILABLE_TEXT,
 	buildStatusBarContent,
 	buildUnavailableStatus,
+	liveSeconds,
 	nextBoundaryEpochMs,
 	settingsUpdateTarget,
 } from '../ui/status-bar-model';
@@ -174,5 +175,81 @@ suite('Status bar model', () => {
 		assert.strictEqual(settingsUpdateTarget({ workspaceValue: undefined }), 'global');
 		assert.strictEqual(settingsUpdateTarget({ workspaceValue: false }), 'workspace');
 		assert.strictEqual(settingsUpdateTarget({ workspaceValue: 'today' }), 'workspace');
+	});
+
+	test('should add live session seconds to the displayed value', () => {
+		assert.strictEqual(
+			buildStatusBarContent('today', SUMMARY, { currentProjectOnly: false, liveSeconds: 30 }).text,
+			'Today: 00:01:31',
+		);
+		assert.strictEqual(
+			buildStatusBarContent('today', SUMMARY, {
+				currentProjectOnly: true,
+				projectName: undefined,
+				liveSeconds: 30,
+			}).text,
+			'Today: 00:00:00',
+		);
+		assert.strictEqual(
+			buildStatusBarContent('today', SUMMARY, { currentProjectOnly: false, liveSeconds: Number.NaN }).text,
+			'Today: 00:01:01',
+		);
+	});
+
+	test('should clip live seconds to the period window and cap them at the idle threshold', () => {
+		const now = new Date(2025, 11, 10, 12, 0, 0).getTime();
+		const active = { startTimeMs: now - 90_000, lastActivityMs: now - 5_000 };
+		assert.strictEqual(liveSeconds('today', now, active, 60_000), 90);
+		assert.strictEqual(liveSeconds('total', now, active, 60_000), 90);
+
+		// Idle for five minutes: the end is capped at lastActivity + threshold.
+		const idle = { startTimeMs: now - 600_000, lastActivityMs: now - 300_000 };
+		assert.strictEqual(liveSeconds('today', now, idle, 60_000), 360);
+
+		// A session opened yesterday 23:55: only the time after midnight counts for today.
+		const justAfterMidnight = new Date(2025, 11, 10, 0, 0, 40).getTime();
+		const crossing = { startTimeMs: justAfterMidnight - 340_000, lastActivityMs: justAfterMidnight - 5_000 };
+		assert.strictEqual(liveSeconds('today', justAfterMidnight, crossing, 60_000), 40);
+		assert.strictEqual(liveSeconds('total', justAfterMidnight, crossing, 60_000), 340);
+
+		// Capped end before the current window starts: nothing counts.
+		const ended = { startTimeMs: justAfterMidnight - 400_000, lastActivityMs: justAfterMidnight - 380_000 };
+		assert.strictEqual(liveSeconds('today', justAfterMidnight, ended, 60_000), 0);
+
+		assert.strictEqual(liveSeconds('today', Number.NaN, active, 60_000), 0);
+
+		// The summary already contains everything up to the last checkpoint; live starts after it.
+		const checkpointed = {
+			startTimeMs: now - 90_000,
+			lastActivityMs: now - 5_000,
+			lastPersistedEndMs: now - 60_000,
+		};
+		assert.strictEqual(liveSeconds('today', now, checkpointed, 60_000), 60);
+	});
+
+	test('should measure live seconds on the naive wall-clock timeline on DST days', () => {
+		const modulePath = resolve(__dirname, '..', 'ui', 'status-bar-model.js');
+		const script = `
+			const model = require(${JSON.stringify(modulePath)});
+			// 2026-03-08 spring-forward in America/New_York: 01:30 EST to 03:00 EDT is 30 real
+			// minutes but 90 naive wall-clock minutes, matching the stored row.
+			const start = Date.parse('2026-03-08T01:30:00-05:00');
+			const now = Date.parse('2026-03-08T03:00:00-04:00');
+			const idleStart = Date.parse('2026-03-08T01:50:00-05:00');
+			const idleNow = Date.parse('2026-03-08T03:30:00-04:00');
+			console.log(JSON.stringify({
+				live: model.liveSeconds('today', now, { startTimeMs: start, lastActivityMs: now }, 600_000),
+				idle: model.liveSeconds('today', idleNow, { startTimeMs: idleStart, lastActivityMs: idleStart }, 30 * 60_000),
+			}));
+		`;
+		const result = spawnSync(process.execPath, ['-e', script], {
+			env: { ...process.env, TZ: 'America/New_York' },
+			encoding: 'utf8',
+		});
+		assert.strictEqual(result.status, 0, result.stderr);
+		const parsed = JSON.parse(result.stdout) as { live: number; idle: number };
+		assert.strictEqual(parsed.live, 90 * 60);
+		// Idle cap: last activity 01:50 EST + 30 real minutes = 03:20 EDT, so the naive span is 90 minutes.
+		assert.strictEqual(parsed.idle, 90 * 60);
 	});
 });

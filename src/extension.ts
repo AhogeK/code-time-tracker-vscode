@@ -38,6 +38,7 @@ import {
 import { resolveCurrentProjectName } from './ui/current-project';
 import { projectPublicFailure, type PublicFailure } from './ui/public-errors';
 import { StatusBarController } from './ui/status-bar';
+import { liveSeconds } from './ui/status-bar-model';
 import { describeSyncStatus, type SyncStatusSummary } from './ui/sync-status-model';
 import { SettingsActionUnavailableError } from './ui/settings-actions';
 import {
@@ -566,6 +567,19 @@ export function activate(context: vscode.ExtensionContext): void {
 		getSettings,
 		getProjectName: resolveCurrentProjectName,
 		getSyncStatus,
+		getLiveSeconds: (period, nowEpochMs, projectName) => {
+			const session = activeController?.activeSession();
+			if (session === undefined) {
+				return 0;
+			}
+			if (projectName !== undefined && session.projectName !== projectName) {
+				return 0;
+			}
+			return liveSeconds(period, nowEpochMs, session, getSettings().idleThresholdSeconds * 1000);
+		},
+		onSurfaceRefresh: () => {
+			panel?.refresh();
+		},
 		onInfo: (message) => logger.info(message),
 		onWarn: (message) => logger.warn(message),
 	});
@@ -626,6 +640,10 @@ export function activate(context: vscode.ExtensionContext): void {
 				checkpointIntervalMs: CHECKPOINT_INTERVAL_MS,
 				platform: mapPlatform(process.platform),
 				ownerProvider,
+				onSessionPersisted: () => {
+					void statusBar?.refresh();
+					panel?.refresh();
+				},
 			});
 			context.subscriptions.push({
 				dispose: () => {

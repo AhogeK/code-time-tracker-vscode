@@ -6,6 +6,7 @@ import type { SummaryStats } from '../stats/models';
 import type { OwnerScope } from '../storage/models';
 import {
 	EDITOR_DEBOUNCE_MS,
+	LIVE_TICK_INTERVAL_MS,
 	MAX_TIMER_DELAY_MS,
 	STATUS_REFRESH_INTERVAL_MS,
 	StatusBarController,
@@ -96,6 +97,7 @@ function scenario(
 	settings: Partial<ExtensionSettings> = {},
 	initialProject?: string,
 	getSyncStatus?: () => Promise<SyncStatusSummary | undefined>,
+	extras: Pick<StatusBarControllerOptions, 'getLiveSeconds' | 'onSurfaceRefresh'> = {},
 ) {
 	const scheduler = new FakeScheduler();
 	const item = new FakeItem();
@@ -147,6 +149,7 @@ function scenario(
 		onInfo: (message) => infos.push(message),
 		onWarn: (message) => warns.push(message),
 		...(getSyncStatus === undefined ? {} : { getSyncStatus }),
+		...extras,
 	};
 	return {
 		controller: new StatusBarController(options),
@@ -179,6 +182,45 @@ async function flush(): Promise<void> {
 }
 
 suite('Status bar controller', () => {
+	test('should add live session seconds on the one-second tick without another database read', async () => {
+		let live = 0;
+		const sc = scenario({}, undefined, undefined, { getLiveSeconds: () => live });
+		sc.pending[0].resolve(summary({ today: 61 }));
+		await flush();
+		assert.strictEqual(sc.item.text, 'Today: 00:01:01');
+		const liveTask = sc.scheduler.active().find((task) => task.delayMs === LIVE_TICK_INTERVAL_MS);
+		assert.ok(liveTask);
+		live = 30;
+		sc.scheduler.run(liveTask);
+		assert.strictEqual(sc.item.text, 'Today: 00:01:31');
+		assert.strictEqual(sc.calls.length, 1);
+		sc.controller.dispose();
+	});
+
+	test('should refresh other surfaces on the boundary and periodic timers', async () => {
+		let refreshes = 0;
+		const sc = scenario({}, undefined, undefined, {
+			onSurfaceRefresh: () => {
+				refreshes += 1;
+			},
+		});
+		sc.pending[0].resolve(summary());
+		await flush();
+		const now = sc.getNow();
+		const boundary = sc.scheduler.active().find((task) => task.delayMs === boundaryDelay('today', now));
+		assert.ok(boundary);
+		sc.setNow(now + boundaryDelay('today', now));
+		sc.scheduler.run(boundary);
+		assert.strictEqual(refreshes, 1);
+		sc.pending[1].resolve(summary());
+		await flush();
+		const periodic = sc.scheduler.active().find((task) => task.delayMs === STATUS_REFRESH_INTERVAL_MS);
+		assert.ok(periodic);
+		sc.scheduler.run(periodic);
+		assert.strictEqual(refreshes, 2);
+		sc.controller.dispose();
+	});
+
 	test('should show loading state then render the current period summary', async () => {
 		const sc = scenario();
 		assert.strictEqual(sc.item.name, 'Code Time Tracker');
