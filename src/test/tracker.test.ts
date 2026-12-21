@@ -19,6 +19,7 @@ function harness(options: {
 	readonly idleThresholdMs?: number | (() => number);
 	readonly checkpointIntervalMs?: number;
 	readonly failWith?: () => AppError | undefined;
+	readonly onSessionStarted?: () => void;
 }): TrackerHarness {
 	const inputs: SessionCheckpointInput[] = [];
 	const warnings: string[] = [];
@@ -46,6 +47,7 @@ function harness(options: {
 		platform: 'macOS',
 		ideName: 'VSCode',
 		ideVersion: '1.151.0',
+		onSessionStarted: options.onSessionStarted,
 		logger: {
 			debug: (message: string) => debugLogs.push(message),
 			warn: (message: string, error?: unknown) => {
@@ -62,6 +64,20 @@ const JAVA = { projectKey: 'file:///work/repo', projectName: 'repo', language: '
 const OTHER_PROJECT = { projectKey: 'file:///work/other', projectName: 'other', language: 'typescript' };
 
 suite('Session tracker state machine', () => {
+	test('should report session starts so the UI can reload time persisted by other windows', async () => {
+		let now = 1_000_000;
+		let starts = 0;
+		const { tracker } = harness({ now: () => now, onSessionStarted: () => (starts += 1) });
+		await tracker.recordActivity(TYPESCRIPT, now);
+		assert.strictEqual(starts, 1);
+		now += 2_000;
+		await tracker.recordActivity(TYPESCRIPT, now);
+		assert.strictEqual(starts, 1);
+		now += 61_000;
+		await tracker.recordActivity(JAVA, now);
+		assert.strictEqual(starts, 2);
+	});
+
 	test('should start a session on the first activity without writing a row', async () => {
 		let now = 1_000_000;
 		const { tracker, inputs } = harness({ now: () => now });
